@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\SanitizedHtml;
 use App\Support\HasLegacyId;
 use App\Support\HasScopedSlug;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -18,6 +19,11 @@ class ArticleSeries extends Model
     protected $table = 'article_series';
 
     protected $fillable = ['title', 'slug', 'description'];
+
+    protected function casts(): array
+    {
+        return ['description' => SanitizedHtml::class];
+    }
 
     public function slugScope(): array
     {

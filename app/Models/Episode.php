@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\SanitizedHtml;
 use App\Publishing\HasPublication;
 use App\Support\HasLegacyId;
 use App\Support\HasScopedSlug;
@@ -28,6 +29,9 @@ class Episode extends Model implements HasMedia
     {
         return [
             'number_in_season' => 'integer',
+            'content' => SanitizedHtml::class,
+            'critique' => SanitizedHtml::class,
+            'verdict' => SanitizedHtml::class,
             'number_overall' => 'integer',
             'rating' => 'decimal:1',
             'aired_de' => 'date',

@@ -4,8 +4,8 @@ namespace App\Filament\Resources\Series\Schemas;
 
 use App\Enums\SeriesType;
 use App\Filament\Schemas\MediaTab;
+use App\Filament\Schemas\RichText;
 use App\Models\Series;
-use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -64,7 +64,7 @@ class SeriesForm
                                 Toggle::make('is_visible')
                                     ->label('Sichtbar')
                                     ->default(true),
-                                RichEditor::make('description')
+                                RichText::make('description')
                                     ->label('Beschreibung')
                                     ->columnSpanFull(),
                             ]),

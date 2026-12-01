@@ -2,12 +2,12 @@
 
 namespace App\Filament\Resources\Series\RelationManagers;
 
+use App\Filament\Schemas\RichText;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
-use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
@@ -48,7 +48,7 @@ class SeasonsRelationManager extends RelationManager
                 TextInput::make('title')
                     ->label('Titel')
                     ->maxLength(255),
-                RichEditor::make('description')
+                RichText::make('description')
                     ->label('Beschreibung')
                     ->columnSpanFull(),
             ]);

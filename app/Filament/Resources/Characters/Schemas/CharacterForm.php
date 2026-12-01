@@ -3,9 +3,9 @@
 namespace App\Filament\Resources\Characters\Schemas;
 
 use App\Filament\Schemas\MediaTab;
+use App\Filament\Schemas\RichText;
 use App\Models\Character;
 use Filament\Forms\Components\DatePicker;
-use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -53,9 +53,9 @@ class CharacterForm
                             ]),
                         Tab::make('Biografien')
                             ->schema([
-                                RichEditor::make('biography_character')
+                                RichText::make('biography_character')
                                     ->label('Biografie des Charakters'),
-                                RichEditor::make('biography_actor')
+                                RichText::make('biography_actor')
                                     ->label('Biografie des Darstellers'),
                             ]),
                         Tab::make('Lebensdaten')

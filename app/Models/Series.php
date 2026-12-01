@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\SanitizedHtml;
 use App\Enums\SeriesType;
 use App\Support\HasLegacyId;
 use App\Support\HasScopedSlug;
@@ -27,6 +28,7 @@ class Series extends Model implements HasMedia
     {
         return [
             'type' => SeriesType::class,
+            'description' => SanitizedHtml::class,
             'year_start' => 'integer',
             'year_end' => 'integer',
             'sort' => 'integer',

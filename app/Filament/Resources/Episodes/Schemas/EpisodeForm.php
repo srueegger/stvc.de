@@ -3,10 +3,10 @@
 namespace App\Filament\Resources\Episodes\Schemas;
 
 use App\Filament\Schemas\MediaTab;
+use App\Filament\Schemas\RichText;
 use App\Models\Episode;
 use App\Models\Season;
 use Filament\Forms\Components\DatePicker;
-use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -82,11 +82,11 @@ class EpisodeForm
                 Textarea::make('synopsis')
                     ->label('Kurzinhalt')
                     ->rows(4),
-                RichEditor::make('content')
+                RichText::make('content')
                     ->label('Inhalt'),
-                RichEditor::make('critique')
+                RichText::make('critique')
                     ->label('Kritik'),
-                RichEditor::make('verdict')
+                RichText::make('verdict')
                     ->label('Fazit'),
                 TextInput::make('rating')
                     ->label('Note')

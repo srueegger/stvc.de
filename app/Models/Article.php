@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\SanitizedHtml;
 use App\Enums\ArticleType;
 use App\Publishing\HasPublication;
 use App\Support\HasLegacyId;
@@ -37,6 +38,7 @@ class Article extends Model implements HasMedia
     {
         return [
             'type' => ArticleType::class,
+            'body' => SanitizedHtml::class,
             'slug_year' => 'integer',
             'part_number' => 'integer',
             'views' => 'integer',

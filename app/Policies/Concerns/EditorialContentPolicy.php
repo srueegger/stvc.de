@@ -7,7 +7,8 @@ use App\Publishing\PublicationStatus;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * Editorial content with a publication workflow (episodes, characters).
+ * Editorial content with a publication workflow (episodes, characters,
+ * articles, archive pages).
  * Whole team may view and create; a redakteur may only edit own drafts and
  * own submissions (in review), never scheduled/published/archived items;
  * chefredaktion/admin have full rights. Only editors may delete.

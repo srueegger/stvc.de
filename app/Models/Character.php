@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\SanitizedHtml;
 use App\Publishing\HasPublication;
 use App\Support\HasLegacyId;
 use App\Support\HasScopedSlug;
@@ -25,6 +26,8 @@ class Character extends Model implements HasMedia
     {
         return [
             'actor_birth_date' => 'date',
+            'biography_character' => SanitizedHtml::class,
+            'biography_actor' => SanitizedHtml::class,
             'sort' => 'integer',
         ];
     }

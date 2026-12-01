@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\SanitizedHtml;
 use App\Support\HasLegacyId;
 use App\Support\HasScopedSlug;
 use App\Support\HasStvcMedia;
@@ -27,6 +28,7 @@ class Author extends Model implements HasMedia
     {
         return [
             'is_public_profile' => 'boolean',
+            'bio' => SanitizedHtml::class,
             'is_anonymized' => 'boolean',
         ];
     }

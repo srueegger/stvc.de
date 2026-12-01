@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\SanitizedHtml;
 use App\Publishing\HasPublication;
 use App\Support\HasLegacyId;
 use App\Support\HasScopedSlug;
@@ -24,7 +25,10 @@ class ArchivePage extends Model implements HasMedia
 
     protected function casts(): array
     {
-        return ['sort' => 'integer'];
+        return [
+            'sort' => 'integer',
+            'body' => SanitizedHtml::class,
+        ];
     }
 
     public function slugScope(): array

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\SanitizedHtml;
 use App\Support\HasLegacyId;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -16,7 +17,10 @@ class Season extends Model
 
     protected function casts(): array
     {
-        return ['number' => 'integer'];
+        return [
+            'number' => 'integer',
+            'description' => SanitizedHtml::class,
+        ];
     }
 
     public function series(): BelongsTo
