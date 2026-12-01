@@ -23,4 +23,4 @@ ddev artisan scout:sync-index-settings   # Filter-/Sortier-Attribute setzen (ein
 ddev artisan scout:import "App\Models\Article"   # je Modell: Episode, Article, ArchivePage, Character
 ```
 
-Statuswechsel über den Workflow (inkl. `stvc:publish-scheduled`) aktualisieren den Index automatisch.
+Statuswechsel über den Workflow (inkl. `stvc:publish-scheduled`) aktualisieren den Index automatisch, nach dem Commit der Transaktion. In Produktion läuft das über die Queue (`SCOUT_QUEUE=true`, Redis): dort muss ein Queue-Worker laufen, sonst werden Änderungen nicht indexiert.

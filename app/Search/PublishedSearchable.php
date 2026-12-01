@@ -3,6 +3,7 @@
 namespace App\Search;
 
 use App\Publishing\PublicationStatus;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
 use Laravel\Scout\Searchable;
 
@@ -27,6 +28,20 @@ trait PublishedSearchable
     public function searchSeriesSlugs(): array
     {
         return [];
+    }
+
+    /**
+     * Eager-loads series for scout:import (avoids N+1 in searchSeriesSlugs()).
+     */
+    protected function makeAllSearchableUsing(Builder $query): Builder
+    {
+        return $query->with($this->searchEagerLoads());
+    }
+
+    /** @return list<string> */
+    protected function searchEagerLoads(): array
+    {
+        return ['series'];
     }
 
     public function shouldBeSearchable(): bool
@@ -60,7 +75,9 @@ trait PublishedSearchable
      */
     private static function plainText(string $html): string
     {
-        $text = html_entity_decode(strip_tags(preg_replace('/<[^>]*>/', ' ', $html)), ENT_QUOTES | ENT_HTML5);
+        // Decode first so entity-encoded markup is stripped too.
+        $text = html_entity_decode($html, ENT_QUOTES | ENT_HTML5);
+        $text = preg_replace('/<[^>]*>/', ' ', strip_tags($text));
 
         return Str::squish($text);
     }

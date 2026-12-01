@@ -8,6 +8,7 @@ use App\Models\Series;
 use App\Models\User;
 use App\Publishing\PublicationStatus;
 use App\Publishing\PublicationWorkflow;
+use Illuminate\Support\Facades\DB;
 
 it('only indexes published content', function () {
     expect(Article::factory()->draft()->make()->shouldBeSearchable())->toBeFalse()
@@ -79,4 +80,59 @@ it('indexes scheduled items once the release command ran', function () {
     $this->artisan('stvc:publish-scheduled')->assertSuccessful();
 
     expect(Article::search('Geplanter')->get())->toHaveCount(1);
+});
+
+it('removes rejected items from the index and keeps unscheduled ones out', function () {
+    $editor = User::factory()->withRole('chefredaktion')->create();
+    $workflow = app(PublicationWorkflow::class);
+
+    $review = Article::factory()->inReview()->create(['title' => 'Zurueckgewiesen']);
+    $workflow->reject($review, $editor);
+    expect(Article::search('Zurueckgewiesen')->get())->toHaveCount(0);
+
+    $scheduled = Article::factory()->create([
+        'title' => 'Entplant',
+        'status' => PublicationStatus::Scheduled,
+        'published_at' => now()->addDay(),
+    ]);
+    $workflow->unschedule($scheduled, $editor);
+    expect(Article::search('Entplant')->get())->toHaveCount(0);
+});
+
+it('strips entity-encoded markup from the text', function () {
+    $article = Article::factory()->published()->create([
+        'lead' => '&lt;b&gt;Fett&lt;/b&gt; &amp; mutig',
+        'body' => '<p>x</p>',
+    ]);
+
+    $text = $article->toSearchableArray()['text'];
+
+    expect($text)->toContain('Fett & mutig')->not->toMatch('/<[^>]+>/');
+});
+
+it('syncs the index only after the transaction commits', function () {
+    expect(config('scout.after_commit'))->toBeTrue();
+
+    $article = Article::factory()->draft()->create(['title' => 'Rollbackartikel']);
+
+    try {
+        DB::transaction(function () use ($article) {
+            $article->forceFill(['status' => PublicationStatus::Published, 'published_at' => now()])->save();
+            throw new RuntimeException('rollback');
+        });
+    } catch (RuntimeException) {
+    }
+
+    expect(Article::search('Rollbackartikel')->get())->toHaveCount(0);
+});
+
+it('eager-loads series when importing', function () {
+    Article::factory()->published()->count(3)->create()->each(fn ($a) => $a->series()->attach(Series::factory()->create()));
+
+    $queries = 0;
+    DB::listen(function () use (&$queries) {
+        $queries++;
+    });
+    Article::makeAllSearchable();
+    expect($queries)->toBeLessThan(12);
 });

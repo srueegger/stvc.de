@@ -61,4 +61,9 @@ class ArchivePage extends Model implements HasMedia
     {
         return [$this->body];
     }
+
+    protected function searchEagerLoads(): array
+    {
+        return [];
+    }
 }

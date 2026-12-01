@@ -64,3 +64,32 @@ it('renders the dashboard with the new widgets only', function () {
         ->assertSee('Letzte Änderungen')
         ->assertDontSee('Filament v');
 });
+
+it('shows scheduled items and recent changes to redakteure', function () {
+    actingAs(User::factory()->withRole('redakteur')->create());
+    Article::factory()->create(['title' => 'Redakteursplan', 'status' => PublicationStatus::Scheduled, 'published_at' => now()->addDay()]);
+
+    $this->get('/admin')->assertOk()
+        ->assertSee('Geplant')
+        ->assertSee('Redakteursplan')
+        ->assertSee('Letzte Änderungen')
+        ->assertDontSee('Zur Prüfung');
+});
+
+it('does not list published items under review', function () {
+    actingAs(User::factory()->withRole('admin')->create());
+    Article::factory()->published()->create(['title' => 'Schon veroeffentlicht']);
+
+    livewire(InReviewWidget::class)->assertDontSee('Schon veroeffentlicht');
+});
+
+it('limits recent changes to 20 entries', function () {
+    actingAs(User::factory()->withRole('admin')->create());
+    $article = Article::factory()->draft()->create();
+    foreach (range(1, 25) as $i) {
+        activity()->performedOn($article)->log("Eintrag {$i}");
+    }
+
+    livewire(RecentChangesWidget::class)
+        ->assertViewHas('entries', fn ($entries) => $entries->count() === 20);
+});
