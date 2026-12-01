@@ -3,7 +3,7 @@
 namespace App\Filament\Resources\Universes\Pages;
 
 use App\Filament\Resources\Universes\UniverseResource;
-use Filament\Actions\DeleteAction;
+use App\Filament\Support\GuardedDelete;
 use Filament\Resources\Pages\EditRecord;
 
 class EditUniverse extends EditRecord
@@ -13,7 +13,7 @@ class EditUniverse extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
-            DeleteAction::make(),
+            GuardedDelete::action('series'),
         ];
     }
 }

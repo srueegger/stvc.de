@@ -19,7 +19,7 @@ return new class extends Migration
 
         Schema::create('archive_pages', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('archive_section_id')->constrained('archive_sections')->cascadeOnDelete();
+            $table->foreignId('archive_section_id')->constrained('archive_sections')->restrictOnDelete();
             $table->string('title');
             $table->string('slug');
             $table->longText('body')->nullable();

@@ -3,7 +3,7 @@
 namespace App\Filament\Resources\ArchiveSections\Pages;
 
 use App\Filament\Resources\ArchiveSections\ArchiveSectionResource;
-use Filament\Actions\DeleteAction;
+use App\Filament\Support\GuardedDelete;
 use Filament\Resources\Pages\EditRecord;
 
 class EditArchiveSection extends EditRecord
@@ -13,7 +13,7 @@ class EditArchiveSection extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
-            DeleteAction::make(),
+            GuardedDelete::action('pages'),
         ];
     }
 }

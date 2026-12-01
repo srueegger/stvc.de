@@ -3,7 +3,7 @@
 namespace App\Filament\Resources\Series\Pages;
 
 use App\Filament\Resources\Series\SeriesResource;
-use Filament\Actions\DeleteAction;
+use App\Filament\Support\GuardedDelete;
 use Filament\Resources\Pages\EditRecord;
 
 class EditSeries extends EditRecord
@@ -13,7 +13,7 @@ class EditSeries extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
-            DeleteAction::make(),
+            GuardedDelete::action('episodes', 'seasons'),
         ];
     }
 }

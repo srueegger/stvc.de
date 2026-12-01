@@ -10,7 +10,7 @@ return new class extends Migration
     {
         Schema::create('seasons', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('series_id')->constrained('series')->cascadeOnDelete();
+            $table->foreignId('series_id')->constrained('series')->restrictOnDelete();
             $table->unsignedSmallInteger('number');
             $table->string('title')->nullable();
             $table->longText('description')->nullable();

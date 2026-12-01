@@ -157,6 +157,7 @@ class ArticleForm
                 TextInput::make('source_url')
                     ->label('Quell-URL')
                     ->url()
+                    ->rule('regex:/^https?:\/\//i')
                     ->maxLength(2048),
             ]);
     }

@@ -2,8 +2,8 @@
 
 namespace App\Filament\Resources\Universes\Tables;
 
+use App\Filament\Support\GuardedDelete;
 use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -32,10 +32,11 @@ class UniversesTable
             ])
             ->recordActions([
                 EditAction::make(),
+                GuardedDelete::action('series'),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    GuardedDelete::bulk('series'),
                 ]),
             ]);
     }
