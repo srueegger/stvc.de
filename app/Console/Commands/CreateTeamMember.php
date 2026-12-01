@@ -1,0 +1,61 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Models\User;
+use Filament\Auth\Notifications\ResetPassword;
+use Filament\Facades\Filament;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Spatie\Permission\Models\Role;
+
+class CreateTeamMember extends Command
+{
+    protected $signature = 'stvc:team-member {email : E-Mail-Adresse} {name : Anzeigename} {--role=redakteur : admin, chefredaktion oder redakteur}';
+
+    protected $description = 'Legt ein Teammitglied an und verschickt einen Link zum Setzen des Passworts';
+
+    public function handle(): int
+    {
+        $data = [
+            'email' => $this->argument('email'),
+            'name' => $this->argument('name'),
+            'role' => $this->option('role'),
+        ];
+
+        $validator = Validator::make($data, [
+            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')],
+            'name' => ['required', 'string', 'max:255'],
+            'role' => ['required', Rule::in(User::TEAM_ROLES)],
+        ]);
+
+        if ($validator->fails()) {
+            foreach ($validator->errors()->all() as $error) {
+                $this->error($error);
+            }
+
+            return self::FAILURE;
+        }
+
+        $user = new User;
+        $user->name = $data['name'];
+        $user->email = $data['email'];
+        $user->password = Hash::make(Str::random(64));
+        $user->save();
+
+        $user->assignRole(Role::findOrCreate($data['role'], 'web'));
+
+        $token = Password::broker()->createToken($user);
+        $notification = new ResetPassword($token);
+        $notification->url = Filament::getPanel('admin')->getResetPasswordUrl($token, $user);
+        $user->notifyNow($notification);
+
+        $this->info("Teammitglied {$user->email} ({$data['role']}) angelegt, Link zum Setzen des Passworts verschickt.");
+
+        return self::SUCCESS;
+    }
+}

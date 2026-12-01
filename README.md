@@ -1,0 +1,61 @@
+# STVC
+
+Website des STVC (Laravel + Filament), lokale Entwicklung mit ddev.
+
+## Setup
+
+```sh
+ddev start                      # legt auch die Test-Datenbank "test" (utf8mb4) an
+ddev composer install
+cp .env.example .env && ddev artisan key:generate
+ddev artisan migrate --seed     # Rollen + Strukturdaten; lokal zusätzlich Demo-Daten
+ddev artisan filament:assets    # Filament-Assets veröffentlichen (falls nötig)
+ddev npm install && ddev npm run build   # nur falls Frontend-Assets benötigt werden
+ddev exec ./vendor/bin/pest     # Tests laufen gegen MariaDB (Datenbank "test")
+```
+
+Der Admin-Bereich liegt unter `/admin`.
+
+### Seed-Daten
+
+- `StructureSeeder` (alle Umgebungen, idempotent): Universen "Star Trek" und "Weitere Sci-Fi" sowie die Archiv-Bereiche Technikcenter, Jahresrückblicke, Kochrezepte, STVC-Geschichte. Legt keine Serien an.
+- `DemoSeeder` (nur `APP_ENV=local`): drei Demo-Teammitglieder (`admin@stvc.test`, `chef@stvc.test`, `redakteur@stvc.test`; Passwort aus `DEMO_PASSWORD`, Standard `password`), Serien mit Staffeln, Episoden und Charakteren, Artikel aller Typen in allen Status sowie eine Archivseite. Niemals in Produktion verwenden.
+
+`ddev artisan migrate:fresh --seed` setzt die lokale Datenbank komplett neu auf.
+
+## Rollen
+
+| Rolle | Darf |
+|---|---|
+| `redakteur` | Inhalte anlegen, eigene Entwürfe und eigene Einreichungen bearbeiten, zur Prüfung einreichen |
+| `chefredaktion` | zusätzlich: prüfen/ablehnen, veröffentlichen, planen, Planung zurücknehmen, archivieren, Stammdaten, Weiterleitungen und Kommentare verwalten |
+| `admin` | wie Chefredaktion (plus technische Verwaltung) |
+
+Statuswechsel laufen immer über den `PublicationWorkflow` und werden im Activity Log protokolliert.
+
+## Wichtige Befehle
+
+```sh
+ddev artisan stvc:team-member redakteur@example.org "Vorname Nachname" --role=redakteur   # Teammitglied anlegen (Link zum Setzen des Passworts per Mail)
+ddev artisan stvc:publish-scheduled   # geplante Inhalte veröffentlichen, deren Zeit gekommen ist
+ddev artisan queue:work               # Queue-Worker (Suchindex, Mails)
+```
+
+`stvc:publish-scheduled` läuft über den Laravel-Scheduler; in Produktion muss dafür jede Minute `php artisan schedule:run` per Cron aufgerufen werden. Befehle zur Suche siehe unten (`scout:sync-index-settings`, `scout:import`).
+
+## Daten aus dem Altsystem
+
+Das Verzeichnis `DATEN/` (Altdaten) darf **niemals** committet werden.
+
+Dienste: MariaDB 11.4, Redis (Cache/Queue), Meilisearch (`http://meilisearch:7700`).
+
+## Suche (Meilisearch / Scout)
+
+Veröffentlichte Episoden, Artikel, Archivseiten und Charaktere werden über Laravel Scout in Meilisearch indexiert (Entwürfe nie). Der Index-Präfix kommt aus `SCOUT_PREFIX`.
+
+```sh
+ddev artisan scout:sync-index-settings   # Filter-/Sortier-Attribute setzen (einmalig und nach Änderungen in config/scout.php)
+ddev artisan scout:import "App\Models\Article"   # je Modell: Episode, Article, ArchivePage, Character
+```
+
+Statuswechsel über den Workflow (inkl. `stvc:publish-scheduled`) aktualisieren den Index automatisch, nach dem Commit der Transaktion. In Produktion läuft das über die Queue (`SCOUT_QUEUE=true`, Redis): dort muss ein Queue-Worker laufen, sonst werden Änderungen nicht indexiert.
