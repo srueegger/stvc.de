@@ -1,0 +1,3 @@
+.DS_Store
+# Altes Backup und Daten: enthält Zugangsdaten und Mails – nie committen
+DATEN/
