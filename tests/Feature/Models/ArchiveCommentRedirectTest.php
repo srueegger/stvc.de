@@ -8,11 +8,11 @@ use App\Models\Author;
 use App\Models\Character;
 use App\Models\Comment;
 use App\Models\Episode;
+use App\Models\LegacyId;
 use App\Models\Redirect;
 use App\Models\Season;
 use App\Models\Series;
 use App\Publishing\PublicationStatus;
-use App\Support\HasLegacyId;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Schema;
 
@@ -96,12 +96,55 @@ it('rejects a duplicate legacy id mapping', function () {
         ->toThrow(UniqueConstraintViolationException::class);
 });
 
-it('uses the legacy id trait on all mappable models', function () {
+it('normalizes trailing slashes, encoding, empty queries and protocol-relative urls', function () {
+    expect(Redirect::normalizePath('/Foo/'))->toBe('/foo')
+        ->and(Redirect::normalizePath('/'))->toBe('/')
+        ->and(Redirect::normalizePath('/foo?'))->toBe('/foo')
+        ->and(Redirect::normalizePath('/a?x=2&x=1&a=0'))->toBe('/a?a=0&x=1&x=2')
+        ->and(Redirect::normalizePath('/K%C3%9Cche?n=%C3%9C'))->toBe(Redirect::normalizePath('/Küche?n=Ü'))
+        ->and(Redirect::normalizePath('/Küche'))->toBe('/küche')
+        ->and(Redirect::normalizePath('//www.stvc.de/Foo/?B=1'))->toBe('/foo?b=1');
+});
+
+it('removes legacy mappings on hard delete so a re-import works', function () {
+    $article = Article::factory()->create();
+    $article->assignLegacyId('src', 1);
+    $article->delete();
+
+    expect(LegacyId::count())->toBe(0)
+        ->and(Article::findByLegacy('src', 1))->toBeNull();
+
+    Article::factory()->create()->assignLegacyId('src', 1);
+    expect(LegacyId::count())->toBe(1);
+});
+
+it('keeps the mapping of a soft-deleted comment and finds the trashed record', function () {
+    $comment = Comment::factory()->create();
+    $comment->assignLegacyId('src', 7);
+    $comment->delete();
+
+    $found = Comment::findByLegacy('src', 7);
+    expect($found?->is($comment))->toBeTrue()
+        ->and($found->trashed())->toBeTrue();
+});
+
+it('removes the mapping when a comment is force deleted', function () {
+    $comment = Comment::factory()->create();
+    $comment->assignLegacyId('src', 7);
+    $comment->forceDelete();
+
+    expect(LegacyId::count())->toBe(0)
+        ->and(Comment::findByLegacy('src', 7))->toBeNull();
+});
+
+it('assigns and finds legacy ids on all mappable models', function () {
     foreach ([
-        Series::class, Season::class, Episode::class,
-        Character::class, Author::class, Article::class,
-        ArticleSeries::class, ArchivePage::class, Comment::class,
+        Series::class, Season::class, Episode::class, Character::class, Author::class,
+        Article::class, ArticleSeries::class, ArchivePage::class, Comment::class,
     ] as $class) {
-        expect(class_uses_recursive($class))->toHaveKey(HasLegacyId::class);
+        $model = $class::factory()->create();
+        $model->assignLegacyId('all.'.$class, 99);
+
+        expect($class::findByLegacy('all.'.$class, 99)?->is($model))->toBeTrue();
     }
 });

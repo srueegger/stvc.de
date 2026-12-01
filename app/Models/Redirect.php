@@ -36,11 +36,12 @@ class Redirect extends Model
      */
     public static function normalizePath(string $pathWithQuery): string
     {
-        $value = mb_strtolower(trim($pathWithQuery));
-        $value = preg_replace('#^[a-z][a-z0-9+.-]*://[^/?\#]*#', '', $value);
+        $value = mb_strtolower(rawurldecode(trim($pathWithQuery)));
+        $value = preg_replace('#^(?:[a-z][a-z0-9+.-]*:)?//[^/?\#]*#', '', $value);
         $value = explode('#', $value, 2)[0];
 
         [$path, $query] = array_pad(explode('?', $value, 2), 2, '');
+        $path = $path === '' ? '/' : ($path === '/' ? '/' : rtrim($path, '/'));
         $path = $path === '' ? '/' : $path;
 
         $pairs = array_values(array_filter(explode('&', $query), fn (string $p) => $p !== ''));
