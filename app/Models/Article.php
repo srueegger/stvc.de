@@ -38,16 +38,22 @@ class Article extends Model
     }
 
     /**
-     * The slug is unique per type and year. slug_year is fixed on creation
-     * (published_at year, else current year) and never changes, so URLs stay stable.
+     * The slug is unique per type and year (slug_year).
      */
     public function slugScope(): array
+    {
+        return ['type', 'slug_year'];
+    }
+
+    /**
+     * slug_year is fixed on creation (published_at year, else current year)
+     * and never changes, so URLs stay stable.
+     */
+    protected function prepareSlugScope(): void
     {
         if ($this->getAttribute('slug_year') === null) {
             $this->setAttribute('slug_year', ($this->published_at ?? now())->year);
         }
-
-        return ['type', 'slug_year'];
     }
 
     public function slugSource(): string

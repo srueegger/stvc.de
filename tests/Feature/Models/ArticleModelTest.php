@@ -98,3 +98,11 @@ it('stores review subject details and casts the type', function () {
         ->and($subject->details['pages'])->toBe(300)
         ->and($subject->overall_score)->toBeNull();
 });
+
+it('sets slug_year even when an explicit slug is given', function () {
+    $dated = Article::factory()->create(['slug' => 'x', 'published_at' => '2003-05-01']);
+    expect($dated->slug)->toBe('x')->and($dated->slug_year)->toBe(2003);
+
+    $undated = Article::factory()->create(['slug' => 'y']);
+    expect($undated->slug)->toBe('y')->and($undated->slug_year)->toBe((int) now()->year);
+});

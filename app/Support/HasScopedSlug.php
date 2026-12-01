@@ -26,11 +26,18 @@ trait HasScopedSlug
     public static function bootHasScopedSlug(): void
     {
         static::creating(function (self $model): void {
+            $model->prepareSlugScope();
+
             if (blank($model->getAttribute('slug'))) {
                 $model->setAttribute('slug', $model->generateUniqueSlug());
             }
         });
     }
+
+    /**
+     * Hook to populate scope columns before the slug is generated (runs on creating).
+     */
+    protected function prepareSlugScope(): void {}
 
     public function generateUniqueSlug(): string
     {
