@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Publishing\HasPublication;
 use App\Support\HasScopedSlug;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -10,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Episode extends Model
 {
-    use HasFactory, HasScopedSlug;
+    use HasFactory, HasPublication, HasScopedSlug;
 
     protected $fillable = [
         'series_id', 'season_id', 'number_in_season', 'number_overall', 'title',

@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Models\Character;
+use Database\Factories\Concerns\HasPublicationStates;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -10,6 +11,8 @@ use Illuminate\Database\Eloquent\Factories\Factory;
  */
 class CharacterFactory extends Factory
 {
+    use HasPublicationStates;
+
     public function definition(): array
     {
         return [

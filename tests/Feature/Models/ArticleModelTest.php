@@ -7,6 +7,7 @@ use App\Models\ArticleSeries;
 use App\Models\Author;
 use App\Models\Series;
 use App\Models\Tag;
+use App\Publishing\PublicationStatus;
 
 it('scopes article slugs by type and year', function () {
     $a = Article::factory()->news()->published('2003-05-01')->create(['title' => 'Neuer Trailer']);
@@ -35,7 +36,7 @@ it('stores the slug year once and keeps it stable', function () {
 it('applies defaults to articles', function () {
     $article = Article::factory()->create()->fresh();
     expect($article->views)->toBe(0)
-        ->and($article->status)->toBe('draft')
+        ->and($article->status)->toBe(PublicationStatus::Draft)
         ->and($article->published_at)->toBeNull()
         ->and($article->type)->toBe(ArticleType::News);
 });

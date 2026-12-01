@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\ArticleType;
+use App\Publishing\HasPublication;
 use App\Support\HasScopedSlug;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -12,16 +13,14 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Article extends Model
 {
-    use HasFactory, HasScopedSlug;
+    use HasFactory, HasPublication, HasScopedSlug;
 
     protected $fillable = [
         'type', 'kicker', 'title', 'slug', 'slug_year', 'lead', 'body',
         'source_name', 'source_url', 'article_series_id', 'part_number', 'views',
-        'status', 'published_at', 'submitted_at', 'reviewed_by', 'created_by',
     ];
 
     protected $attributes = [
-        'status' => 'draft',
         'views' => 0,
     ];
 
@@ -32,8 +31,6 @@ class Article extends Model
             'slug_year' => 'integer',
             'part_number' => 'integer',
             'views' => 'integer',
-            'published_at' => 'datetime',
-            'submitted_at' => 'datetime',
         ];
     }
 
@@ -84,15 +81,5 @@ class Article extends Model
     public function reviewSubject(): HasOne
     {
         return $this->hasOne(ReviewSubject::class);
-    }
-
-    public function creator(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'created_by');
-    }
-
-    public function reviewer(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'reviewed_by');
     }
 }

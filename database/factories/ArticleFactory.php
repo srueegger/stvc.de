@@ -4,6 +4,7 @@ namespace Database\Factories;
 
 use App\Enums\ArticleType;
 use App\Models\Article;
+use Database\Factories\Concerns\HasPublicationStates;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -11,6 +12,8 @@ use Illuminate\Database\Eloquent\Factories\Factory;
  */
 class ArticleFactory extends Factory
 {
+    use HasPublicationStates;
+
     public function definition(): array
     {
         return [
@@ -34,11 +37,5 @@ class ArticleFactory extends Factory
     public function review(): static
     {
         return $this->state(['type' => ArticleType::Review]);
-    }
-
-    // Preliminary: Task 5 moves this into a shared factory trait.
-    public function published(?string $at = null): static
-    {
-        return $this->state(['status' => 'published', 'published_at' => $at ?? now()]);
     }
 }

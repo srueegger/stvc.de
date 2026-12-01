@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Publishing\HasPublication;
 use App\Support\HasScopedSlug;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -9,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Character extends Model
 {
-    use HasFactory, HasScopedSlug;
+    use HasFactory, HasPublication, HasScopedSlug;
 
     protected $fillable = [
         'name', 'slug', 'actor_name', 'summary', 'biography_character',
