@@ -8,7 +8,8 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * Editorial content with a publication workflow (episodes, characters).
- * Whole team may view and create; a redakteur may only edit own drafts;
+ * Whole team may view and create; a redakteur may only edit own drafts and
+ * own submissions (in review), never scheduled/published/archived items;
  * chefredaktion/admin have full rights. Only editors may delete.
  */
 abstract class EditorialContentPolicy
@@ -35,7 +36,7 @@ abstract class EditorialContentPolicy
         }
 
         return $user->isTeamMember()
-            && $record->status === PublicationStatus::Draft
+            && in_array($record->status, [PublicationStatus::Draft, PublicationStatus::InReview], true)
             && (int) $record->created_by === $user->id;
     }
 

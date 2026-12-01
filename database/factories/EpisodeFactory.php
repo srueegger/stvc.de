@@ -28,7 +28,7 @@ class EpisodeFactory extends Factory
             'content' => '<p>'.fake()->paragraph().'</p>',
             'critique' => null,
             'verdict' => null,
-            'rating' => fake()->randomFloat(1, 1, 10),
+            'rating' => fake()->numberBetween(2, 20) / 2,
             'director' => fake()->name(),
             'story_by' => fake()->name(),
             'written_by' => fake()->name(),

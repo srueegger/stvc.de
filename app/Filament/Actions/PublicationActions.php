@@ -118,7 +118,7 @@ class PublicationActions
                     ->title('Status: '.$record->status->label())
                     ->send();
 
-                // A redakteur loses edit rights once the item leaves draft.
+                // Leave the edit page if the transition took away the user's edit rights.
                 if ($livewire instanceof EditRecord && ! auth()->user()->can('update', $record)) {
                     $action->redirect($livewire::getResource()::getUrl('index'));
                 }

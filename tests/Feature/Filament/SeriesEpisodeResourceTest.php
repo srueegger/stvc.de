@@ -2,6 +2,7 @@
 
 use App\Filament\Resources\Characters\CharacterResource;
 use App\Filament\Resources\Characters\Pages\CreateCharacter;
+use App\Filament\Resources\Characters\Pages\EditCharacter;
 use App\Filament\Resources\Episodes\EpisodeResource;
 use App\Filament\Resources\Episodes\Pages\CreateEpisode;
 use App\Filament\Resources\Episodes\Pages\EditEpisode;
@@ -48,10 +49,14 @@ it('does not offer publish action to redakteure', function () {
     $r = User::factory()->withRole('redakteur')->create();
     actingAs($r);
     $episode = Episode::factory()->inReview()->create(['created_by' => $r->id]);
-    // Ruling 5: an own item in review is no longer editable by the redakteur, so the
-    // edit page is closed (403); the list's status actions must not offer publishing.
+    livewire(EditEpisode::class, ['record' => $episode->getRouteKey()])->assertActionHidden('publish');
+});
+
+it('does not offer publish in the episode list to redakteure', function () {
+    $r = User::factory()->withRole('redakteur')->create();
+    actingAs($r);
+    $episode = Episode::factory()->inReview()->create(['created_by' => $r->id]);
     livewire(ListEpisodes::class)->assertActionHidden(TestAction::make('publish')->table($episode));
-    $this->get(EpisodeResource::getUrl('edit', ['record' => $episode]))->assertForbidden();
 });
 
 it('offers publication actions in the episode list to chefredaktion', function () {
@@ -131,7 +136,7 @@ it('lets a redakteur submit an own draft but offers no editor actions', function
         ->assertActionHidden('unschedule')
         ->assertActionHidden('delete')
         ->callAction('submit')
-        ->assertRedirect(EpisodeResource::getUrl('index'));
+        ->assertNoRedirect();
 
     expect($episode->fresh()->status)->toBe(PublicationStatus::InReview);
 });
@@ -236,12 +241,60 @@ it('forbids a redakteur editing someone else\'s episode', function () {
     $this->get(EpisodeResource::getUrl('edit', ['record' => $episode]))->assertForbidden();
 });
 
-it('forbids a redakteur editing an own episode once it left draft', function () {
+it('forbids a redakteur editing an own episode once it is scheduled, published or archived', function (string $status) {
     $r = User::factory()->withRole('redakteur')->create();
     actingAs($r);
-    $episode = Episode::factory()->published()->create(['created_by' => $r->id]);
+    $episode = Episode::factory()->create([
+        'created_by' => $r->id,
+        'status' => PublicationStatus::from($status),
+        'published_at' => $status === 'scheduled' ? now()->addDay() : now(),
+    ]);
 
     $this->get(EpisodeResource::getUrl('edit', ['record' => $episode]))->assertForbidden();
+})->with(['scheduled', 'published', 'archived']);
+
+it('lets a redakteur open and save an own episode in review', function () {
+    $r = User::factory()->withRole('redakteur')->create();
+    actingAs($r);
+    $episode = Episode::factory()->inReview()->create(['created_by' => $r->id]);
+
+    $this->get(EpisodeResource::getUrl('edit', ['record' => $episode]))->assertOk();
+    livewire(EditEpisode::class, ['record' => $episode->getRouteKey()])
+        ->fillForm(['title' => 'Überarbeiteter Titel'])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($episode->fresh()->title)->toBe('Überarbeiteter Titel')
+        ->and($episode->fresh()->status)->toBe(PublicationStatus::InReview);
+});
+
+it('forbids a redakteur editing someone else\'s episode in review', function () {
+    actingAs(User::factory()->withRole('redakteur')->create());
+    $episode = Episode::factory()->inReview()->create(['created_by' => User::factory()->create()->id]);
+
+    $this->get(EpisodeResource::getUrl('edit', ['record' => $episode]))->assertForbidden();
+});
+
+it('lets a redakteur open and save an own character in review', function () {
+    $r = User::factory()->withRole('redakteur')->create();
+    actingAs($r);
+    $character = Character::factory()->inReview()->create(['created_by' => $r->id]);
+
+    $this->get(CharacterResource::getUrl('edit', ['record' => $character]))->assertOk();
+    livewire(EditCharacter::class, ['record' => $character->getRouteKey()])
+        ->fillForm(['name' => 'Kathryn Janeway'])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($character->fresh()->name)->toBe('Kathryn Janeway');
+});
+
+it('forbids a redakteur editing an own published character', function () {
+    $r = User::factory()->withRole('redakteur')->create();
+    actingAs($r);
+    $character = Character::factory()->published()->create(['created_by' => $r->id]);
+
+    $this->get(CharacterResource::getUrl('edit', ['record' => $character]))->assertForbidden();
 });
 
 it('lets a redakteur edit an own draft and view all lists', function () {
