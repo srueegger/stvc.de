@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\HasLegacyId;
 use App\Support\HasScopedSlug;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -12,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class ArticleSeries extends Model
 {
-    use HasFactory, HasScopedSlug;
+    use HasFactory, HasLegacyId, HasScopedSlug;
 
     protected $table = 'article_series';
 

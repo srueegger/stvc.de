@@ -4,16 +4,18 @@ namespace App\Models;
 
 use App\Enums\ArticleType;
 use App\Publishing\HasPublication;
+use App\Support\HasLegacyId;
 use App\Support\HasScopedSlug;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class Article extends Model
 {
-    use HasFactory, HasPublication, HasScopedSlug;
+    use HasFactory, HasLegacyId, HasPublication, HasScopedSlug;
 
     protected $fillable = [
         'type', 'kicker', 'title', 'slug', 'slug_year', 'lead', 'body',
@@ -81,5 +83,10 @@ class Article extends Model
     public function reviewSubject(): HasOne
     {
         return $this->hasOne(ReviewSubject::class);
+    }
+
+    public function comments(): MorphMany
+    {
+        return $this->morphMany(Comment::class, 'commentable');
     }
 }

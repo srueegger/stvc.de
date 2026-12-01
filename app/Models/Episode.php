@@ -3,15 +3,17 @@
 namespace App\Models;
 
 use App\Publishing\HasPublication;
+use App\Support\HasLegacyId;
 use App\Support\HasScopedSlug;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class Episode extends Model
 {
-    use HasFactory, HasPublication, HasScopedSlug;
+    use HasFactory, HasLegacyId, HasPublication, HasScopedSlug;
 
     protected $fillable = [
         'series_id', 'season_id', 'number_in_season', 'number_overall', 'title',
@@ -54,5 +56,10 @@ class Episode extends Model
     public function viewerships(): HasMany
     {
         return $this->hasMany(EpisodeViewership::class);
+    }
+
+    public function comments(): MorphMany
+    {
+        return $this->morphMany(Comment::class, 'commentable');
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\SeriesType;
+use App\Support\HasLegacyId;
 use App\Support\HasScopedSlug;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -13,7 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Series extends Model
 {
-    use HasFactory, HasScopedSlug;
+    use HasFactory, HasLegacyId, HasScopedSlug;
 
     protected $fillable = [
         'universe_id', 'title', 'short_title', 'slug', 'type', 'year_start',

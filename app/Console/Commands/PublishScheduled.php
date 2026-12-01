@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Models\ArchivePage;
 use App\Models\Article;
 use App\Models\Character;
 use App\Models\Episode;
@@ -17,11 +18,11 @@ use Throwable;
 class PublishScheduled extends Command
 {
     /**
-     * Publishable models (ArchivePage is added in Task 6).
+     * Publishable models.
      *
      * @var list<class-string>
      */
-    private const MODELS = [Article::class, Episode::class, Character::class];
+    private const MODELS = [Article::class, Episode::class, Character::class, ArchivePage::class];
 
     /**
      * Exit code is FAILURE if at least one item could not be released; the

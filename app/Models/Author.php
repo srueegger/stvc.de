@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\HasLegacyId;
 use App\Support\HasScopedSlug;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -11,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Author extends Model
 {
-    use HasFactory, HasScopedSlug;
+    use HasFactory, HasLegacyId, HasScopedSlug;
 
     protected $fillable = ['user_id', 'name', 'slug', 'bio', 'is_public_profile', 'is_anonymized'];
 
