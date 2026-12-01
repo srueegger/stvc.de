@@ -4,17 +4,19 @@ namespace App\Models;
 
 use App\Enums\SeriesType;
 use App\Support\HasLegacyId;
+use App\Support\HasStvcMedia;
 use App\Support\HasScopedSlug;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Spatie\MediaLibrary\HasMedia;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-class Series extends Model
+class Series extends Model implements HasMedia
 {
-    use HasFactory, HasLegacyId, HasScopedSlug;
+    use HasFactory, HasLegacyId, HasScopedSlug, HasStvcMedia;
 
     protected $fillable = [
         'universe_id', 'title', 'short_title', 'slug', 'type', 'year_start',

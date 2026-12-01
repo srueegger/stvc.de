@@ -4,14 +4,21 @@ namespace App\Models;
 
 use App\Publishing\HasPublication;
 use App\Support\HasLegacyId;
+use App\Support\HasStvcMedia;
 use App\Support\HasScopedSlug;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Spatie\MediaLibrary\HasMedia;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-class ArchivePage extends Model
+class ArchivePage extends Model implements HasMedia
 {
-    use HasFactory, HasLegacyId, HasPublication, HasScopedSlug;
+    use HasFactory, HasLegacyId, HasPublication, HasScopedSlug, HasStvcMedia;
+
+    protected function hasAttachmentsCollection(): bool
+    {
+        return true;
+    }
 
     protected $fillable = ['archive_section_id', 'title', 'slug', 'body', 'sort'];
 

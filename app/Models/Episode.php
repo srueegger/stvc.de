@@ -4,16 +4,18 @@ namespace App\Models;
 
 use App\Publishing\HasPublication;
 use App\Support\HasLegacyId;
+use App\Support\HasStvcMedia;
 use App\Support\HasScopedSlug;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Spatie\MediaLibrary\HasMedia;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 
-class Episode extends Model
+class Episode extends Model implements HasMedia
 {
-    use HasFactory, HasLegacyId, HasPublication, HasScopedSlug;
+    use HasFactory, HasLegacyId, HasPublication, HasScopedSlug, HasStvcMedia;
 
     protected $fillable = [
         'series_id', 'season_id', 'number_in_season', 'number_overall', 'title',

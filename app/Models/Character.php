@@ -4,14 +4,16 @@ namespace App\Models;
 
 use App\Publishing\HasPublication;
 use App\Support\HasLegacyId;
+use App\Support\HasStvcMedia;
 use App\Support\HasScopedSlug;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Spatie\MediaLibrary\HasMedia;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
-class Character extends Model
+class Character extends Model implements HasMedia
 {
-    use HasFactory, HasLegacyId, HasPublication, HasScopedSlug;
+    use HasFactory, HasLegacyId, HasPublication, HasScopedSlug, HasStvcMedia;
 
     protected $fillable = [
         'name', 'slug', 'actor_name', 'summary', 'biography_character',

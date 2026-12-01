@@ -3,16 +3,23 @@
 namespace App\Models;
 
 use App\Support\HasLegacyId;
+use App\Support\HasStvcMedia;
 use App\Support\HasScopedSlug;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Spatie\MediaLibrary\HasMedia;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
-class Author extends Model
+class Author extends Model implements HasMedia
 {
-    use HasFactory, HasLegacyId, HasScopedSlug;
+    use HasFactory, HasLegacyId, HasScopedSlug, HasStvcMedia;
+
+    protected function hasGalleryCollection(): bool
+    {
+        return false;
+    }
 
     protected $fillable = ['user_id', 'name', 'slug', 'bio', 'is_public_profile', 'is_anonymized'];
 
