@@ -22,7 +22,7 @@ return new class extends Migration
             $table->unsignedInteger('rank')->nullable();
             $table->decimal('overnight_rating', 5, 2)->nullable();
             $table->decimal('overnight_share', 5, 2)->nullable();
-            $table->string('note')->nullable();
+            $table->text('note')->nullable();
             $table->timestamps();
 
             $table->index(['episode_id', 'market']);

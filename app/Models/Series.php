@@ -70,4 +70,9 @@ class Series extends Model
     {
         return $this->belongsToMany(Character::class, 'character_series');
     }
+
+    public function articles(): BelongsToMany
+    {
+        return $this->belongsToMany(Article::class, 'article_series_link');
+    }
 }

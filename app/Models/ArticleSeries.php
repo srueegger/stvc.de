@@ -1,0 +1,35 @@
+<?php
+
+namespace App\Models;
+
+use App\Support\HasScopedSlug;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/**
+ * A multi-part editorial series (Focus columns), not a TV series.
+ */
+class ArticleSeries extends Model
+{
+    use HasFactory, HasScopedSlug;
+
+    protected $table = 'article_series';
+
+    protected $fillable = ['title', 'slug', 'description'];
+
+    public function slugScope(): array
+    {
+        return [];
+    }
+
+    public function slugSource(): string
+    {
+        return $this->title;
+    }
+
+    public function articles(): HasMany
+    {
+        return $this->hasMany(Article::class)->orderBy('part_number');
+    }
+}

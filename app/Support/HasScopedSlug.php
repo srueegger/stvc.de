@@ -12,6 +12,8 @@ use Illuminate\Support\Str;
  */
 trait HasScopedSlug
 {
+    private const SLUG_MAX_LENGTH = 200;
+
     /**
      * Column names within which the slug must be unique (empty = globally unique).
      *
@@ -36,6 +38,9 @@ trait HasScopedSlug
         if ($base === '') {
             $base = Str::slug(class_basename($this), '-', 'de');
         }
+
+        // Keep room for the numeric suffix within the 255-char column; never end on a hyphen.
+        $base = rtrim(substr($base, 0, self::SLUG_MAX_LENGTH), '-');
 
         $slug = $base;
         $suffix = 2;
