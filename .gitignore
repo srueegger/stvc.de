@@ -3,6 +3,7 @@
 DATEN/
 *.log
 .env
+!/.ddev/.env
 .env.backup
 .env.production
 .phpactor.json
