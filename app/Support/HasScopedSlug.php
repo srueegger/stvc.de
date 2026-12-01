@@ -1,0 +1,59 @@
+<?php
+
+namespace App\Support;
+
+use Illuminate\Support\Str;
+
+/**
+ * Generates a stable, URL-safe slug on creation.
+ *
+ * The slug is unique within the columns returned by slugScope(); collisions
+ * get a numeric suffix (-2, -3, ...). It is never regenerated on later changes.
+ */
+trait HasScopedSlug
+{
+    /**
+     * Column names within which the slug must be unique (empty = globally unique).
+     *
+     * @return array<int, string>
+     */
+    abstract public function slugScope(): array;
+
+    abstract public function slugSource(): string;
+
+    public static function bootHasScopedSlug(): void
+    {
+        static::creating(function (self $model): void {
+            if (blank($model->getAttribute('slug'))) {
+                $model->setAttribute('slug', $model->generateUniqueSlug());
+            }
+        });
+    }
+
+    public function generateUniqueSlug(): string
+    {
+        $base = Str::slug($this->slugSource(), '-', 'de');
+        if ($base === '') {
+            $base = Str::slug(class_basename($this), '-', 'de');
+        }
+
+        $slug = $base;
+        $suffix = 2;
+        while ($this->slugExists($slug)) {
+            $slug = $base.'-'.$suffix++;
+        }
+
+        return $slug;
+    }
+
+    protected function slugExists(string $slug): bool
+    {
+        $query = static::query()->withoutGlobalScopes()->where('slug', $slug);
+
+        foreach ($this->slugScope() as $column) {
+            $query->where($column, $this->getAttribute($column));
+        }
+
+        return $query->exists();
+    }
+}
