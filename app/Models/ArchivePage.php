@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Casts\SanitizedHtml;
 use App\Publishing\HasPublication;
+use App\Search\PublishedSearchable;
 use App\Support\HasLegacyId;
 use App\Support\HasScopedSlug;
 use App\Support\HasStvcMedia;
@@ -14,7 +15,7 @@ use Spatie\MediaLibrary\HasMedia;
 
 class ArchivePage extends Model implements HasMedia
 {
-    use HasFactory, HasLegacyId, HasPublication, HasScopedSlug, HasStvcMedia;
+    use HasFactory, HasLegacyId, HasPublication, HasScopedSlug, HasStvcMedia, PublishedSearchable;
 
     protected function hasAttachmentsCollection(): bool
     {
@@ -44,5 +45,20 @@ class ArchivePage extends Model implements HasMedia
     public function section(): BelongsTo
     {
         return $this->belongsTo(ArchiveSection::class, 'archive_section_id');
+    }
+
+    public function searchType(): string
+    {
+        return 'archive';
+    }
+
+    public function searchTitle(): string
+    {
+        return $this->title;
+    }
+
+    protected function searchTextParts(): array
+    {
+        return [$this->body];
     }
 }

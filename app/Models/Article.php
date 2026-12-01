@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Casts\SanitizedHtml;
 use App\Enums\ArticleType;
 use App\Publishing\HasPublication;
+use App\Search\PublishedSearchable;
 use App\Support\HasLegacyId;
 use App\Support\HasScopedSlug;
 use App\Support\HasStvcMedia;
@@ -18,7 +19,7 @@ use Spatie\MediaLibrary\HasMedia;
 
 class Article extends Model implements HasMedia
 {
-    use HasFactory, HasLegacyId, HasPublication, HasScopedSlug, HasStvcMedia;
+    use HasFactory, HasLegacyId, HasPublication, HasScopedSlug, HasStvcMedia, PublishedSearchable;
 
     protected function hasGalleryCollection(): bool
     {
@@ -97,5 +98,25 @@ class Article extends Model implements HasMedia
     public function comments(): MorphMany
     {
         return $this->morphMany(Comment::class, 'commentable');
+    }
+
+    public function searchType(): string
+    {
+        return 'article';
+    }
+
+    public function searchTitle(): string
+    {
+        return $this->title;
+    }
+
+    protected function searchTextParts(): array
+    {
+        return [$this->kicker, $this->lead, $this->body];
+    }
+
+    public function searchSeriesSlugs(): array
+    {
+        return $this->series->pluck('slug')->all();
     }
 }

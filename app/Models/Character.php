@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Casts\SanitizedHtml;
 use App\Publishing\HasPublication;
+use App\Search\PublishedSearchable;
 use App\Support\HasLegacyId;
 use App\Support\HasScopedSlug;
 use App\Support\HasStvcMedia;
@@ -14,7 +15,7 @@ use Spatie\MediaLibrary\HasMedia;
 
 class Character extends Model implements HasMedia
 {
-    use HasFactory, HasLegacyId, HasPublication, HasScopedSlug, HasStvcMedia;
+    use HasFactory, HasLegacyId, HasPublication, HasScopedSlug, HasStvcMedia, PublishedSearchable;
 
     protected $fillable = [
         'name', 'slug', 'actor_name', 'summary', 'biography_character',
@@ -45,5 +46,25 @@ class Character extends Model implements HasMedia
     public function series(): BelongsToMany
     {
         return $this->belongsToMany(Series::class, 'character_series');
+    }
+
+    public function searchType(): string
+    {
+        return 'character';
+    }
+
+    public function searchTitle(): string
+    {
+        return $this->name;
+    }
+
+    protected function searchTextParts(): array
+    {
+        return [$this->actor_name, $this->summary, $this->biography_character, $this->biography_actor];
+    }
+
+    public function searchSeriesSlugs(): array
+    {
+        return $this->series->pluck('slug')->all();
     }
 }

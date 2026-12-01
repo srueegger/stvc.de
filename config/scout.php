@@ -1,5 +1,17 @@
 <?php
 
+use App\Models\ArchivePage;
+use App\Models\Article;
+use App\Models\Character;
+use App\Models\Episode;
+
+// Shared by all content indexes (see App\Search\PublishedSearchable).
+$publishedIndexSettings = [
+    'searchableAttributes' => ['title', 'text'],
+    'filterableAttributes' => ['type', 'series_slugs'],
+    'sortableAttributes' => ['published_at'],
+];
+
 return [
 
     /*
@@ -139,16 +151,12 @@ return [
     'meilisearch' => [
         'host' => env('MEILISEARCH_HOST', 'http://localhost:7700'),
         'key' => env('MEILISEARCH_KEY'),
+        // Applied with `php artisan scout:sync-index-settings`.
         'index-settings' => [
-            // 'users' => [
-            //     'filterableAttributes' => ['id', 'name', 'email'],
-            //     'embedders' => [
-            //         'default' => [
-            //             'source' => 'userProvided',
-            //             'dimensions' => 1536,
-            //         ],
-            //     ],
-            // ],
+            Episode::class => $publishedIndexSettings,
+            Article::class => $publishedIndexSettings,
+            ArchivePage::class => $publishedIndexSettings,
+            Character::class => $publishedIndexSettings,
         ],
         'model-settings' => [
             // User::class => [

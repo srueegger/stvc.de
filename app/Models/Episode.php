@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Casts\SanitizedHtml;
 use App\Publishing\HasPublication;
+use App\Search\PublishedSearchable;
 use App\Support\HasLegacyId;
 use App\Support\HasScopedSlug;
 use App\Support\HasStvcMedia;
@@ -16,7 +17,7 @@ use Spatie\MediaLibrary\HasMedia;
 
 class Episode extends Model implements HasMedia
 {
-    use HasFactory, HasLegacyId, HasPublication, HasScopedSlug, HasStvcMedia;
+    use HasFactory, HasLegacyId, HasPublication, HasScopedSlug, HasStvcMedia, PublishedSearchable;
 
     protected $fillable = [
         'series_id', 'season_id', 'number_in_season', 'number_overall', 'title',
@@ -67,5 +68,25 @@ class Episode extends Model implements HasMedia
     public function comments(): MorphMany
     {
         return $this->morphMany(Comment::class, 'commentable');
+    }
+
+    public function searchType(): string
+    {
+        return 'episode';
+    }
+
+    public function searchTitle(): string
+    {
+        return $this->title;
+    }
+
+    protected function searchTextParts(): array
+    {
+        return [$this->original_title, $this->synopsis, $this->content, $this->critique, $this->verdict];
+    }
+
+    public function searchSeriesSlugs(): array
+    {
+        return array_filter([$this->series?->slug]);
     }
 }
