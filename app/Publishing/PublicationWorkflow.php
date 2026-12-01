@@ -4,6 +4,7 @@ namespace App\Publishing;
 
 use App\Models\User;
 use Carbon\CarbonInterface;
+use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
@@ -13,13 +14,11 @@ class PublicationWorkflow
 
     public function submit(Model $item, User $by): void
     {
-        $this->assertStatus($item, [PublicationStatus::Draft], 'submit');
-
         if ((int) $item->created_by !== $by->id && ! $by->hasAnyRole(self::EDITORS)) {
             throw new InvalidTransition('Nur der Ersteller oder die Chefredaktion darf zur Prüfung einreichen.');
         }
 
-        $this->transition($item, $by, 'submit', [
+        $this->transition($item, $by, 'submit', [PublicationStatus::Draft], fn () => [
             'status' => PublicationStatus::InReview,
             'submitted_at' => now(),
         ]);
@@ -28,34 +27,56 @@ class PublicationWorkflow
     public function reject(Model $item, User $by): void
     {
         $this->assertEditor($by);
-        $this->assertStatus($item, [PublicationStatus::InReview], 'reject');
 
-        $this->transition($item, $by, 'reject', [
+        $this->transition($item, $by, 'reject', [PublicationStatus::InReview], fn () => [
             'status' => PublicationStatus::Draft,
             'reviewed_by' => $by->id,
         ]);
     }
 
+    /**
+     * Publish now or schedule (future $at). Also reschedules an already scheduled item.
+     */
     public function publish(Model $item, User $by, ?CarbonInterface $at = null): void
     {
         $this->assertEditor($by);
-        $this->assertStatus($item, [PublicationStatus::Draft, PublicationStatus::InReview], 'publish');
 
+        $at = $at?->copy()->setTimezone(config('app.timezone'));
         $scheduled = $at !== null && $at->isFuture();
 
-        $this->transition($item, $by, $scheduled ? 'schedule' : 'publish', [
-            'status' => $scheduled ? PublicationStatus::Scheduled : PublicationStatus::Published,
-            'published_at' => $at ?? now(),
-            'reviewed_by' => $by->id,
+        $this->transition(
+            $item,
+            $by,
+            $scheduled ? 'schedule' : 'publish',
+            [PublicationStatus::Draft, PublicationStatus::InReview, PublicationStatus::Scheduled],
+            fn () => [
+                'status' => $scheduled ? PublicationStatus::Scheduled : PublicationStatus::Published,
+                'published_at' => $at ?? now(),
+                'reviewed_by' => $by->id,
+            ],
+        );
+    }
+
+    /**
+     * Take a scheduled item back to draft and clear its date.
+     */
+    public function unschedule(Model $item, User $by): void
+    {
+        $this->assertEditor($by);
+
+        $this->transition($item, $by, 'unschedule', [PublicationStatus::Scheduled], fn () => [
+            'status' => PublicationStatus::Draft,
+            'published_at' => null,
         ]);
     }
 
     public function archive(Model $item, User $by): void
     {
         $this->assertEditor($by);
-        $this->assertStatus($item, [PublicationStatus::Published], 'archive');
 
-        $this->transition($item, $by, 'archive', ['status' => PublicationStatus::Archived]);
+        $this->transition($item, $by, 'archive', [PublicationStatus::Published], fn () => [
+            'status' => PublicationStatus::Archived,
+        ]);
     }
 
     /**
@@ -63,9 +84,9 @@ class PublicationWorkflow
      */
     public function release(Model $item): void
     {
-        $this->assertStatus($item, [PublicationStatus::Scheduled], 'release');
-
-        $this->transition($item, null, 'release', ['status' => PublicationStatus::Published]);
+        $this->transition($item, null, 'release', [PublicationStatus::Scheduled], fn () => [
+            'status' => PublicationStatus::Published,
+        ]);
     }
 
     private function assertEditor(User $by): void
@@ -76,29 +97,28 @@ class PublicationWorkflow
     }
 
     /**
+     * Re-reads the row under a lock so stale models cannot replay transitions.
+     *
      * @param  list<PublicationStatus>  $allowed
+     * @param  Closure(): array<string, mixed>  $changes
      */
-    private function assertStatus(Model $item, array $allowed, string $action): void
+    private function transition(Model $item, ?User $by, string $action, array $allowed, Closure $changes): void
     {
-        if (! in_array($item->status, $allowed, true)) {
-            throw new InvalidTransition("Aktion \"{$action}\" ist im Status \"{$item->status->label()}\" nicht möglich.");
-        }
-    }
+        DB::transaction(function () use ($item, $by, $action, $allowed, $changes) {
+            $locked = $item->newQuery()->lockForUpdate()->findOrFail($item->getKey());
+            $from = $locked->status;
 
-    /**
-     * @param  array<string, mixed>  $changes
-     */
-    private function transition(Model $item, ?User $by, string $action, array $changes): void
-    {
-        $from = $item->status;
+            if (! in_array($from, $allowed, true)) {
+                throw new InvalidTransition("Aktion \"{$action}\" ist im Status \"{$from->label()}\" nicht möglich.");
+            }
 
-        DB::transaction(function () use ($item, $by, $action, $changes, $from) {
-            $item->forceFill($changes)->save();
+            $locked->forceFill($changes())->save();
+            $item->setRawAttributes($locked->getAttributes(), true);
 
             activity('publication')
-                ->performedOn($item)
+                ->performedOn($locked)
                 ->causedBy($by)
-                ->withProperties(['from' => $from->value, 'to' => $item->status->value])
+                ->withProperties(['from' => $from->value, 'to' => $locked->status->value])
                 ->log($action);
         });
     }

@@ -8,4 +8,4 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-Schedule::command('stvc:publish-scheduled')->everyMinute();
+Schedule::command('stvc:publish-scheduled')->everyMinute()->withoutOverlapping();

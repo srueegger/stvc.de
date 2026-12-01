@@ -10,6 +10,7 @@ use App\Publishing\PublicationWorkflow;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Throwable;
 
 #[Signature('stvc:publish-scheduled')]
 #[Description('Veröffentlicht geplante Inhalte, deren Zeitpunkt erreicht ist')]
@@ -22,22 +23,35 @@ class PublishScheduled extends Command
      */
     private const MODELS = [Article::class, Episode::class, Character::class];
 
+    /**
+     * Exit code is FAILURE if at least one item could not be released; the
+     * remaining items are still processed and each failure is reported.
+     */
     public function handle(PublicationWorkflow $workflow): int
     {
         $count = 0;
+        $failed = 0;
 
         foreach (self::MODELS as $model) {
-            $model::query()
+            $due = $model::query()
                 ->where('status', PublicationStatus::Scheduled->value)
                 ->where('published_at', '<=', now())
-                ->each(function ($item) use ($workflow, &$count) {
+                ->lazyById();
+
+            foreach ($due as $item) {
+                try {
                     $workflow->release($item);
                     $count++;
-                });
+                } catch (Throwable $e) {
+                    $failed++;
+                    report($e);
+                    $this->error("{$model} #{$item->getKey()}: {$e->getMessage()}");
+                }
+            }
         }
 
         $this->info("{$count} Inhalte veröffentlicht.");
 
-        return self::SUCCESS;
+        return $failed > 0 ? self::FAILURE : self::SUCCESS;
     }
 }

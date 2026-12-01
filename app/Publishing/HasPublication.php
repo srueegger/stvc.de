@@ -8,12 +8,22 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * Publishing columns: status, published_at, submitted_at, reviewed_by, created_by.
+ * They are deliberately NOT mass-assignable: only PublicationWorkflow (forceFill)
+ * and factories change them.
  */
 trait HasPublication
 {
+    public static function bootHasPublication(): void
+    {
+        static::creating(function ($model) {
+            if ($model->getAttribute('created_by') === null && auth()->id() !== null) {
+                $model->setAttribute('created_by', auth()->id());
+            }
+        });
+    }
+
     public function initializeHasPublication(): void
     {
-        $this->mergeFillable(['status', 'published_at', 'submitted_at', 'reviewed_by', 'created_by']);
         $this->mergeCasts([
             'status' => PublicationStatus::class,
             'published_at' => 'datetime',
