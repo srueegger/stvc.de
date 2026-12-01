@@ -25,6 +25,12 @@ class DemoSeeder extends Seeder
 {
     public function run(): void
     {
+        if (! app()->environment('local')) {
+            $this->command?->warn('DemoSeeder läuft nur in der lokalen Umgebung.');
+
+            return;
+        }
+
         $this->call(StructureSeeder::class);
 
         $users = $this->teamUsers();
@@ -99,7 +105,7 @@ class DemoSeeder extends Seeder
             }
 
             foreach ($characters as $name) {
-                Character::factory()->published()->create(['name' => $name]);
+                Character::factory()->published()->create(['name' => $name])->series()->attach($series);
             }
         }
     }

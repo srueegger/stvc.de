@@ -1,12 +1,18 @@
 <?php
 
+use App\Enums\ArticleType;
+use App\Models\ArchivePage;
 use App\Models\ArchiveSection;
+use App\Models\Article;
+use App\Models\Character;
+use App\Models\Episode;
 use App\Models\Series;
 use App\Models\Universe;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DemoSeeder;
 use Database\Seeders\StructureSeeder;
+use Illuminate\Support\Facades\Hash;
 
 it('seeds the structure idempotently', function () {
     $this->seed(StructureSeeder::class);
@@ -40,13 +46,24 @@ it('seeds demo data with team users and all publication statuses in local', func
         ->and(Series::where('title', 'like', '%Star Trek%')->exists())->toBeTrue()
         ->and(Series::count())->toBeGreaterThanOrEqual(2);
 
+    expect(Hash::check('geheim-demo', User::where('email', 'admin@stvc.test')->value('password')))->toBeTrue()
+        ->and(Character::whereDoesntHave('series')->count())->toBe(0);
+
     foreach (['draft', 'in_review', 'scheduled', 'published', 'archived'] as $status) {
-        expect(App\Models\Article::where('status', $status)->exists())->toBeTrue("article status {$status}");
+        expect(Article::where('status', $status)->exists())->toBeTrue("article status {$status}");
     }
-    foreach (App\Enums\ArticleType::cases() as $type) {
-        expect(App\Models\Article::where('type', $type)->exists())->toBeTrue("article type {$type->value}");
+    foreach (ArticleType::cases() as $type) {
+        expect(Article::where('type', $type)->exists())->toBeTrue("article type {$type->value}");
     }
-    expect(App\Models\ArchivePage::count())->toBeGreaterThanOrEqual(1)
-        ->and(App\Models\Episode::count())->toBeGreaterThanOrEqual(2)
-        ->and(App\Models\Character::count())->toBeGreaterThanOrEqual(1);
+    expect(ArchivePage::count())->toBeGreaterThanOrEqual(1)
+        ->and(Episode::count())->toBeGreaterThanOrEqual(2)
+        ->and(Character::count())->toBeGreaterThanOrEqual(1);
+});
+
+it('refuses to run DemoSeeder outside the local environment', function () {
+    $this->app['env'] = 'production';
+
+    $this->seed(DemoSeeder::class);
+
+    expect(User::count())->toBe(0)->and(Series::count())->toBe(0);
 });
