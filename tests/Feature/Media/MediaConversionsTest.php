@@ -72,3 +72,30 @@ it('registers the expected collections per model', function (string $class, arra
     [Article::class, ['cover']],
     [Author::class, ['cover']],
 ]);
+
+it('accepts large attachments up to the configured limit', function () {
+    $content = "%PDF-1.4\n".str_repeat('0', 12 * 1024 * 1024)."\n%%EOF";
+    $page = ArchivePage::factory()->create();
+    $page->addMedia(UploadedFile::fake()->createWithContent('big.pdf', $content))->toMediaCollection('attachments');
+    expect($page->fresh()->getMedia('attachments'))->toHaveCount(1);
+});
+
+it('accepts png and webp images in the gallery', function () {
+    $episode = Episode::factory()->create();
+    $png = $episode->addMedia(UploadedFile::fake()->image('a.png', 800, 600))->toMediaCollection('gallery');
+    $webp = $episode->addMedia(UploadedFile::fake()->image('a.webp', 800, 600))->toMediaCollection('gallery');
+    expect([$png->mime_type, $webp->mime_type])->toBe(['image/png', 'image/webp']);
+});
+
+it('accepts docx attachments', function () {
+    $zip = new ZipArchive;
+    $tmp = tempnam(sys_get_temp_dir(), 'docx');
+    $zip->open($tmp, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+    $zip->addFromString('[Content_Types].xml', '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>');
+    $zip->addFromString('word/document.xml', '<w:document/>');
+    $zip->close();
+    $page = ArchivePage::factory()->create();
+    $page->addMedia(UploadedFile::fake()->createWithContent('a.docx', file_get_contents($tmp)))->toMediaCollection('attachments');
+    unlink($tmp);
+    expect($page->fresh()->getMedia('attachments'))->toHaveCount(1);
+});

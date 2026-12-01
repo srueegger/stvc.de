@@ -4,15 +4,15 @@ namespace App\Models;
 
 use App\Enums\SeriesType;
 use App\Support\HasLegacyId;
-use App\Support\HasStvcMedia;
 use App\Support\HasScopedSlug;
+use App\Support\HasStvcMedia;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Spatie\MediaLibrary\HasMedia;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Spatie\MediaLibrary\HasMedia;
 
 class Series extends Model implements HasMedia
 {

@@ -4,12 +4,12 @@ namespace App\Models;
 
 use App\Publishing\HasPublication;
 use App\Support\HasLegacyId;
-use App\Support\HasStvcMedia;
 use App\Support\HasScopedSlug;
+use App\Support\HasStvcMedia;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Spatie\MediaLibrary\HasMedia;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Spatie\MediaLibrary\HasMedia;
 
 class Character extends Model implements HasMedia
 {
