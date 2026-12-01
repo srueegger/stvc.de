@@ -22,9 +22,22 @@ class User extends Authenticatable implements FilamentUser
 
     public const TEAM_ROLES = ['admin', 'chefredaktion', 'redakteur'];
 
+    /** Roles with full editorial rights (publish, review, manage master data). */
+    public const EDITOR_ROLES = ['admin', 'chefredaktion'];
+
     public function canAccessPanel(Panel $panel): bool
     {
+        return $this->isTeamMember();
+    }
+
+    public function isTeamMember(): bool
+    {
         return $this->hasAnyRole(self::TEAM_ROLES);
+    }
+
+    public function isEditor(): bool
+    {
+        return $this->hasAnyRole(self::EDITOR_ROLES);
     }
 
     /**

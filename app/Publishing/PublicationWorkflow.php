@@ -10,15 +10,39 @@ use Illuminate\Support\Facades\DB;
 
 class PublicationWorkflow
 {
-    private const EDITORS = ['chefredaktion', 'admin'];
+    /** Statuses from which each user-triggered transition may start. */
+    private const FROM = [
+        'submit' => [PublicationStatus::Draft],
+        'reject' => [PublicationStatus::InReview],
+        'publish' => [PublicationStatus::Draft, PublicationStatus::InReview, PublicationStatus::Scheduled],
+        'unschedule' => [PublicationStatus::Scheduled],
+        'archive' => [PublicationStatus::Published],
+    ];
+
+    /**
+     * Whether $by may run $transition (submit, reject, publish, unschedule, archive)
+     * on $item in its current status. Mirrors the checks of the transition methods.
+     */
+    public function allows(string $transition, Model $item, User $by): bool
+    {
+        if (! array_key_exists($transition, self::FROM)) {
+            return false;
+        }
+
+        $permitted = $transition === 'submit'
+            ? $this->maySubmit($item, $by)
+            : $by->isEditor();
+
+        return $permitted && in_array($item->status, self::FROM[$transition], true);
+    }
 
     public function submit(Model $item, User $by): void
     {
-        if ((int) $item->created_by !== $by->id && ! $by->hasAnyRole(self::EDITORS)) {
+        if (! $this->maySubmit($item, $by)) {
             throw new InvalidTransition('Nur der Ersteller oder die Chefredaktion darf zur Prüfung einreichen.');
         }
 
-        $this->transition($item, $by, 'submit', [PublicationStatus::Draft], fn () => [
+        $this->transition($item, $by, 'submit', self::FROM['submit'], fn () => [
             'status' => PublicationStatus::InReview,
             'submitted_at' => now(),
         ]);
@@ -28,7 +52,7 @@ class PublicationWorkflow
     {
         $this->assertEditor($by);
 
-        $this->transition($item, $by, 'reject', [PublicationStatus::InReview], fn () => [
+        $this->transition($item, $by, 'reject', self::FROM['reject'], fn () => [
             'status' => PublicationStatus::Draft,
             'reviewed_by' => $by->id,
         ]);
@@ -48,7 +72,7 @@ class PublicationWorkflow
             $item,
             $by,
             $scheduled ? 'schedule' : 'publish',
-            [PublicationStatus::Draft, PublicationStatus::InReview, PublicationStatus::Scheduled],
+            self::FROM['publish'],
             fn () => [
                 'status' => $scheduled ? PublicationStatus::Scheduled : PublicationStatus::Published,
                 'published_at' => $at ?? now(),
@@ -64,7 +88,7 @@ class PublicationWorkflow
     {
         $this->assertEditor($by);
 
-        $this->transition($item, $by, 'unschedule', [PublicationStatus::Scheduled], fn () => [
+        $this->transition($item, $by, 'unschedule', self::FROM['unschedule'], fn () => [
             'status' => PublicationStatus::Draft,
             'published_at' => null,
         ]);
@@ -74,7 +98,7 @@ class PublicationWorkflow
     {
         $this->assertEditor($by);
 
-        $this->transition($item, $by, 'archive', [PublicationStatus::Published], fn () => [
+        $this->transition($item, $by, 'archive', self::FROM['archive'], fn () => [
             'status' => PublicationStatus::Archived,
         ]);
     }
@@ -89,9 +113,14 @@ class PublicationWorkflow
         ]);
     }
 
+    private function maySubmit(Model $item, User $by): bool
+    {
+        return (int) $item->created_by === $by->id || $by->isEditor();
+    }
+
     private function assertEditor(User $by): void
     {
-        if (! $by->hasAnyRole(self::EDITORS)) {
+        if (! $by->isEditor()) {
             throw new InvalidTransition('Dafür fehlen die Rechte (Chefredaktion oder Admin erforderlich).');
         }
     }
