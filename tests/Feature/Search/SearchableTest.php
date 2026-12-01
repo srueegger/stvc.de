@@ -126,13 +126,29 @@ it('syncs the index only after the transaction commits', function () {
     expect(Article::search('Rollbackartikel')->get())->toHaveCount(0);
 });
 
-it('eager-loads series when importing', function () {
-    Article::factory()->published()->count(3)->create()->each(fn ($a) => $a->series()->attach(Series::factory()->create()));
+it('separates paragraphs in the text', function () {
+    $article = Article::factory()->published()->create(['lead' => '<p>Erster.</p><p>Zweiter</p>', 'body' => '<p>x</p>']);
 
-    $queries = 0;
-    DB::listen(function () use (&$queries) {
-        $queries++;
-    });
-    Article::makeAllSearchable();
-    expect($queries)->toBeLessThan(12);
+    expect($article->toSearchableArray()['text'])->toContain('Erster. Zweiter');
+});
+
+it('eager-loads series when importing', function () {
+    $countImportQueries = function () {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        Article::makeAllSearchable();
+        $count = count(DB::getQueryLog());
+        DB::disableQueryLog();
+
+        return $count;
+    };
+    $seed = fn (int $n) => Article::factory()->published()->count($n)->create()
+        ->each(fn ($a) => $a->series()->attach(Series::factory()->create()));
+
+    $seed(3);
+    $few = $countImportQueries();
+    $seed(7);
+    $many = $countImportQueries();
+
+    expect($many)->toBe($few);
 });

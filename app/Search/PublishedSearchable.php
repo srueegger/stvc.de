@@ -72,11 +72,13 @@ trait PublishedSearchable
 
     /**
      * Tags are replaced by spaces so adjacent paragraphs do not run together.
+     * Markup is stripped before and after entity decoding, so entity-encoded
+     * markup (&lt;b&gt;) does not end up as a literal tag either.
      */
     private static function plainText(string $html): string
     {
-        // Decode first so entity-encoded markup is stripped too.
-        $text = html_entity_decode($html, ENT_QUOTES | ENT_HTML5);
+        $text = preg_replace('/<[^>]*>/', ' ', $html);
+        $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5);
         $text = preg_replace('/<[^>]*>/', ' ', strip_tags($text));
 
         return Str::squish($text);
