@@ -42,6 +42,10 @@ jobs:
           extensions: ${{ env.PHP_EXTENSIONS }}
           coverage: none
       - uses: ramsey/composer-install@v3
+      - name: Umgebung vorbereiten
+        run: |
+          cp .env.example .env
+          php artisan key:generate
       - run: composer analyse
 
   test:
