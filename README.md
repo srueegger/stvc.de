@@ -124,4 +124,6 @@ ddev artisan scout:sync-index-settings   # Filter-/Sortier-Attribute setzen (ein
 ddev artisan scout:import "App\Models\Article"   # je Modell: Episode, Article, ArchivePage, Character
 ```
 
+Die öffentliche Suche (`/suche`, Livewire-Komponente `SiteSearch`) fragt Episoden, Magazin, Charaktere und Archiv ab und gruppiert die Treffer nach Typ. Sie sucht nur nach dem Begriff (Mindestlänge und Treffer je Gruppe in `config/stvc.php` unter `search`) und prüft jeden Treffer erneut gegen die Datenbank: Unveröffentlichtes erscheint auch bei veraltetem Index nie. **Nach jedem Deploy, der `config/scout.php` ändert, `scout:sync-index-settings` ausführen**, bei einem leeren oder neuen Index zusätzlich `scout:import` je Modell.
+
 Statuswechsel über den Workflow (inkl. `stvc:publish-scheduled`) aktualisieren den Index automatisch, nach dem Commit der Transaktion. In Produktion läuft das über die Queue (`SCOUT_QUEUE=true`, Redis): dort muss ein Queue-Worker laufen, sonst werden Änderungen nicht indexiert.

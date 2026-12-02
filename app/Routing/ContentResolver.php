@@ -129,7 +129,9 @@ class ContentResolver
 
         return match (true) {
             $model instanceof Episode => $model->series?->is_visible === true,
-            $model instanceof Character => $model->series()->visible()->exists(),
+            $model instanceof Character => $model->relationLoaded('series')
+                ? $model->series->contains('is_visible', true)
+                : $model->series()->visible()->exists(),
             $model instanceof Publishable => true,
             $model instanceof Series => $model->is_visible,
             $model instanceof Season => $model->series?->is_visible === true,

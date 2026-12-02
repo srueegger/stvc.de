@@ -12,6 +12,7 @@ use App\Http\Controllers\Site\EpisodeController;
 use App\Http\Controllers\Site\HomeController;
 use App\Http\Controllers\Site\MagazineController;
 use App\Http\Controllers\Site\PageController;
+use App\Http\Controllers\Site\SearchController;
 use App\Http\Controllers\Site\SeasonController;
 use App\Http\Controllers\Site\SeriesController;
 use App\Http\Controllers\Site\SeriesGalleryController;
@@ -70,6 +71,8 @@ Route::get('/autoren/{author}', AuthorController::class)
     ->where('author', '[^/]+')
     ->name('author.show');
 Route::get('/team', TeamController::class)->name('team');
+
+Route::get('/suche', SearchController::class)->name('search');
 
 // Muss die letzte Route bleiben: faengt alle Einzelsegment-Pfade ausser den reservierten ab.
 Route::get('/{page}', PageController::class)
