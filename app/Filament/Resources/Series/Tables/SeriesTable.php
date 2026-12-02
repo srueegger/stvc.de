@@ -35,7 +35,10 @@ class SeriesTable
                     ->label('Ende'),
                 TextColumn::make('episodes_count')
                     ->label('Episoden')
-                    ->counts('episodes', 'seasons'),
+                    ->counts('episodes'),
+                TextColumn::make('seasons_count')
+                    ->label('Staffeln')
+                    ->counts('seasons'),
                 IconColumn::make('is_visible')
                     ->label('Sichtbar')
                     ->boolean(),
