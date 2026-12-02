@@ -65,6 +65,8 @@ gh api -X PUT repos/srueegger/stvc.de/rulesets/<id> --input .github/rulesets/mai
 
 Werden CI-Jobs umbenannt, müssen die Namen in `required_status_checks` mitgeändert werden, sonst lässt sich kein Pull Request mehr mergen.
 
+Der Job `audit` kann ohne Codeänderung rot werden, sobald eine neue Sicherheitsmeldung oder ein aufgegebenes Paket bekannt wird. Dann im selben Pull Request das Paket aktualisieren oder ersetzen. Gibt es noch keine Lösung, die Meldung bewusst und mit Begründung in `composer.json` unter `config.audit.ignore` eintragen (bei npm über `overrides` auf eine sichere Version zwingen); der Audit prüft den Stand des Pull Requests, eine Ausnahme dort macht den Weg also wieder frei.
+
 ## Daten aus dem Altsystem
 
 Das Verzeichnis `DATEN/` (Altdaten) darf **niemals** committet werden.
