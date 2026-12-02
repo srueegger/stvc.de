@@ -46,6 +46,17 @@ Bildvarianten (`thumb`, `card`, `hero` als WebP) entstehen nur über die Queue. 
 
 `stvc:publish-scheduled` läuft über den Laravel-Scheduler; in Produktion muss dafür jede Minute `php artisan schedule:run` per Cron aufgerufen werden. Befehle zur Suche siehe unten (`scout:sync-index-settings`, `scout:import`).
 
+## Qualitätsprüfungen
+
+```sh
+ddev composer lint      # Formatierung prüfen (Pint)
+ddev composer analyse   # statische Analyse (Larastan, Stufe 6, ohne Baseline)
+ddev composer test      # Tests (Pest)
+ddev composer check     # alles nacheinander, bricht beim ersten Fehler ab
+```
+
+Die CI (GitHub Actions) führt dieselben Prüfungen bei jedem Pull Request aus, dazu `composer audit`, `npm audit` und den Frontend-Build. `main` nimmt nur Pull Requests mit grünen Prüfungen an.
+
 ## Daten aus dem Altsystem
 
 Das Verzeichnis `DATEN/` (Altdaten) darf **niemals** committet werden.
