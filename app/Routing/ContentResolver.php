@@ -135,8 +135,7 @@ class ContentResolver
             $model instanceof Season => $model->series?->is_visible === true,
             $model instanceof ArchiveSection => true,
             $model instanceof Page => $model->is_published,
-            $model instanceof Author => ! $model->is_anonymized
-                && ($model->is_public_profile || $model->articles()->published()->exists()),
+            $model instanceof Author => $model->hasPublicPage(),
             default => false,
         };
     }

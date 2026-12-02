@@ -43,10 +43,8 @@ final class ArticlePage
 
         $authors = $article->authors->map(fn ($author) => [
             'name' => $author->display_name,
-            // Entscheidung wie ContentResolver::isPublic(Author), ohne Abfrage je Autor.
-            'url' => ! $author->is_anonymized && ($author->is_public_profile || $author->getAttribute('has_published_articles'))
-                ? ContentUrl::for($author)
-                : null,
+            // Eine Regel (ContentResolver::isPublic), ohne Abfrage je Autor dank has_published_articles.
+            'url' => $content->isPublic($author) ? ContentUrl::for($author) : null,
         ])->values();
 
         $parts = $article->articleSeries === null

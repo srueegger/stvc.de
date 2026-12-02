@@ -5,6 +5,7 @@ use App\Http\Controllers\Site\ArchiveIndexController;
 use App\Http\Controllers\Site\ArchivePageController;
 use App\Http\Controllers\Site\ArchiveSectionController;
 use App\Http\Controllers\Site\ArticleController;
+use App\Http\Controllers\Site\AuthorController;
 use App\Http\Controllers\Site\CharacterController;
 use App\Http\Controllers\Site\CharacterIndexController;
 use App\Http\Controllers\Site\EpisodeController;
@@ -15,6 +16,7 @@ use App\Http\Controllers\Site\SeasonController;
 use App\Http\Controllers\Site\SeriesController;
 use App\Http\Controllers\Site\SeriesGalleryController;
 use App\Http\Controllers\Site\SeriesIndexController;
+use App\Http\Controllers\Site\TeamController;
 use App\Models\Page;
 use Illuminate\Support\Facades\Route;
 
@@ -62,6 +64,12 @@ Route::get('/archiv/{section}', ArchiveSectionController::class)
 Route::get('/archiv/{section}/{page}', ArchivePageController::class)
     ->where(['section' => '[a-z0-9-]+', 'page' => '[^/]+'])
     ->name('archive.page');
+
+Route::redirect('/autoren', '/team', 301);
+Route::get('/autoren/{author}', AuthorController::class)
+    ->where('author', '[^/]+')
+    ->name('author.show');
+Route::get('/team', TeamController::class)->name('team');
 
 // Muss die letzte Route bleiben: faengt alle Einzelsegment-Pfade ausser den reservierten ab.
 Route::get('/{page}', PageController::class)
