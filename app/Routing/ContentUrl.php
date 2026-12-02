@@ -12,6 +12,7 @@ use App\Models\Episode;
 use App\Models\Series;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
+use TypeError;
 
 /**
  * Public URLs of the content (relative paths). This is the binding contract the
@@ -37,6 +38,7 @@ class ContentUrl
 
     /**
      * @throws InvalidArgumentException for models without public URL (or a character without series)
+     * @throws TypeError when a relation the URL is built from (series, section) is missing
      */
     public static function for(Model $model): string
     {

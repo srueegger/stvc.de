@@ -13,6 +13,7 @@ use App\Models\LegacyId;
 use App\Models\Series;
 use App\Models\Tag;
 use App\Publishing\PublicationStatus;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 /**
@@ -248,6 +249,9 @@ class ArticleImporter extends Importer
     }
 
     /**
+     * @template TRelated of Model
+     *
+     * @param  BelongsToMany<TRelated, Article>  $relation
      * @param  list<int>  $ids
      */
     private function syncIds(BelongsToMany $relation, array $ids): bool

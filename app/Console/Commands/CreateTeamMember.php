@@ -5,12 +5,14 @@ namespace App\Console\Commands;
 use App\Models\User;
 use Filament\Auth\Notifications\ResetPassword;
 use Filament\Facades\Filament;
+use Illuminate\Auth\Passwords\PasswordBroker;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use LogicException;
 use Spatie\Permission\Models\Role;
 
 class CreateTeamMember extends Command
@@ -49,7 +51,14 @@ class CreateTeamMember extends Command
 
         $user->assignRole(Role::findOrCreate($data['role'], 'web'));
 
-        $token = Password::broker()->createToken($user);
+        // createToken() exists only on the concrete broker, not on the contract.
+        $broker = Password::broker();
+
+        if (! $broker instanceof PasswordBroker) {
+            throw new LogicException('Der Passwort-Broker kann keine Tokens erzeugen.');
+        }
+
+        $token = $broker->createToken($user);
         $notification = new ResetPassword($token);
         $notification->url = Filament::getPanel('admin')->getResetPasswordUrl($token, $user);
         $user->notifyNow($notification);

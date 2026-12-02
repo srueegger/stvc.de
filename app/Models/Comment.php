@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Support\HasLegacyId;
+use App\Support\LegacyMapped;
+use Database\Factories\CommentFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -10,8 +12,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-class Comment extends Model
+class Comment extends Model implements LegacyMapped
 {
+    /** @use HasFactory<CommentFactory> */
     use HasFactory, HasLegacyId, SoftDeletes;
 
     protected $fillable = [
@@ -37,17 +40,20 @@ class Comment extends Model
      * Publicly shown comments. Imported legacy comments stay hidden for now
      * (Phase 2 relaxes this deliberately).
      */
+    /** @param  Builder<self>  $query */
     public function scopeVisible(Builder $query): void
     {
         $query->where($query->qualifyColumn('is_hidden'), false)
             ->where($query->qualifyColumn('is_imported'), false);
     }
 
+    /** @return MorphTo<Model, $this> */
     public function commentable(): MorphTo
     {
         return $this->morphTo();
     }
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

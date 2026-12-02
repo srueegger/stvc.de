@@ -5,6 +5,8 @@ namespace App\Models;
 use App\Casts\SanitizedHtml;
 use App\Support\HasLegacyId;
 use App\Support\HasScopedSlug;
+use App\Support\LegacyMapped;
+use Database\Factories\ArticleSeriesFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -12,8 +14,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * A multi-part editorial series (Focus columns), not a TV series.
  */
-class ArticleSeries extends Model
+class ArticleSeries extends Model implements LegacyMapped
 {
+    /** @use HasFactory<ArticleSeriesFactory> */
     use HasFactory, HasLegacyId, HasScopedSlug;
 
     protected $table = 'article_series';
@@ -35,6 +38,7 @@ class ArticleSeries extends Model
         return $this->title;
     }
 
+    /** @return HasMany<Article, $this> */
     public function articles(): HasMany
     {
         return $this->hasMany(Article::class)->orderBy('part_number');

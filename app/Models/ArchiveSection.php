@@ -3,12 +3,14 @@
 namespace App\Models;
 
 use App\Support\HasScopedSlug;
+use Database\Factories\ArchiveSectionFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ArchiveSection extends Model
 {
+    /** @use HasFactory<ArchiveSectionFactory> */
     use HasFactory, HasScopedSlug;
 
     protected $fillable = ['title', 'slug', 'description', 'sort'];
@@ -28,6 +30,7 @@ class ArchiveSection extends Model
         return $this->title;
     }
 
+    /** @return HasMany<ArchivePage, $this> */
     public function pages(): HasMany
     {
         return $this->hasMany(ArchivePage::class);

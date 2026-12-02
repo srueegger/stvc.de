@@ -4,12 +4,15 @@ namespace App\Models;
 
 use App\Enums\Market;
 use App\Support\HasLegacyId;
+use App\Support\LegacyMapped;
+use Database\Factories\EpisodeViewershipFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-class EpisodeViewership extends Model
+class EpisodeViewership extends Model implements LegacyMapped
 {
+    /** @use HasFactory<EpisodeViewershipFactory> */
     use HasFactory, HasLegacyId;
 
     protected $fillable = [
@@ -35,6 +38,7 @@ class EpisodeViewership extends Model
         ];
     }
 
+    /** @return BelongsTo<Episode, $this> */
     public function episode(): BelongsTo
     {
         return $this->belongsTo(Episode::class);

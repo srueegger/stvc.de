@@ -5,10 +5,13 @@ namespace App\Models;
 use App\Casts\SanitizedHtml;
 use App\Enums\ArticleType;
 use App\Publishing\HasPublication;
+use App\Publishing\Publishable;
 use App\Search\PublishedSearchable;
 use App\Support\HasLegacyId;
 use App\Support\HasScopedSlug;
 use App\Support\HasStvcMedia;
+use App\Support\LegacyMapped;
+use Database\Factories\ArticleFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -17,8 +20,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Spatie\MediaLibrary\HasMedia;
 
-class Article extends Model implements HasMedia
+class Article extends Model implements HasMedia, LegacyMapped, Publishable
 {
+    /** @use HasFactory<ArticleFactory> */
     use HasFactory, HasLegacyId, HasPublication, HasScopedSlug, HasStvcMedia, PublishedSearchable;
 
     protected function hasGalleryCollection(): bool
@@ -70,31 +74,37 @@ class Article extends Model implements HasMedia
         return $this->title;
     }
 
+    /** @return BelongsToMany<Author, $this> */
     public function authors(): BelongsToMany
     {
         return $this->belongsToMany(Author::class, 'article_author');
     }
 
+    /** @return BelongsToMany<Tag, $this> */
     public function tags(): BelongsToMany
     {
         return $this->belongsToMany(Tag::class, 'article_tag');
     }
 
+    /** @return BelongsToMany<Series, $this> */
     public function series(): BelongsToMany
     {
         return $this->belongsToMany(Series::class, 'article_series_link');
     }
 
+    /** @return BelongsTo<ArticleSeries, $this> */
     public function articleSeries(): BelongsTo
     {
         return $this->belongsTo(ArticleSeries::class);
     }
 
+    /** @return HasOne<ReviewSubject, $this> */
     public function reviewSubject(): HasOne
     {
         return $this->hasOne(ReviewSubject::class);
     }
 
+    /** @return MorphMany<Comment, $this> */
     public function comments(): MorphMany
     {
         return $this->morphMany(Comment::class, 'commentable');
@@ -110,11 +120,13 @@ class Article extends Model implements HasMedia
         return $this->title;
     }
 
+    /** @return list<string|null> */
     protected function searchTextParts(): array
     {
         return [$this->kicker, $this->lead, $this->body];
     }
 
+    /** @return array<int, string> */
     public function searchSeriesSlugs(): array
     {
         return $this->series->pluck('slug')->all();

@@ -53,9 +53,9 @@ trait HasStvcMedia
 
         foreach (['thumb' => 320, 'card' => 640, 'hero' => 1600] as $name => $width) {
             $this->addMediaConversion($name)
+                ->performOnCollections('cover', 'gallery')
                 ->fit(Fit::Max, $width, 100000)
-                ->format('webp')
-                ->performOnCollections('cover', 'gallery');
+                ->format('webp');
         }
     }
 

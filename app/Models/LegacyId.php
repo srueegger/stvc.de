@@ -9,6 +9,7 @@ class LegacyId extends Model
 {
     protected $fillable = ['source', 'legacy_id', 'model_type', 'model_id'];
 
+    /** @return MorphTo<Model, $this> */
     public function model(): MorphTo
     {
         return $this->morphTo();

@@ -4,6 +4,7 @@ namespace App\Policies\Concerns;
 
 use App\Models\User;
 use App\Publishing\PublicationStatus;
+use App\Publishing\Publishable;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -30,6 +31,7 @@ abstract class EditorialContentPolicy
         return $user->isTeamMember();
     }
 
+    /** @param  Model&Publishable  $record */
     public function update(User $user, Model $record): bool
     {
         if ($user->isEditor()) {

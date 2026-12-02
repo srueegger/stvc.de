@@ -2,6 +2,7 @@
 
 namespace App\Import\Legacy;
 
+use Dom\Comment;
 use Dom\Element;
 use Dom\HTMLDocument;
 use Dom\Node;
@@ -45,7 +46,7 @@ class LegacyHtmlPage
     {
         $document = HTMLDocument::createFromString($html, LIBXML_NOERROR, 'UTF-8');
         $root = $this->contentRoot($document);
-        $this->documentText = self::normalize($document->body?->textContent ?? '');
+        $this->documentText = self::normalize($document->body->textContent ?? '');
 
         $this->detectTitle($document, $root);
 
@@ -247,7 +248,9 @@ class LegacyHtmlPage
         $xpath = new XPath($document);
 
         foreach (iterator_to_array($xpath->query('.//comment()', $root)) as $comment) {
-            $comment->remove();
+            if ($comment instanceof Comment) {
+                $comment->remove();
+            }
         }
 
         foreach ($root->querySelectorAll('a[href]') as $link) {

@@ -7,6 +7,8 @@ use App\Enums\SeriesType;
 use App\Support\HasLegacyId;
 use App\Support\HasScopedSlug;
 use App\Support\HasStvcMedia;
+use App\Support\LegacyMapped;
+use Database\Factories\SeriesFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -15,8 +17,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\MediaLibrary\HasMedia;
 
-class Series extends Model implements HasMedia
+class Series extends Model implements HasMedia, LegacyMapped
 {
+    /** @use HasFactory<SeriesFactory> */
     use HasFactory, HasLegacyId, HasScopedSlug, HasStvcMedia;
 
     protected $fillable = [
@@ -51,31 +54,37 @@ class Series extends Model implements HasMedia
         return $this->title;
     }
 
+    /** @param  Builder<self>  $query */
     public function scopeVisible(Builder $query): void
     {
         $query->where('series.is_visible', true);
     }
 
+    /** @return BelongsTo<Universe, $this> */
     public function universe(): BelongsTo
     {
         return $this->belongsTo(Universe::class);
     }
 
+    /** @return HasMany<Season, $this> */
     public function seasons(): HasMany
     {
         return $this->hasMany(Season::class);
     }
 
+    /** @return HasMany<Episode, $this> */
     public function episodes(): HasMany
     {
         return $this->hasMany(Episode::class);
     }
 
+    /** @return BelongsToMany<Character, $this> */
     public function characters(): BelongsToMany
     {
         return $this->belongsToMany(Character::class, 'character_series');
     }
 
+    /** @return BelongsToMany<Article, $this> */
     public function articles(): BelongsToMany
     {
         return $this->belongsToMany(Article::class, 'article_series_link');

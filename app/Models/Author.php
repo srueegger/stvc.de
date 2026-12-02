@@ -6,6 +6,8 @@ use App\Casts\SanitizedHtml;
 use App\Support\HasLegacyId;
 use App\Support\HasScopedSlug;
 use App\Support\HasStvcMedia;
+use App\Support\LegacyMapped;
+use Database\Factories\AuthorFactory;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -13,8 +15,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Spatie\MediaLibrary\HasMedia;
 
-class Author extends Model implements HasMedia
+class Author extends Model implements HasMedia, LegacyMapped
 {
+    /** @use HasFactory<AuthorFactory> */
     use HasFactory, HasLegacyId, HasScopedSlug, HasStvcMedia;
 
     protected function hasGalleryCollection(): bool
@@ -43,16 +46,19 @@ class Author extends Model implements HasMedia
         return $this->name;
     }
 
+    /** @return Attribute<string, never> */
     protected function displayName(): Attribute
     {
         return Attribute::get(fn () => $this->is_anonymized ? 'Ehemaliges Redaktionsmitglied' : $this->name);
     }
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
+    /** @return BelongsToMany<Article, $this> */
     public function articles(): BelongsToMany
     {
         return $this->belongsToMany(Article::class, 'article_author');

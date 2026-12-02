@@ -22,6 +22,8 @@ class PublicationWorkflow
     /**
      * Whether $by may run $transition (submit, reject, publish, unschedule, archive)
      * on $item in its current status. Mirrors the checks of the transition methods.
+     *
+     * @param  Model&Publishable  $item
      */
     public function allows(string $transition, Model $item, User $by): bool
     {
@@ -36,6 +38,7 @@ class PublicationWorkflow
         return $permitted && in_array($item->status, self::FROM[$transition], true);
     }
 
+    /** @param  Model&Publishable  $item */
     public function submit(Model $item, User $by): void
     {
         if (! $this->maySubmit($item, $by)) {
@@ -48,6 +51,7 @@ class PublicationWorkflow
         ]);
     }
 
+    /** @param  Model&Publishable  $item */
     public function reject(Model $item, User $by): void
     {
         $this->assertEditor($by);
@@ -60,6 +64,8 @@ class PublicationWorkflow
 
     /**
      * Publish now or schedule (future $at). Also reschedules an already scheduled item.
+     *
+     * @param  Model&Publishable  $item
      */
     public function publish(Model $item, User $by, ?CarbonInterface $at = null): void
     {
@@ -83,6 +89,8 @@ class PublicationWorkflow
 
     /**
      * Take a scheduled item back to draft and clear its date.
+     *
+     * @param  Model&Publishable  $item
      */
     public function unschedule(Model $item, User $by): void
     {
@@ -94,6 +102,7 @@ class PublicationWorkflow
         ]);
     }
 
+    /** @param  Model&Publishable  $item */
     public function archive(Model $item, User $by): void
     {
         $this->assertEditor($by);
@@ -105,6 +114,8 @@ class PublicationWorkflow
 
     /**
      * Scheduler step: scheduled item whose time has come goes live (no causer).
+     *
+     * @param  Model&Publishable  $item
      */
     public function release(Model $item): void
     {
@@ -113,6 +124,7 @@ class PublicationWorkflow
         ]);
     }
 
+    /** @param  Model&Publishable  $item */
     private function maySubmit(Model $item, User $by): bool
     {
         return (int) $item->created_by === $by->id || $by->isEditor();
@@ -128,6 +140,7 @@ class PublicationWorkflow
     /**
      * Re-reads the row under a lock so stale models cannot replay transitions.
      *
+     * @param  Model&Publishable  $item
      * @param  list<PublicationStatus>  $allowed
      * @param  Closure(): array<string, mixed>  $changes
      */

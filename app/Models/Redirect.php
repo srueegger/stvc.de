@@ -2,12 +2,14 @@
 
 namespace App\Models;
 
+use Database\Factories\RedirectFactory;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Redirect extends Model
 {
+    /** @use HasFactory<RedirectFactory> */
     use HasFactory;
 
     protected $fillable = ['from_path', 'to_url', 'status_code', 'hits', 'last_hit_at'];
@@ -26,6 +28,7 @@ class Redirect extends Model
         ];
     }
 
+    /** @return Attribute<string, string> */
     protected function fromPath(): Attribute
     {
         return Attribute::set(fn (string $value) => static::normalizePath($value));

@@ -10,6 +10,7 @@ use App\Filament\Resources\Episodes\Pages\ListEpisodes;
 use App\Filament\Resources\Episodes\RelationManagers\ViewershipsRelationManager;
 use App\Filament\Resources\Series\Pages\CreateSeries;
 use App\Filament\Resources\Series\Pages\EditSeries;
+use App\Filament\Resources\Series\Pages\ListSeries;
 use App\Filament\Resources\Series\RelationManagers\SeasonsRelationManager;
 use App\Filament\Resources\Series\SeriesResource;
 use App\Filament\Resources\Universes\UniverseResource;
@@ -404,4 +405,15 @@ it('filters the episode list by series, season and status', function () {
         ->resetTableFilters()
         ->filterTable('season_id', $draft->season_id)
         ->assertCanSeeTableRecords([$draft])->assertCanNotSeeTableRecords([$live]);
+});
+
+it('shows episode and season counts in the series list', function () {
+    actingAs(User::factory()->withRole('chefredaktion')->create());
+    $series = Series::factory()->create();
+    $seasons = Season::factory()->count(2)->create(['series_id' => $series->id]);
+    Episode::factory()->count(3)->create(['series_id' => $series->id, 'season_id' => $seasons[0]->id]);
+
+    livewire(ListSeries::class)
+        ->assertTableColumnStateSet('episodes_count', 3, $series)
+        ->assertTableColumnStateSet('seasons_count', 2, $series);
 });

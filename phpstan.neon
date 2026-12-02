@@ -1,0 +1,30 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+parameters:
+    level: 6
+    paths:
+        - app
+        - config
+        - database
+        - routes
+    # Read the casts() method body, so enum/date/custom casts become property types.
+    parseModelCastsMethod: true
+    ignoreErrors:
+        # Model::delete() declares only @throws LogicException, so PHPStan treats the
+        # catch as dead. A RESTRICT foreign key does make delete() throw a
+        # QueryException (see tests/Feature/Filament/GuardedDeleteTest.php).
+        -
+            identifier: catch.neverThrown
+            message: '#Illuminate\\Database\\QueryException is never thrown#'
+            path: app/Filament/Support/GuardedDelete.php
+            count: 1
+        # Spatie's published default config names the model of the optional Media
+        # Library Pro package. ::class does not autoload; the free package only checks
+        # instanceof against it (false without Pro) or uses it behind
+        # MediaLibraryPro::ensureInstalled().
+        -
+            identifier: class.notFound
+            message: '#Spatie\\MediaLibraryPro\\Models\\TemporaryUpload#'
+            path: config/media-library.php
+            count: 1

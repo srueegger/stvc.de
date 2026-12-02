@@ -3,6 +3,7 @@
 namespace App\Filament\Concerns;
 
 use App\Filament\Actions\PublicationActions;
+use App\Publishing\Publishable;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\HtmlString;
 
@@ -14,12 +15,16 @@ trait ShowsPublicationStatus
 {
     public function getSubheading(): string|Htmlable|null
     {
-        $status = $this->getRecord()->status;
+        $record = $this->getRecord();
+
+        if (! $record instanceof Publishable) {
+            return null;
+        }
 
         return new HtmlString(view('filament.publication-status-badge', [
-            'label' => $status->label(),
-            'color' => PublicationActions::statusColor($status),
-            'publishedAt' => $this->getRecord()->published_at,
+            'label' => $record->status->label(),
+            'color' => PublicationActions::statusColor($record->status),
+            'publishedAt' => $record->published_at,
         ])->render());
     }
 }

@@ -43,9 +43,9 @@ class RecentChangesWidget extends Widget
             ->get()
             ->map(fn (Activity $activity) => [
                 'subject_type' => $activity->subject_type ? class_basename($activity->subject_type) : null,
-                'subject_title' => $activity->subject?->title ?? $activity->subject?->name ?? null,
+                'subject_title' => $activity->subject?->getAttribute('title') ?? $activity->subject?->getAttribute('name'),
                 'action' => $labels[$activity->description] ?? $activity->description,
-                'causer' => $activity->causer?->name ?? 'System',
+                'causer' => $activity->causer?->getAttribute('name') ?? 'System',
                 'at' => $activity->created_at,
             ]);
 

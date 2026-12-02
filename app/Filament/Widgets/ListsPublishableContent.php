@@ -12,6 +12,7 @@ use App\Models\Character;
 use App\Models\Episode;
 use App\Publishing\PublicationStatus;
 use Carbon\CarbonInterface;
+use Filament\Resources\Resource as FilamentResource;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 
@@ -21,13 +22,21 @@ use Illuminate\Support\Collection;
  */
 trait ListsPublishableContent
 {
-    /** @var array<class-string<Model>, array{label: string, resource: class-string, title: string}> */
-    private const CONTENT_TYPES = [
-        Article::class => ['label' => 'Artikel', 'resource' => ArticleResource::class, 'title' => 'title'],
-        Episode::class => ['label' => 'Episode', 'resource' => EpisodeResource::class, 'title' => 'title'],
-        Character::class => ['label' => 'Charakter', 'resource' => CharacterResource::class, 'title' => 'name'],
-        ArchivePage::class => ['label' => 'Archivseite', 'resource' => ArchivePageResource::class, 'title' => 'title'],
-    ];
+    /**
+     * A method rather than a trait constant: PHPStan resolves PHPDoc of trait
+     * constants in the scope of the using class, which lacks these imports.
+     *
+     * @return array<class-string<Model>, array{label: string, resource: class-string<FilamentResource>, title: string}>
+     */
+    private static function contentTypes(): array
+    {
+        return [
+            Article::class => ['label' => 'Artikel', 'resource' => ArticleResource::class, 'title' => 'title'],
+            Episode::class => ['label' => 'Episode', 'resource' => EpisodeResource::class, 'title' => 'title'],
+            Character::class => ['label' => 'Charakter', 'resource' => CharacterResource::class, 'title' => 'name'],
+            ArchivePage::class => ['label' => 'Archivseite', 'resource' => ArchivePageResource::class, 'title' => 'title'],
+        ];
+    }
 
     /**
      * @return Collection<int, array{type: string, title: string, date: ?CarbonInterface, url: string}>
@@ -36,7 +45,7 @@ trait ListsPublishableContent
     {
         $rows = collect();
 
-        foreach (self::CONTENT_TYPES as $model => $meta) {
+        foreach (self::contentTypes() as $model => $meta) {
             $model::query()
                 ->where('status', $status->value)
                 ->orderBy($orderBy, $direction)
