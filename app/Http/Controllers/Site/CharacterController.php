@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Site;
 
 use App\Routing\ContentResolver;
 use App\Routing\ContentUrl;
+use App\Support\MediaUrls;
 use App\View\Excerpt;
 use App\View\PageMeta;
 use Illuminate\Contracts\View\View;
@@ -39,6 +40,7 @@ class CharacterController
             'meta' => new PageMeta(
                 title: $model->name.' – '.$seriesModel->title,
                 description: Excerpt::from($model->summary ?? $model->biography_character, 160),
+                image: ($cover = $model->getFirstMedia('cover')) === null ? null : url(MediaUrls::src($cover, 'hero')),
                 breadcrumbs: [
                     ['label' => 'Startseite', 'url' => '/'],
                     ['label' => 'Serien', 'url' => ContentUrl::overview('series')],

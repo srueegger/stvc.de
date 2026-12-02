@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Site;
 
 use App\Routing\ContentResolver;
+use App\View\Excerpt;
 use App\View\PageMeta;
 use Illuminate\Contracts\View\View;
 
@@ -18,6 +19,7 @@ class PageController
             'page' => $model,
             'meta' => new PageMeta(
                 title: $model->title,
+                description: Excerpt::from($model->body, 160),
                 breadcrumbs: [['label' => 'Start', 'url' => '/'], ['label' => $model->title, 'url' => null]],
             ),
         ]);

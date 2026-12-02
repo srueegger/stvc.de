@@ -9,6 +9,7 @@ use App\Models\Series;
 use App\Models\Tag;
 use App\Routing\ContentResolver;
 use App\Routing\ContentUrl;
+use App\Seo\StructuredData;
 use App\Support\MediaUrls;
 use Illuminate\Support\Collection;
 
@@ -69,6 +70,7 @@ final class ArticlePage
             index: ! $preview,
             ogType: 'article',
             image: $cover !== null ? url(MediaUrls::src($cover, 'hero')) : null,
+            jsonLd: $preview ? [] : [StructuredData::article($article)],
             breadcrumbs: [
                 ['label' => 'Startseite', 'url' => '/'],
                 ['label' => 'Magazin', 'url' => ContentUrl::overview('magazine')],

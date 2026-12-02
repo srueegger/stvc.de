@@ -1,0 +1,99 @@
+<?php
+
+namespace App\Seo;
+
+use App\Enums\ArticleType;
+use App\Models\ArchivePage;
+use App\Models\ArchiveSection;
+use App\Models\Article;
+use App\Models\Author;
+use App\Models\Character;
+use App\Models\Episode;
+use App\Models\Page;
+use App\Models\Season;
+use App\Models\Series;
+use App\Routing\ContentUrl;
+use Carbon\CarbonInterface;
+use Generator;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+
+/**
+ * The URLs of sitemap.xml, built in one place (wrapped by the cache in a later task).
+ *
+ * Only what is public: published content, visible series, published pages, authors with a
+ * public page. noindex pages (search, previews, list pages from page 2 on) never appear.
+ * Large tables are read in chunks (lazyById), never all at once.
+ */
+class Sitemap
+{
+    private const CHUNK = 500;
+
+    /**
+     * @return Generator<int, array{loc: string, lastmod: string|null}>
+     */
+    public function entries(): Generator
+    {
+        foreach (['home', 'series', 'magazine', 'archive', 'team'] as $key) {
+            yield $this->entry(ContentUrl::overview($key));
+        }
+        foreach (ArticleType::cases() as $type) {
+            yield $this->entry(ContentUrl::articleType($type));
+        }
+
+        foreach (Series::query()->visible()->lazyById(self::CHUNK) as $series) {
+            yield $this->entry(ContentUrl::for($series), $series);
+            yield $this->entry(ContentUrl::seriesCharacters($series), $series);
+            yield $this->entry(ContentUrl::seriesGallery($series), $series);
+        }
+
+        $visibleSeries = fn (Builder $query) => $query->where('series.is_visible', true);
+
+        foreach (Season::query()->whereHas('series', $visibleSeries)->with('series')->lazyById(self::CHUNK) as $season) {
+            yield $this->entry(ContentUrl::for($season), $season);
+        }
+        foreach (Episode::query()->published()->whereHas('series', $visibleSeries)->with(['series', 'season'])->lazyById(self::CHUNK) as $episode) {
+            yield $this->entry(ContentUrl::for($episode), $episode);
+        }
+        foreach (Character::query()->published()->whereHas('series', $visibleSeries)->with('series')->lazyById(self::CHUNK) as $character) {
+            $path = ContentUrl::canonicalCharacter($character);
+            if ($path !== null) {
+                yield $this->entry($path, $character);
+            }
+        }
+
+        foreach (Article::query()->published()->lazyById(self::CHUNK) as $article) {
+            yield $this->entry(ContentUrl::for($article), $article);
+        }
+
+        foreach (ArchiveSection::query()->lazyById(self::CHUNK) as $section) {
+            yield $this->entry(ContentUrl::for($section), $section);
+        }
+        foreach (ArchivePage::query()->published()->with('section')->lazyById(self::CHUNK) as $page) {
+            yield $this->entry(ContentUrl::for($page), $page);
+        }
+
+        $publicAuthors = Author::query()
+            ->where('is_anonymized', false)
+            ->where(fn (Builder $query) => $query
+                ->where('is_public_profile', true)
+                ->orWhereHas('articles', fn (Builder $articles) => $articles->published()));
+        foreach ($publicAuthors->lazyById(self::CHUNK) as $author) {
+            yield $this->entry(ContentUrl::for($author), $author);
+        }
+
+        foreach (Page::query()->published()->whereNotIn('slug', Page::RESERVED_SLUGS)->lazyById(self::CHUNK) as $page) {
+            yield $this->entry(ContentUrl::for($page), $page);
+        }
+    }
+
+    /**
+     * @return array{loc: string, lastmod: string|null}
+     */
+    private function entry(string $path, ?Model $model = null): array
+    {
+        $updated = $model?->getAttribute('updated_at');
+
+        return ['loc' => url($path), 'lastmod' => $updated instanceof CarbonInterface ? $updated->toAtomString() : null];
+    }
+}

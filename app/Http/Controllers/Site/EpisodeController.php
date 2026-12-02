@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Site;
 use App\Models\Episode;
 use App\Routing\ContentResolver;
 use App\Routing\ContentUrl;
+use App\Seo\StructuredData;
+use App\Support\MediaUrls;
 use App\View\Excerpt;
 use App\View\PageMeta;
 use Illuminate\Contracts\View\View;
@@ -66,6 +68,9 @@ class EpisodeController
             'meta' => new PageMeta(
                 title: "{$episode->title} – {$series->title}",
                 description: Excerpt::from($episode->synopsis, 160),
+                ogType: 'video.episode',
+                image: ($cover = $episode->getFirstMedia('cover')) === null ? null : url(MediaUrls::src($cover, 'hero')),
+                jsonLd: [StructuredData::episode($episode)],
                 breadcrumbs: $crumbs,
             ),
         ]);

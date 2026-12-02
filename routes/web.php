@@ -17,6 +17,7 @@ use App\Http\Controllers\Site\SeasonController;
 use App\Http\Controllers\Site\SeriesController;
 use App\Http\Controllers\Site\SeriesGalleryController;
 use App\Http\Controllers\Site\SeriesIndexController;
+use App\Http\Controllers\Site\SitemapController;
 use App\Http\Controllers\Site\TeamController;
 use App\Models\Page;
 use Illuminate\Support\Facades\Route;
@@ -73,6 +74,9 @@ Route::get('/autoren/{author}', AuthorController::class)
 Route::get('/team', TeamController::class)->name('team');
 
 Route::get('/suche', SearchController::class)->name('search');
+
+Route::get('/sitemap.xml', [SitemapController::class, 'sitemap'])->name('sitemap');
+Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('robots');
 
 // Muss die letzte Route bleiben: faengt alle Einzelsegment-Pfade ausser den reservierten ab.
 Route::get('/{page}', PageController::class)

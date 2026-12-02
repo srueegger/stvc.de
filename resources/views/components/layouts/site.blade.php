@@ -6,6 +6,13 @@
 @php
     /** @var \App\View\PageMeta $meta */
     $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
+    // Kanonische URL: explizit, sonst die aktuelle ohne Query (Tracking-Parameter fallen weg), nur ab Seite 2 mit ?page.
+    // Nicht indexierbare Seiten (Vorschau, Suche, Fehler) bekommen keine.
+    $pageParam = request()->query('page');
+    $pageNumber = is_scalar($pageParam) ? max(1, (int) $pageParam) : 1;
+    $canonical = $meta->canonical
+        ?? ($meta->index ? url()->current().($pageNumber > 1 ? '?page='.$pageNumber : '') : null);
+    $breadcrumbLd = $meta->breadcrumbs === [] ? null : \App\Seo\StructuredData::breadcrumbs($meta->breadcrumbs);
 @endphp
 <!DOCTYPE html>
 <html lang="de">
@@ -24,25 +31,30 @@
     @unless ($meta->index)
         <meta name="robots" content="noindex">
     @endunless
-    @if (filled($meta->canonical))
-        <link rel="canonical" href="{{ $meta->canonical }}">
+    @if (filled($canonical))
+        <link rel="canonical" href="{{ $canonical }}">
     @endif
     <meta property="og:site_name" content="{{ config('stvc.site.long_name') }}">
+    <meta property="og:locale" content="de_DE">
     <meta property="og:type" content="{{ $meta->ogType }}">
     <meta property="og:title" content="{{ $meta->title }}">
     @if (filled($meta->description))
         <meta property="og:description" content="{{ $meta->description }}">
     @endif
-    @if (filled($meta->canonical))
-        <meta property="og:url" content="{{ $meta->canonical }}">
+    @if (filled($canonical))
+        <meta property="og:url" content="{{ $canonical }}">
     @endif
     @if (filled($meta->image))
         <meta property="og:image" content="{{ $meta->image }}">
     @endif
+    <meta name="twitter:card" content="{{ filled($meta->image) ? 'summary_large_image' : 'summary' }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @foreach ($meta->jsonLd as $block)
         <script type="application/ld+json">{!! json_encode($block, $jsonFlags) !!}</script>
     @endforeach
+    @if ($breadcrumbLd !== null)
+        <script type="application/ld+json">{!! json_encode($breadcrumbLd, $jsonFlags) !!}</script>
+    @endif
     {{ $head ?? '' }}
     @stack('head')
 </head>
