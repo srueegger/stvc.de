@@ -2,11 +2,13 @@
 
 namespace App\Import;
 
+use App\Import\Importers\ArchiveImporter;
 use App\Import\Importers\ArticleImporter;
 use App\Import\Importers\AuthorImporter;
 use App\Import\Importers\CharacterImporter;
 use App\Import\Importers\EpisodeImporter;
 use App\Import\Importers\Importer;
+use App\Import\Importers\ReviewImporter;
 use App\Import\Importers\SeriesImporter;
 use App\Import\Importers\ViewershipImporter;
 
@@ -30,6 +32,8 @@ class ImporterRegistry
         'viewerships' => ViewershipImporter::class,
         'characters' => CharacterImporter::class,
         'articles' => ArticleImporter::class,
+        'reviews' => ReviewImporter::class,
+        'archive' => ArchiveImporter::class,
     ];
 
     /** @var array<string, class-string<Importer>> */

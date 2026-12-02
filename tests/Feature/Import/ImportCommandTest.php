@@ -86,7 +86,14 @@ it('fails on an unknown type key', function () {
 });
 
 it('fails on a known but not yet implemented key', function () {
-    app()->instance(ImporterRegistry::class, new ImporterRegistry);
+    // A registry without any implemented importer: independent of which keys exist today.
+    app()->instance(ImporterRegistry::class, new class extends ImporterRegistry
+    {
+        public function map(): array
+        {
+            return [];
+        }
+    });
 
     runImport('reviews')->assertFailed();
 });
