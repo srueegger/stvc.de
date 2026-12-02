@@ -3,13 +3,14 @@
 namespace App\Models;
 
 use App\Enums\Market;
+use App\Support\HasLegacyId;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class EpisodeViewership extends Model
 {
-    use HasFactory;
+    use HasFactory, HasLegacyId;
 
     protected $fillable = [
         'episode_id', 'market', 'aired_on', 'viewers', 'share', 'viewers_14_49',

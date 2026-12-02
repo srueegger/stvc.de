@@ -21,6 +21,12 @@ class LegacyRubrics
     /** @var array<int, array<int, int>>|null serien_id => episodennummer => episoden.id */
     private ?array $episodeIds = null;
 
+    /** @var array<int, int|null> series.id => legacy serien.id */
+    private array $seriesLegacyIds = [];
+
+    /** @var array<int, Episode|null> legacy episoden.id => Episode */
+    private array $episodes = [];
+
     /** @var array<int, Author|null> */
     private array $authors = [];
 
@@ -86,25 +92,43 @@ class LegacyRubrics
             return null;
         }
 
-        return $this->seriesByLegacyId[$legacySeriesId] ??= Series::findByLegacy('stvcwebsite.serien', $legacySeriesId);
+        if (! array_key_exists($legacySeriesId, $this->seriesByLegacyId)) {
+            $this->seriesByLegacyId[$legacySeriesId] = Series::findByLegacy('stvcwebsite.serien', $legacySeriesId);
+        }
+
+        return $this->seriesByLegacyId[$legacySeriesId];
     }
 
     /**
      * Episode by the legacy episodennummer of the series (as used by struktur_3/8/9/15).
      * This is the legacy number, not number_overall (TOS starts at 0, for example).
+     * Results (including misses) are cached, so repeated lookups cost no queries.
      */
     public function episodeByNumber(Series $series, int $episodennummer): ?Episode
     {
-        $legacySeriesId = $series->legacyIds()->where('source', 'stvcwebsite.serien')->value('legacy_id');
+        if (! array_key_exists($series->id, $this->seriesLegacyIds)) {
+            $legacyId = $series->legacyIds()->where('source', 'stvcwebsite.serien')->value('legacy_id');
+            $this->seriesLegacyIds[$series->id] = $legacyId === null ? null : (int) $legacyId;
+        }
+
+        $legacySeriesId = $this->seriesLegacyIds[$series->id];
 
         if ($legacySeriesId === null) {
             return null;
         }
 
         $this->episodeIds ??= $this->loadEpisodeIds();
-        $episodeId = $this->episodeIds[(int) $legacySeriesId][$episodennummer] ?? null;
+        $episodeId = $this->episodeIds[$legacySeriesId][$episodennummer] ?? null;
 
-        return $episodeId === null ? null : Episode::findByLegacy('stvcwebsite.episoden', $episodeId);
+        if ($episodeId === null) {
+            return null;
+        }
+
+        if (! array_key_exists($episodeId, $this->episodes)) {
+            $this->episodes[$episodeId] = Episode::findByLegacy('stvcwebsite.episoden', $episodeId);
+        }
+
+        return $this->episodes[$episodeId];
     }
 
     public function authorForEditor(?int $redakteurId): ?Author

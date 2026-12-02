@@ -3,9 +3,11 @@
 namespace App\Import;
 
 use App\Import\Importers\AuthorImporter;
+use App\Import\Importers\CharacterImporter;
 use App\Import\Importers\EpisodeImporter;
 use App\Import\Importers\Importer;
 use App\Import\Importers\SeriesImporter;
+use App\Import\Importers\ViewershipImporter;
 
 /**
  * Fixed import order; only keys whose importer class exists are mapped.
@@ -24,6 +26,8 @@ class ImporterRegistry
         'authors' => AuthorImporter::class,
         'series' => SeriesImporter::class,
         'episodes' => EpisodeImporter::class,
+        'viewerships' => ViewershipImporter::class,
+        'characters' => CharacterImporter::class,
     ];
 
     /** @var array<string, class-string<Importer>> */
