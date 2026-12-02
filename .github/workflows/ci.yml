@@ -22,7 +22,7 @@ jobs:
     name: lint
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ env.PHP_VERSION }}
@@ -35,7 +35,7 @@ jobs:
     name: analyse
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ env.PHP_VERSION }}
@@ -70,7 +70,7 @@ jobs:
       DB_HOST: 127.0.0.1
       DB_PORT: 3306
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Datenbank auf utf8mb4 setzen
         run: mysql -h 127.0.0.1 -uroot -proot -e "ALTER DATABASE test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
       - uses: shivammathur/setup-php@v2
@@ -89,7 +89,7 @@ jobs:
     name: audit
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ env.PHP_VERSION }}
@@ -108,7 +108,7 @@ jobs:
     name: build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
