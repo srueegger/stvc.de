@@ -9,6 +9,7 @@ use App\Models\Article;
 use App\Models\Author;
 use App\Models\Character;
 use App\Models\Episode;
+use App\Models\Page;
 use App\Models\Season;
 use App\Models\Series;
 use App\Publishing\PublicationStatus;
@@ -74,6 +75,11 @@ class ContentResolver
         return $section->pages()->where('slug', $slug)->first();
     }
 
+    public function page(string $slug): ?Page
+    {
+        return Page::query()->where('slug', $slug)->first();
+    }
+
     public function author(string $slug): ?Author
     {
         return Author::query()->where('slug', $slug)->first();
@@ -105,6 +111,9 @@ class ContentResolver
                 : $this->archivePage($section, $m[2]),
             (bool) preg_match("#^/archiv/{$segment}$#", $path, $m) => $this->archiveSection($m[1]),
             (bool) preg_match("#^/autoren/{$segment}$#", $path, $m) => $this->author($m[1]),
+            (bool) preg_match('#^/([a-z0-9-]+)$#', $path, $m) => in_array($m[1], Page::RESERVED_SLUGS, true)
+                ? null
+                : $this->page($m[1]),
             default => null,
         };
     }
@@ -125,6 +134,7 @@ class ContentResolver
             $model instanceof Series => $model->is_visible,
             $model instanceof Season => $model->series?->is_visible === true,
             $model instanceof ArchiveSection => true,
+            $model instanceof Page => $model->is_published,
             $model instanceof Author => ! $model->is_anonymized
                 && ($model->is_public_profile || $model->articles()->published()->exists()),
             default => false,
@@ -149,6 +159,7 @@ class ContentResolver
             $model instanceof Article => ContentUrl::articleType($model->type),
             $model instanceof ArchivePage => ContentUrl::for($model->section),
             $model instanceof Author => ContentUrl::overview('team'),
+            $model instanceof Page => ContentUrl::overview('home'),
             default => ContentUrl::overview('home'),
         };
     }

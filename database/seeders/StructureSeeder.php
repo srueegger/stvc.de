@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\ArchiveSection;
+use App\Models\Page;
 use App\Models\Universe;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
@@ -21,6 +22,22 @@ class StructureSeeder extends Seeder
 
         foreach (['Technikcenter', 'Jahresrückblicke', 'Kochrezepte', 'STVC-Geschichte'] as $sort => $title) {
             ArchiveSection::firstOrCreate(['slug' => Str::slug($title, '-', 'de')], ['title' => $title, 'sort' => $sort]);
+        }
+
+        // Leere Entwürfe: Texte und Veröffentlichung pflegt die Redaktion; nie überschreiben.
+        $pages = [
+            'impressum' => ['Impressum', true],
+            'datenschutz' => ['Datenschutz', true],
+            'kontakt' => ['Kontakt', true],
+            'community' => ['Die Community kehrt zurück', false],
+        ];
+        $sort = 0;
+        foreach ($pages as $slug => [$title, $inFooter]) {
+            Page::firstOrCreate(
+                ['slug' => $slug],
+                ['title' => $title, 'show_in_footer' => $inFooter, 'sort' => $inFooter ? $sort : 0],
+            );
+            $sort += $inFooter ? 1 : 0;
         }
     }
 }

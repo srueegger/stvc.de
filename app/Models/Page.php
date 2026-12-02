@@ -1,0 +1,67 @@
+<?php
+
+namespace App\Models;
+
+use App\Casts\SanitizedHtml;
+use App\Support\HasScopedSlug;
+use Database\Factories\PageFactory;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+/**
+ * Editable stand-alone page directly below the root (imprint, privacy, contact, ...).
+ */
+class Page extends Model
+{
+    /** @use HasFactory<PageFactory> */
+    use HasFactory, HasScopedSlug;
+
+    /** Slugs taken by routes of the site; the catch-all route and the form exclude them. */
+    public const RESERVED_SLUGS = ['serien', 'magazin', 'archiv', 'autoren', 'team', 'suche', 'vorschau', 'admin', 'livewire', 'build', 'storage', 'sitemap', 'up'];
+
+    protected $fillable = ['title', 'slug', 'body', 'is_published', 'show_in_footer', 'sort'];
+
+    protected function casts(): array
+    {
+        return [
+            'body' => SanitizedHtml::class,
+            'is_published' => 'boolean',
+            'show_in_footer' => 'boolean',
+            'sort' => 'integer',
+        ];
+    }
+
+    public function slugScope(): array
+    {
+        return [];
+    }
+
+    public function slugSource(): string
+    {
+        return $this->title;
+    }
+
+    /**
+     * @param  Builder<Page>  $query
+     * @return Builder<Page>
+     */
+    public function scopePublished(Builder $query): Builder
+    {
+        return $query->where('is_published', true);
+    }
+
+    /**
+     * Published pages listed in the footer, in display order.
+     *
+     * @param  Builder<Page>  $query
+     * @return Builder<Page>
+     */
+    public function scopeFooter(Builder $query): Builder
+    {
+        return $query->where('is_published', true)
+            ->where('show_in_footer', true)
+            ->orderBy('sort')
+            ->orderBy('id');
+    }
+}

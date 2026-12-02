@@ -2,6 +2,7 @@
     'bare' => false,
 ])
 @php
+    use App\Models\Page;
     use App\Routing\ContentUrl;
 @endphp
 <footer class="surface-dark site-footer border-t border-[#1f2b38] bg-band2 text-muted2">
@@ -20,9 +21,17 @@
             </ul>
         </nav>
 
-        {{-- Liste "Intern" (Seiten aus der Datenbank) folgt mit Task 4; im bare-Modus (5xx) entfällt sie. --}}
+        {{-- Seiten aus der Datenbank; im bare-Modus (5xx) entfällt die Liste. --}}
         @unless ($bare)
-            {{ $intern ?? '' }}
+            <nav aria-label="Intern" class="flex flex-col gap-2">
+                <h2 class="m-0 text-xl font-semibold">Intern</h2>
+                <ul class="m-0 flex list-none flex-col gap-2 p-0">
+                    @foreach (Page::footer()->get(['id', 'title', 'slug']) as $footerPage)
+                        <li><a href="{{ ContentUrl::for($footerPage) }}" class="text-text3 hover:text-link-hover">{{ $footerPage->title }}</a></li>
+                    @endforeach
+                    <li><a href="{{ ContentUrl::overview('team') }}" class="text-text3 hover:text-link-hover">Team</a></li>
+                </ul>
+            </nav>
         @endunless
     </div>
 </footer>

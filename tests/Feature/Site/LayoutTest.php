@@ -71,10 +71,10 @@ it('renders the other error pages', function (int $status, string $heading) {
 ]);
 
 it('marks the active navigation entry by path prefix', function () {
-    // /serienguide selbst leitet weiter (Altordner); die 404-Seite unter diesem Pfad direkt rendern.
-    Route::get('/serienguide', fn () => response()->view('errors.404', [], 404));
+    // /serienguide leitet weiter (Altordner, Catch-all fuer Seiten); die 404-Seite unter einem Pfad darunter direkt rendern.
+    Route::get('/serienguide/x', fn () => response()->view('errors.404', [], 404));
 
-    $this->get('/serienguide')->assertNotFound()
+    $this->get('/serienguide/x')->assertNotFound()
         ->assertDontSee('aria-current="page"', false);
 
     $this->get('/serien/gibt-es-nicht')->assertNotFound()

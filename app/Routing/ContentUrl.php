@@ -9,6 +9,7 @@ use App\Models\Article;
 use App\Models\Author;
 use App\Models\Character;
 use App\Models\Episode;
+use App\Models\Page;
 use App\Models\Season;
 use App\Models\Series;
 use Illuminate\Database\Eloquent\Model;
@@ -27,6 +28,7 @@ use TypeError;
  *   Article       /magazin/{news|kolumnen|rezensionen|specials}/{slug_year}/{slug}
  *   ArchivePage   /archiv/{section}/{page}, ArchiveSection /archiv/{section}
  *   Author        /autoren/{author}
+ *   Page          /{slug}
  */
 class ContentUrl
 {
@@ -56,6 +58,7 @@ class ContentUrl
             $model instanceof ArchiveSection => '/archiv/'.$model->slug,
             $model instanceof ArchivePage => self::for($model->section).'/'.$model->slug,
             $model instanceof Author => '/autoren/'.$model->slug,
+            $model instanceof Page => '/'.$model->slug,
             default => throw new InvalidArgumentException('Keine oeffentliche URL fuer '.$model::class.'.'),
         };
     }
