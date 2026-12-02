@@ -42,8 +42,15 @@ trait HasStvcMedia
         }
     }
 
+    /**
+     * GIFs get no WebP conversions so animations survive; they are shown as original.
+     */
     public function registerMediaConversions(?Media $media = null): void
     {
+        if ($media?->mime_type === 'image/gif') {
+            return;
+        }
+
         foreach (['thumb' => 320, 'card' => 640, 'hero' => 1600] as $name => $width) {
             $this->addMediaConversion($name)
                 ->fit(Fit::Max, $width, 100000)

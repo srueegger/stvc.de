@@ -21,6 +21,9 @@ it('seeds the structure idempotently', function () {
     expect(Universe::pluck('name')->sort()->values()->all())->toBe(['Star Trek', 'Weitere Sci-Fi'])
         ->and(ArchiveSection::pluck('title')->sort()->values()->all())
         ->toBe(['Jahresrückblicke', 'Kochrezepte', 'STVC-Geschichte', 'Technikcenter'])
+        ->and(ArchiveSection::pluck('slug')->sort()->values()->all())
+        ->toBe(['jahresrueckblicke', 'kochrezepte', 'stvc-geschichte', 'technikcenter'])
+        ->and(Universe::pluck('slug')->sort()->values()->all())->toBe(['star-trek', 'weitere-sci-fi'])
         ->and(Series::count())->toBe(0);
 });
 

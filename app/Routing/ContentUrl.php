@@ -1,0 +1,101 @@
+<?php
+
+namespace App\Routing;
+
+use App\Enums\ArticleType;
+use App\Models\ArchivePage;
+use App\Models\ArchiveSection;
+use App\Models\Article;
+use App\Models\Author;
+use App\Models\Character;
+use App\Models\Episode;
+use App\Models\Series;
+use Illuminate\Database\Eloquent\Model;
+use InvalidArgumentException;
+
+/**
+ * Public URLs of the content (relative paths). This is the binding contract the
+ * frontend routes implement; redirects and rewritten links point here:
+ *
+ *   Series        /serien/{series}
+ *   Episode       /serien/{series}/staffel-{n}/{episode}, without season (films) /serien/{series}/{episode}
+ *   Character     /serien/{first series}/charaktere/{character}
+ *   Article       /magazin/{news|kolumnen|rezensionen|specials}/{slug_year}/{slug}
+ *   ArchivePage   /archiv/{section}/{page}, ArchiveSection /archiv/{section}
+ *   Author        /autoren/{author}
+ */
+class ContentUrl
+{
+    private const OVERVIEWS = [
+        'home' => '/',
+        'series' => '/serien',
+        'magazine' => '/magazin',
+        'archive' => '/archiv',
+        'community' => '/community',
+        'imprint' => '/impressum',
+    ];
+
+    /**
+     * @throws InvalidArgumentException for models without public URL (or a character without series)
+     */
+    public static function for(Model $model): string
+    {
+        return match (true) {
+            $model instanceof Series => '/serien/'.$model->slug,
+            $model instanceof Episode => self::episode($model),
+            $model instanceof Character => self::character($model),
+            $model instanceof Article => self::articleType($model->type).'/'.$model->slug_year.'/'.$model->slug,
+            $model instanceof ArchiveSection => '/archiv/'.$model->slug,
+            $model instanceof ArchivePage => self::for($model->section).'/'.$model->slug,
+            $model instanceof Author => '/autoren/'.$model->slug,
+            default => throw new InvalidArgumentException('Keine oeffentliche URL fuer '.$model::class.'.'),
+        };
+    }
+
+    /**
+     * Overview pages: home, series, magazine, archive, community, imprint.
+     */
+    public static function overview(string $key): string
+    {
+        return self::OVERVIEWS[$key] ?? throw new InvalidArgumentException("Unbekannte Uebersicht '{$key}'.");
+    }
+
+    /**
+     * Magazine listing of one article type, e.g. /magazin/kolumnen.
+     */
+    public static function articleType(ArticleType $type): string
+    {
+        return '/magazin/'.match ($type) {
+            ArticleType::News => 'news',
+            ArticleType::Focus => 'kolumnen',
+            ArticleType::Review => 'rezensionen',
+            ArticleType::Special => 'specials',
+        };
+    }
+
+    private static function episode(Episode $episode): string
+    {
+        $base = self::for($episode->series);
+        $season = $episode->season;
+
+        return $season === null
+            ? "{$base}/{$episode->slug}"
+            : "{$base}/staffel-{$season->number}/{$episode->slug}";
+    }
+
+    /**
+     * The first series in series order (Series has a global sort scope).
+     */
+    private static function character(Character $character): string
+    {
+        $series = $character->relationLoaded('series')
+            ? $character->series->sortBy('sort')->first()
+            : $character->series()->first();
+
+        if ($series === null) {
+            throw new InvalidArgumentException("Charakter {$character->id} ohne Serie hat keine URL.");
+        }
+
+        return self::for($series)."/charaktere/{$character->slug}";
+    }
+}

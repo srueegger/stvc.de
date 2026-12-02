@@ -1,6 +1,9 @@
 <?php
 
+use App\Import\ImporterRegistry;
+use App\Import\ImportReport;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\PendingCommand;
 use Tests\TestCase;
 
 /*
@@ -17,3 +20,41 @@ use Tests\TestCase;
 pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
     ->in('Feature');
+
+/*
+|--------------------------------------------------------------------------
+| Import helpers
+|--------------------------------------------------------------------------
+*/
+
+/**
+ * Fuehrt stvc:import fuer die angegebenen Typen aus (leer = alle).
+ */
+function runImport(string ...$keys): PendingCommand
+{
+    return test()->artisan('stvc:import', ['types' => $keys]);
+}
+
+/**
+ * Runs only the given importers in registry order, without the follow-ups the command
+ * adds to body-owning types (media, redirects), and writes the report to $path.
+ *
+ * @param  list<string>  $keys
+ * @return array<string, mixed> decoded report
+ */
+function runImportersOnly(array $keys, string $path): array
+{
+    $map = app(ImporterRegistry::class)->map();
+    $report = new ImportReport;
+
+    foreach (array_keys($map) as $key) {
+        if (in_array($key, $keys, true)) {
+            app($map[$key])->execute($report);
+        }
+    }
+
+    @mkdir(dirname($path), 0777, true);
+    $report->writeTo($path);
+
+    return json_decode(file_get_contents($path), true);
+}
