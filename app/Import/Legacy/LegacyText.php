@@ -6,9 +6,83 @@ use Carbon\CarbonImmutable;
 
 /**
  * Dekodiert die Textfelder der alten Website (rawurlencode, Windows-1252, HTML-Entities).
+ * plain() and html() remove e-mail addresses and mailto links (see stripEmails()).
  */
 class LegacyText
 {
+    /**
+     * An e-mail address; "@" also entity- or URL-encoded, optionally with "mailto:" in front.
+     */
+    public const EMAIL = '/(?:mailto:)?[A-Za-z0-9._%+-]+(?:@|&#0*64;|&#x0*40;|%40|&commat;)[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/i';
+
+    /** Addresses and mailto links removed by plain()/html() since the last takeRemovedEmails(). */
+    private static int $removedEmails = 0;
+
+    /**
+     * Number of e-mail addresses/mailto links removed by plain() and html() since the
+     * last call; resets the counter (importers warn per record with it).
+     */
+    public static function takeRemovedEmails(): int
+    {
+        $count = self::$removedEmails;
+        self::$removedEmails = 0;
+
+        return $count;
+    }
+
+    /**
+     * Removes e-mail addresses (raw or with an encoded "@": &#64;, &#x40;, %40, &commat;)
+     * and unwraps mailto links, keeping the link text unless it is itself an address.
+     * $count is increased by the number of removed addresses and links.
+     */
+    public static function stripEmails(string $text, int &$count = 0): string
+    {
+        if (! preg_match('/@|&#0*64;|&#x0*40;|%40|&commat;|mailto:/i', $text)) {
+            return $text;
+        }
+
+        $text = (string) preg_replace_callback('#<a\b([^>]*)>(.*?)</a\s*>#is', function (array $m) use (&$count): string {
+            if (! self::isMailtoTag($m[1])) {
+                return $m[0];
+            }
+
+            $count++;
+            $label = trim(html_entity_decode(strip_tags($m[2]), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+
+            return $label === '' || preg_match(self::EMAIL, $label, $hit) && $hit[0] === $label ? '' : $m[2];
+        }, $text);
+
+        // Unclosed mailto links: drop the opening tag.
+        $text = (string) preg_replace_callback('#<a\b([^>]*)>#i', function (array $m) use (&$count): string {
+            if (! self::isMailtoTag($m[1])) {
+                return $m[0];
+            }
+
+            $count++;
+
+            return '';
+        }, $text);
+
+        $text = (string) preg_replace(self::EMAIL, '', $text, -1, $removed);
+        $count += $removed;
+
+        return $text;
+    }
+
+    private static function isMailtoTag(string $attributes): bool
+    {
+        return (bool) preg_match('/\bhref\s*=\s*["\']?\s*mailto:/i', html_entity_decode($attributes, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+    }
+
+    private static function strip(string $text): string
+    {
+        $count = 0;
+        $text = self::stripEmails($text, $count);
+        self::$removedEmails += $count;
+
+        return $text;
+    }
+
     public static function plain(?string $raw): ?string
     {
         $text = self::decode($raw);
@@ -17,6 +91,7 @@ class LegacyText
             return null;
         }
 
+        $text = self::strip($text);
         $text = preg_replace('/<\s*br\s*\/?\s*>/i', "\n", $text);
         $text = preg_replace('/<\s*\/\s*(p|div|li|h[1-6]|blockquote)\s*>(?![ \t]*\n)/i', "\n", $text);
         $text = preg_replace(['/<!--.*?-->/s', '#</?[a-zA-Z][a-zA-Z0-9]*(?:\s[^<>]*)?/?>#'], '', $text);
@@ -24,7 +99,7 @@ class LegacyText
         $text = preg_replace('/[ \t]+/', ' ', $text);
         $text = preg_replace('/ ?\n ?/', "\n", $text);
         $text = preg_replace('/\n{3,}/', "\n\n", $text);
-        $text = trim(self::decodeDoubleEncoded($text));
+        $text = trim(preg_replace('/[ \t]{2,}/', ' ', self::strip(self::decodeDoubleEncoded($text))));
 
         return $text === '' ? null : $text;
     }
@@ -37,7 +112,7 @@ class LegacyText
             return null;
         }
 
-        $text = trim(str_replace(["\r\n", "\r"], "\n", self::formattingCodes($text)));
+        $text = trim(str_replace(["\r\n", "\r"], "\n", self::strip(self::formattingCodes($text))));
 
         if ($text === '') {
             return null;

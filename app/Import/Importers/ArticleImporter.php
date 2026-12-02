@@ -65,7 +65,7 @@ class ArticleImporter extends Importer
         $this->rubrics = new LegacyRubrics;
         $this->tags = [];
         $this->seriesByLegacyId = [];
-        $this->loadSources();
+        $this->loadSources($report);
 
         $this->importNews($report);
         $this->importFocus($report);
@@ -294,7 +294,7 @@ class ArticleImporter extends Importer
         ];
     }
 
-    private function loadSources(): void
+    private function loadSources(ImportReport $report): void
     {
         $this->sources = [];
 
@@ -303,6 +303,7 @@ class ArticleImporter extends Importer
                 'name' => $this->blankToNull(LegacyText::plain($row->quellenname)),
                 'url' => $this->blankToNull(LegacyText::plain($row->quellenurl)),
             ];
+            $this->warnRemovedEmails($report, "newsquellen:{$row->id}");
         }
     }
 

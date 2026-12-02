@@ -29,8 +29,6 @@ class CommentImporter extends Importer
 
     public const MEDIA_SOURCE = 'stvcwebsite.mediakommentare';
 
-    private const EMAIL = '/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/';
-
     private const GUEST = 'Gast';
 
     private LegacyRubrics $rubrics;
@@ -48,12 +46,14 @@ class CommentImporter extends Importer
         $this->rubrics = new LegacyRubrics;
         $this->targets = [];
 
-        foreach ($this->legacy()->table('artikelkommentare')->lazyById() as $row) {
+        $columns = ['id', 'rubriken_id', 'artikelindex', 'benutzername', 'kommentar', 'erstellungsdatum'];
+
+        foreach ($this->legacy()->table('artikelkommentare')->select($columns)->lazyById() as $row) {
             $this->importRow($report, self::SOURCE, 'artikelkommentare', $row, true);
         }
 
         if (config('stvc-import.import_media_comments')) {
-            foreach ($this->legacy()->table('mediakommentare')->lazyById() as $row) {
+            foreach ($this->legacy()->table('mediakommentare')->select(['id', 'rubriken_id', 'artikelindex', 'kommentar'])->lazyById() as $row) {
                 $this->importRow($report, self::MEDIA_SOURCE, 'mediakommentare', $row, false);
             }
         }
@@ -72,42 +72,37 @@ class CommentImporter extends Importer
                 throw new SkipRecord('target_missing');
             }
 
-            $removed = 0;
-            $body = $this->clean(LegacyText::plain($row->kommentar), $removed);
+            // LegacyText removes e-mail addresses; upsertByLegacy() warns with the count.
+            $body = $this->clean(LegacyText::plain($row->kommentar));
 
             if ($body === null) {
                 throw new SkipRecord('ohne Text');
             }
 
-            $nickname = $hasAuthor ? $this->clean(LegacyText::plain($row->benutzername), $removed) : null;
-
-            if ($removed > 0) {
-                $report->warn($this->key(), $ref, "{$removed} E-Mail-Adresse(n) in Text/Name entfernt");
-            }
+            $nickname = $hasAuthor ? $this->clean(LegacyText::plain($row->benutzername)) : null;
 
             $comment->commentable()->associate($target);
             $comment->fill([
                 'legacy_nickname' => $nickname ?? ($hasAuthor ? null : self::GUEST),
                 'body' => $body,
                 'is_imported' => true,
-                'is_hidden' => false,
             ]);
 
+            // Moderation of existing comments is not undone by a re-run.
             if (! $comment->exists) {
+                $comment->is_hidden = false;
                 $date = $hasAuthor ? LegacyText::timestamp($row->erstellungsdatum) : null;
                 $comment->created_at = $date ?? ($target instanceof Article ? $target->published_at : null) ?? now();
             }
         });
     }
 
-    private function clean(?string $text, int &$removed): ?string
+    private function clean(?string $text): ?string
     {
         if ($text === null) {
             return null;
         }
 
-        $text = preg_replace(self::EMAIL, '', $text, -1, $count);
-        $removed += $count;
         $text = trim(preg_replace('/[ \t]{2,}/', ' ', $text));
 
         return $text === '' ? null : $text;

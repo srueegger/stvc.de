@@ -28,8 +28,6 @@ class LegacyHtmlPage
 
     private const LAYOUT_IMAGE = '~(^|/)graphics/|spacer\.gif|position_[^/]*\.gif~i';
 
-    private const EMAIL = '/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/';
-
     private string $title = '';
 
     private ?string $titleSource = null;
@@ -278,11 +276,7 @@ class LegacyHtmlPage
 
     private function stripEmails(string $text): string
     {
-        $count = 0;
-        $text = (string) preg_replace(self::EMAIL, '', $text, -1, $count);
-        $this->removedEmails += $count;
-
-        return $text;
+        return LegacyText::stripEmails($text, $this->removedEmails);
     }
 
     private function unwrap(Element $element): void

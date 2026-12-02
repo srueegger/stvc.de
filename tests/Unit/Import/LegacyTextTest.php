@@ -124,3 +124,44 @@ it('converts the older bold and italic codes and links broken after ziel=', func
         ->and(LegacyText::html(rawurlencode('{f {k New Worlds k} f}stammt')))->toBe('<p><strong><em>New Worlds</em></strong>stammt</p>')
         ->and(LegacyText::html(rawurlencode("{l ziel=\r\n&quot;http://example.org/a.html&quot;}hier{.l}")))->toBe('<p><a href="http://example.org/a.html">hier</a></p>');
 });
+
+it('unwraps raw mailto links in rich text and keeps their text', function () {
+    LegacyText::takeRemovedEmails();
+
+    expect(LegacyText::html(rawurlencode('<p>Schreib der <a href="mailto:redaktion@example.org">Redaktion</a>.</p>')))
+        ->toBe('<p>Schreib der Redaktion.</p>')
+        ->and(LegacyText::html(rawurlencode('Code: {l ziel="mailto:redaktion@example.org"}Kontakt{.l}')))
+        ->toBe('<p>Code: Kontakt</p>')
+        ->and(LegacyText::takeRemovedEmails())->toBe(2)
+        ->and(LegacyText::takeRemovedEmails())->toBe(0);
+});
+
+it('removes a mailto link whose text is itself an address', function () {
+    $count = 0;
+
+    expect(LegacyText::stripEmails('An <a href="mailto:max@example.org"><b>max@example.org</b></a> senden', $count))
+        ->toBe('An  senden')
+        ->and($count)->toBe(1)
+        ->and(LegacyText::html(rawurlencode('<p>An <a href=\'mailto:max@example.org\'>max@example.org</a></p>')))->toBe('<p>An </p>');
+});
+
+it('removes entity- and url-encoded addresses', function () {
+    $count = 0;
+
+    expect(LegacyText::stripEmails('a info&#64;example.org b info&#x40;example.org c info%40example.org d info&commat;example.org e', $count))
+        ->toBe('a  b  c  d  e')
+        ->and($count)->toBe(4)
+        // double-encoded "&amp;#64;" survives the first decoding pass
+        ->and(LegacyText::html(rawurlencode('<p>Post an info&amp;#64;example.org</p>')))->toBe('<p>Post an </p>')
+        ->and(LegacyText::plain(rawurlencode('Post an info&amp;#64;example.org bitte')))->toBe('Post an bitte');
+});
+
+it('removes bare addresses from plain text and counts them', function () {
+    LegacyText::takeRemovedEmails();
+
+    expect(LegacyText::plain(rawurlencode('Schreibt mir: max@example.org oder mailto:x.y@mail.example.com bitte')))
+        ->toBe('Schreibt mir: oder bitte')
+        ->and(LegacyText::takeRemovedEmails())->toBe(2)
+        ->and(LegacyText::plain('Kein @-Zeichen und kein Name@'))->toBe('Kein @-Zeichen und kein Name@')
+        ->and(LegacyText::takeRemovedEmails())->toBe(0);
+});

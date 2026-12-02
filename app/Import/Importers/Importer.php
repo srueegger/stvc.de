@@ -3,6 +3,7 @@
 namespace App\Import\Importers;
 
 use App\Import\ImportReport;
+use App\Import\Legacy\LegacyText;
 use App\Import\SkipRecord;
 use App\Import\UpsertResult;
 use App\Import\UpsertStatus;
@@ -43,7 +44,21 @@ abstract class Importer
     final public function execute(ImportReport $report): void
     {
         $this->report = $report;
+        LegacyText::takeRemovedEmails();
         $this->run($report);
+    }
+
+    /**
+     * Warns once for $ref when LegacyText removed e-mail addresses/mailto links since the
+     * last call (resets the counter). upsertByLegacy() calls it per record.
+     */
+    protected function warnRemovedEmails(ImportReport $report, string $ref): void
+    {
+        $count = LegacyText::takeRemovedEmails();
+
+        if ($count > 0) {
+            $report->warn($this->key(), $ref, "{$count} E-Mail-Adresse(n)/mailto-Link(s) entfernt");
+        }
     }
 
     protected function legacy(): Connection
@@ -59,6 +74,8 @@ abstract class Importer
      * $fill/$after may throw SkipRecord to skip the record (rolled back).
      * Soft-deleted hits are left alone ($fill/$after are not called).
      * Other exceptions are reported as error; the run continues.
+     * E-mail addresses removed by LegacyText for this record (also while preparing its
+     * values before this call) are reported as one warning per record.
      *
      * @param  class-string<Model>  $modelClass
      * @param  callable(Model): mixed  $fill
@@ -67,6 +84,21 @@ abstract class Importer
     protected function upsertByLegacy(string $modelClass, string $source, string|int $legacyId, callable $fill, ?callable $after = null): UpsertResult
     {
         $report = $this->report ?? throw new \LogicException('Importer must be started via execute().');
+
+        try {
+            return $this->upsert($report, $modelClass, $source, $legacyId, $fill, $after);
+        } finally {
+            $prefix = 'stvcwebsite.';
+            $table = str_starts_with($source, $prefix) ? substr($source, strlen($prefix)) : $source;
+            $this->warnRemovedEmails($report, "{$table}:{$legacyId}");
+        }
+    }
+
+    /**
+     * @param  class-string<Model>  $modelClass
+     */
+    private function upsert(ImportReport $report, string $modelClass, string $source, string|int $legacyId, callable $fill, ?callable $after): UpsertResult
+    {
         $type = $this->key();
 
         try {

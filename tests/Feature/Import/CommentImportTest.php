@@ -5,6 +5,7 @@ use App\Models\Character;
 use App\Models\Comment;
 use App\Models\Episode;
 use Database\Seeders\StructureSeeder;
+use Illuminate\Support\Facades\DB;
 use Tests\Support\LegacyFixtures;
 
 uses(LegacyFixtures::class);
@@ -184,4 +185,25 @@ it('is idempotent and keeps soft-deleted comments deleted', function () {
 it('maps rubrics 23 and 31 to their series', function () {
     expect(config('stvc-import.rubric_series')[23])->toBe(1)
         ->and(config('stvc-import.rubric_series')[31])->toBe(5);
+});
+
+it('keeps the moderation of an existing comment and never selects e-mail or ip', function () {
+    commentNews();
+    $id = legacyComment(['email' => 'geheim@example.net', 'ip' => '10.1.2.3']);
+    importComments();
+
+    $comment = Comment::findByLegacy('stvcwebsite.artikelkommentare', $id);
+    $comment->forceFill(['is_hidden' => true])->save();
+
+    $queries = [];
+    DB::connection('legacy')->listen(function ($query) use (&$queries) {
+        $queries[] = $query->sql;
+    });
+    importComments();
+
+    $selects = array_filter($queries, fn (string $sql) => str_contains($sql, 'artikelkommentare'));
+
+    expect($comment->fresh()->is_hidden)->toBeTrue()
+        ->and($selects)->not->toBeEmpty()
+        ->and(implode("\n", $selects))->not->toContain('*')->not->toContain('email')->not->toContain('`ip`');
 });
