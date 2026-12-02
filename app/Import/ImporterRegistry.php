@@ -2,6 +2,7 @@
 
 namespace App\Import;
 
+use App\Import\Importers\ArticleImporter;
 use App\Import\Importers\AuthorImporter;
 use App\Import\Importers\CharacterImporter;
 use App\Import\Importers\EpisodeImporter;
@@ -28,6 +29,7 @@ class ImporterRegistry
         'episodes' => EpisodeImporter::class,
         'viewerships' => ViewershipImporter::class,
         'characters' => CharacterImporter::class,
+        'articles' => ArticleImporter::class,
     ];
 
     /** @var array<string, class-string<Importer>> */

@@ -88,7 +88,7 @@ it('fails on an unknown type key', function () {
 it('fails on a known but not yet implemented key', function () {
     app()->instance(ImporterRegistry::class, new ImporterRegistry);
 
-    runImport('series')->assertFailed();
+    runImport('reviews')->assertFailed();
 });
 
 it('writes counts to the report file', function () {
