@@ -21,6 +21,14 @@ final class MediaUrls
     }
 
     /**
+     * The original file (e.g. for links to the full-size image).
+     */
+    public static function original(Media $media): string
+    {
+        return $media->getUrl();
+    }
+
+    /**
      * "url 320w, url 640w, url 1600w" for the generated conversions; none → null.
      */
     public static function srcset(Media $media): ?string

@@ -45,7 +45,7 @@ it('does not shadow other routes', function () {
 it('keeps reserved slugs out of the catch-all', function () {
     Page::factory()->published()->create(['slug' => 'serien', 'title' => 'Falsch']);
 
-    $this->get('/serien')->assertNotFound()->assertDontSee('Falsch');
+    $this->get('/serien')->assertOk()->assertDontSee('Falsch');
 });
 
 it('builds and resolves page urls', function () {

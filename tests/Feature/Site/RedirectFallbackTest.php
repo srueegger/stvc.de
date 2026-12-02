@@ -109,7 +109,7 @@ it('lowercases new urls', function () {
     Route::get('/testseite/unterseite', fn () => 'ok'); // Seitenrouten entstehen erst ab Task 4
 
     $this->get('/Testseite/Unterseite?x=1')->assertStatus(301)->assertHeader('Location', url('/testseite/unterseite?x=1'));
-    $this->get('/Serien/Gibt-Es-Nicht')->assertNotFound();
+    $this->get('/Serien/Gibt-Es-Nicht/Unbekannt')->assertNotFound();
 });
 
 it('never redirects off-site, whatever the raw request uri', function (string $uri) {
