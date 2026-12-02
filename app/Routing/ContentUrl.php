@@ -34,6 +34,8 @@ class ContentUrl
         'archive' => '/archiv',
         'community' => '/community',
         'imprint' => '/impressum',
+        'search' => '/suche',
+        'team' => '/team',
     ];
 
     /**
@@ -55,7 +57,7 @@ class ContentUrl
     }
 
     /**
-     * Overview pages: home, series, magazine, archive, community, imprint.
+     * Overview pages: home, series, magazine, archive, community, imprint, search, team.
      */
     public static function overview(string $key): string
     {

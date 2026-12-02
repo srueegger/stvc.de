@@ -3,7 +3,9 @@
 use App\Import\ImporterRegistry;
 use App\Import\ImportReport;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\PendingCommand;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /*
@@ -20,6 +22,58 @@ use Tests\TestCase;
 pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
     ->in('Feature', 'Browser');
+
+// Feature-Tests brauchen keinen Asset-Build; Browser-Tests laufen mit echtem Build.
+pest()->beforeEach(function () {
+    $this->withoutVite();
+})->in('Feature');
+
+/*
+|--------------------------------------------------------------------------
+| Site helpers
+|--------------------------------------------------------------------------
+*/
+
+/**
+ * Zaehlt die Abfragen eines GET auf $path, fuehrt $addMore() aus (legt weitere
+ * Datensaetze an) und erwartet beim zweiten GET dieselbe Anzahl: keine N+1-Abfragen.
+ */
+function assertQueryCountStable(string $path, Closure $addMore): void
+{
+    $queries = 0;
+    DB::listen(function () use (&$queries) {
+        $queries++;
+    });
+
+    $count = function () use ($path, &$queries): int {
+        $queries = 0;
+        test()->get($path)->assertOk();
+
+        return $queries;
+    };
+
+    $before = $count();
+    $addMore();
+    $after = $count();
+
+    expect($after)->toBe($before, "Abfragen auf {$path}: {$before} vorher, {$after} nach weiteren Datensaetzen.");
+}
+
+/**
+ * Typischer XSS-Versuch fuer Escaping-Tests.
+ */
+function xss(): string
+{
+    return '<script>alert("x")</script>';
+}
+
+/**
+ * Die Antwort enthaelt xss() nur escaped.
+ */
+function assertEscaped(TestResponse $response): void
+{
+    $response->assertSee(e(xss()), false)->assertDontSee(xss(), false);
+}
 
 /*
 |--------------------------------------------------------------------------

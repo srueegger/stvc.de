@@ -55,8 +55,8 @@ it('maps every article type to its magazine segment', function (ArticleType $typ
 ]);
 
 it('knows the overview pages', function () {
-    expect(collect(['home', 'series', 'magazine', 'archive', 'community', 'imprint'])->mapWithKeys(fn ($k) => [$k => ContentUrl::overview($k)])->all())
-        ->toBe(['home' => '/', 'series' => '/serien', 'magazine' => '/magazin', 'archive' => '/archiv', 'community' => '/community', 'imprint' => '/impressum']);
+    expect(collect(['home', 'series', 'magazine', 'archive', 'community', 'imprint', 'search', 'team'])->mapWithKeys(fn ($k) => [$k => ContentUrl::overview($k)])->all())
+        ->toBe(['home' => '/', 'series' => '/serien', 'magazine' => '/magazin', 'archive' => '/archiv', 'community' => '/community', 'imprint' => '/impressum', 'search' => '/suche', 'team' => '/team']);
 });
 
 it('rejects unknown overviews and models without url', function () {
