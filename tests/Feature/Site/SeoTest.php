@@ -104,3 +104,17 @@ it('builds absolute urls from the configured domain, not the host header', funct
         expect($body)->not->toContain('evil.example')->toContain($app);
     }
 });
+
+it('canonicalises magazine pages to themselves with a cleaned query', function () {
+    $series = Series::factory()->create(['slug' => 'voyager']);
+    Article::factory()->count(30)->news()->published(now()->subDay()->toDateTimeString())
+        ->create()->each(fn ($a) => $a->series()->attach($series));
+    $link = fn (string $href) => '<link rel="canonical" href="'.e($href).'">';
+
+    $this->get('/magazin')->assertSee($link(url('/magazin')), false);
+    $this->get('/magazin?page=2')->assertOk()->assertSee($link(url('/magazin?page=2')), false);
+    $this->get('/magazin?serie=voyager&page=2&utm_source=x&evil=1')
+        ->assertSee($link(url('/magazin?serie=voyager&page=2')), false)
+        ->assertDontSee('utm_source', false)->assertDontSee('evil=1', false);
+    $this->get('/magazin?page=99')->assertOk()->assertSee('noindex', false)->assertDontSee('rel="canonical"', false);
+});

@@ -8,7 +8,11 @@
     $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
     // Kanonische URL: explizit, sonst die aktuelle ohne Query (P33: nie mit fremden Parametern wie ?page).
     // Nicht indexierbare Seiten (Vorschau, Suche, Fehler, Listen ab Seite 2) bekommen keine.
-    $canonical = $meta->canonical ?? ($meta->index ? url()->current() : null);
+    // Listen (Livewire) schieben ihre selbstverweisende URL in den Stack "canonical"; noindex-Seiten (Stack "head") bekommen keine.
+    $stackedCanonical = trim($__env->yieldPushContent('canonical'));
+    $stackedNoindex = str_contains($__env->yieldPushContent('head'), 'noindex');
+    $canonical = $meta->canonical
+        ?? ($meta->index && ! $stackedNoindex ? ($stackedCanonical !== '' ? $stackedCanonical : url()->current()) : null);
     $breadcrumbLd = $meta->breadcrumbs === [] ? null : \App\Seo\StructuredData::breadcrumbs($meta->breadcrumbs);
 @endphp
 <!DOCTYPE html>

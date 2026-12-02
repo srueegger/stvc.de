@@ -72,6 +72,8 @@ class MagazineList extends Component
             'tag' => $tag?->slug,
         ], filled(...));
 
+        $pageQuery = $query;
+
         $articles = Article::query()
             ->published()
             ->with('media')
@@ -84,6 +86,9 @@ class MagazineList extends Component
             ->withPath($base)
             ->appends($query)
             ->onEachSide(1);
+
+        $currentPage = $articles->currentPage();
+        $pageQuery = $currentPage > 1 ? $query + ['page' => $currentPage] : $query;
 
         return view('livewire.magazine-list', [
             'articles' => $articles,
@@ -101,6 +106,8 @@ class MagazineList extends Component
             'activeTag' => $tag,
             'hasFilters' => $type !== null && $this->lockedType === null || $series !== null || $tag !== null,
             'baseUrl' => $base,
+            // Selbstverweisende Canonical-URL: nur gueltige Filter plus page > 1, wie die Seitenlinks.
+            'canonicalUrl' => url($base.($pageQuery === [] ? '' : '?'.http_build_query($pageQuery))),
             'firstPageUrl' => $base.($query === [] ? '' : '?'.http_build_query($query)),
         ]);
     }

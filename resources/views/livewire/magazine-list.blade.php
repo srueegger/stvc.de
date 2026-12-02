@@ -40,6 +40,10 @@
     <div id="magazin-liste" class="flex flex-col gap-6">
         <p class="m-0 text-muted" aria-live="polite" data-test="result-count">{{ number_format($total, 0, ',', '.') }} Artikel</p>
 
+        @unless ($articles->isEmpty() && $total > 0)
+            @push('canonical'){!! $canonicalUrl !!}@endpush
+        @endunless
+
         @if ($articles->isEmpty())
             <x-empty-state>
                 @if ($total > 0)
