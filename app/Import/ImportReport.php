@@ -59,7 +59,7 @@ class ImportReport
         $this->errors[] = [
             'type' => $type,
             'legacy_ref' => $legacyRef,
-            'message' => $e::class.': '.$e->getMessage(),
+            'message' => $e::class.': '.$e->getMessage().' ('.$e->getFile().':'.$e->getLine().')',
         ];
     }
 

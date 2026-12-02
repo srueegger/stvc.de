@@ -28,6 +28,10 @@ class ImporterRegistry
      */
     public function register(string $key, string $class): void
     {
+        if (! in_array($key, self::ORDER, true)) {
+            throw new \InvalidArgumentException("Unbekannter Importer-Key '{$key}'.");
+        }
+
         $this->registered[$key] = $class;
     }
 

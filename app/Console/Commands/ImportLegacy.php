@@ -14,7 +14,7 @@ use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Throwable;
 
-#[Signature('stvc:import {types?* : Zu importierende Typen (leer = alle)} {--report= : Pfad der JSON-Berichtsdatei}')]
+#[Signature('stvc:import {types?* : Zu importierende Typen (leer = alle)} {--report= : Pfad der JSON-Berichtsdatei} {--no-reindex : Suchindex nicht neu aufbauen}')]
 #[Description('Importiert die Altdaten der alten STVC-Website')]
 class ImportLegacy extends Command
 {
@@ -49,40 +49,51 @@ class ImportLegacy extends Command
         $keys = array_values(array_filter($registry->keys(), fn (string $k) => in_array($k, $keys, true)));
 
         $report = new ImportReport;
+        $path = $this->option('report') ?: storage_path('logs/import-'.date('YmdHis').'.json');
+        $ran = [];
+        $aborted = false;
 
         try {
-            $this->runImporters($keys, $map, $report);
+            $this->runImporters($keys, $map, $report, $ran);
         } catch (Throwable $e) {
+            $aborted = true;
             $this->error('Import abgebrochen: '.$e->getMessage());
+        } finally {
+            $this->table(
+                ['Typ', 'Angelegt', 'Aktualisiert', 'Übersprungen', 'Warnungen', 'Fehler'],
+                array_map(fn (string $type, array $c) => [$type, $c['created'], $c['updated'], $c['skipped'], $c['warnings'], $c['errors']],
+                    array_keys($report->counts()), $report->counts()),
+            );
 
-            return self::FAILURE;
+            try {
+                $report->writeTo($path);
+                $this->info("Bericht: {$path}");
+            } catch (Throwable $e) {
+                $aborted = true;
+                $this->error("Bericht konnte nicht geschrieben werden ({$path}): ".$e->getMessage());
+            }
         }
 
-        $this->table(
-            ['Typ', 'Angelegt', 'Aktualisiert', 'Übersprungen', 'Warnungen', 'Fehler'],
-            array_map(fn (string $type, array $c) => [$type, $c['created'], $c['updated'], $c['skipped'], $c['warnings'], $c['errors']],
-                array_keys($report->counts()), $report->counts()),
-        );
+        if (! $this->option('no-reindex')) {
+            $this->reindex($ran);
+        }
 
-        $path = $this->option('report') ?: storage_path('logs/import-'.date('YmdHis').'.json');
-        $report->writeTo($path);
-        $this->info("Bericht: {$path}");
-
-        $this->reindex();
-
-        return self::SUCCESS;
+        return $aborted ? self::FAILURE : self::SUCCESS;
     }
 
     /**
      * @param  list<string>  $keys
      * @param  array<string, class-string<Importer>>  $map
+     * @param  list<Importer>  $ran
      */
-    private function runImporters(array $keys, array $map, ImportReport $report): void
+    private function runImporters(array $keys, array $map, ImportReport $report, array &$ran): void
     {
-        $run = function () use ($keys, $map, $report): void {
+        $run = function () use ($keys, $map, $report, &$ran): void {
             foreach ($keys as $key) {
                 $this->info("Importiere {$key} ...");
-                app($map[$key])->execute($report);
+                $importer = app($map[$key]);
+                $ran[] = $importer;
+                $importer->execute($report);
             }
         };
 
@@ -95,10 +106,19 @@ class ImportLegacy extends Command
         $run();
     }
 
-    private function reindex(): void
+    /**
+     * @param  list<Importer>  $ran
+     */
+    private function reindex(array $ran): void
     {
-        foreach (self::SEARCHABLE as $model) {
-            $this->callSilently('scout:import', ['model' => $model]);
+        $models = array_unique(array_merge(...array_map(fn (Importer $i) => $i->searchableModels(), $ran) ?: [[]]));
+
+        foreach ($models as $model) {
+            try {
+                $this->callSilently('scout:import', ['model' => $model]);
+            } catch (Throwable $e) {
+                $this->warn("Suchindex für {$model} konnte nicht aufgebaut werden: ".$e->getMessage());
+            }
         }
     }
 }
