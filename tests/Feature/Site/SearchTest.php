@@ -183,3 +183,39 @@ it('does not run n+1 queries', function () {
 it('registers the route above the catch-all', function () {
     expect(route('search', [], false))->toBe('/suche');
 });
+
+it('keeps visible hits when hidden ones rank first', function () {
+    config(['stvc.search.per_type' => 2]);
+    $visible = searchSeries();
+    $hidden = searchSeries('verborgen', false);
+    $visibleSeason = Season::factory()->create(['series_id' => $visible->id, 'number' => 1]);
+    $hiddenSeason = Season::factory()->create(['series_id' => $hidden->id, 'number' => 1]);
+
+    foreach (['Eins', 'Zwei'] as $name) {
+        Episode::factory()->published()->create(['series_id' => $visible->id, 'season_id' => $visibleSeason->id, 'title' => "Borg Sichtbar {$name}"]);
+        $character = Character::factory()->published()->create(['name' => "Borg Figur {$name}"]);
+        $character->series()->attach($visible);
+    }
+
+    foreach (range(1, 3) as $i) {
+        Episode::factory()->published()->create(['series_id' => $hidden->id, 'season_id' => $hiddenSeason->id, 'title' => "Borg Versteckt {$i}"]);
+        $character = Character::factory()->published()->create(['name' => "Borg Versteckte Figur {$i}"]);
+        $character->series()->attach($hidden);
+    }
+
+    $groups = app(GroupedSearch::class)->search('Borg');
+
+    expect($groups['episode']->pluck('title')->all())->toHaveCount(2)->each->toStartWith('Borg Sichtbar')
+        ->and($groups['character'])->toHaveCount(2);
+});
+
+it('shows only the visible series of a character', function () {
+    $visible = searchSeries('voyager');
+    $hidden = searchSeries('verborgen', false);
+    $character = Character::factory()->published()->create(['name' => 'Borg Doppelrolle']);
+    $character->series()->attach([$hidden->id, $visible->id]);
+
+    $this->get('/suche?q=Borg')->assertOk()
+        ->assertSee('Borg Doppelrolle')->assertSee('/serien/voyager/charaktere/', false)
+        ->assertSee('Voyager')->assertDontSee('Verborgen')->assertDontSee('/serien/verborgen/', false);
+});

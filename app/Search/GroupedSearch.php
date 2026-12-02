@@ -20,6 +20,9 @@ class GroupedSearch
     /** Longest term that is searched; longer input is cut. */
     public const MAX_LENGTH = 100;
 
+    /** The engine returns this many times the limit, so hits of hidden series do not crowd out visible ones. */
+    public const OVERFETCH = 3;
+
     public function __construct(private readonly ContentResolver $resolver) {}
 
     /**
@@ -83,11 +86,11 @@ class GroupedSearch
         /** @var Collection<int, TModel> $found */
         $found = $search
             ->query(fn (Builder $query) => $query->scopes(['published'])->with($with))
-            ->take($limit)
+            ->take($limit * self::OVERFETCH)
             ->get();
 
         /** @var Collection<int, TModel> $public */
-        $public = $found->filter(fn ($hit) => $this->resolver->isPublic($hit))->values();
+        $public = $found->filter(fn ($hit) => $this->resolver->isPublic($hit))->take($limit)->values();
 
         return $public;
     }
