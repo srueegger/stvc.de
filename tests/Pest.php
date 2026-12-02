@@ -19,7 +19,29 @@ use Tests\TestCase;
 
 pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
-    ->in('Feature');
+    ->in('Feature', 'Browser');
+
+/*
+|--------------------------------------------------------------------------
+| Browser helpers
+|--------------------------------------------------------------------------
+*/
+
+/**
+ * Besucht $path je einmal im hellen und im dunklen Farbschema und prueft, dass
+ * keine JavaScript-Fehler und keine kritischen oder schwerwiegenden
+ * Barrierefreiheitsprobleme (axe, inkl. Farbkontrast) auftreten.
+ */
+function assertAccessible(string $path): void
+{
+    visit($path)->inLightMode()
+        ->assertNoJavaScriptErrors()
+        ->assertNoAccessibilityIssues();
+
+    visit($path)->inDarkMode()
+        ->assertNoJavaScriptErrors()
+        ->assertNoAccessibilityIssues();
+}
 
 /*
 |--------------------------------------------------------------------------

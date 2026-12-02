@@ -12,8 +12,12 @@ ddev artisan migrate --seed     # Rollen + Strukturdaten; lokal zusätzlich Demo
 ddev artisan storage:link       # public/storage -> storage/app/public, sonst liefert der Server keine Bilder aus
 ddev artisan filament:assets    # Filament-Assets veröffentlichen (falls nötig)
 ddev npm install && ddev npm run build   # nur falls Frontend-Assets benötigt werden
-ddev exec ./vendor/bin/pest     # Tests laufen gegen MariaDB (Datenbank "test")
+ddev exec npx playwright install chromium  # Browser für die Browser-Tests, nach jedem npm install/npm ci erneut
+ddev composer test              # Unit- und Feature-Tests gegen MariaDB (Datenbank "test")
+ddev composer test:browser      # Browser-Tests (Playwright/Chromium) mit Barrierefreiheitsprüfung
 ```
+
+Die Systembibliotheken für Chromium bringt `.ddev/web-build/Dockerfile.playwright` mit (wirkt nach `ddev restart`). Chromium selbst liegt unter `node_modules/.playwright` (`PLAYWRIGHT_BROWSERS_PATH` in `.ddev/config.yaml`) und muss deshalb nach jedem `ddev npm install` bzw. `ddev npm ci` neu installiert werden.
 
 Der Admin-Bereich liegt unter `/admin`.
 
@@ -51,11 +55,14 @@ Bildvarianten (`thumb`, `card`, `hero` als WebP) entstehen nur über die Queue. 
 ```sh
 ddev composer lint      # Formatierung prüfen (Pint)
 ddev composer analyse   # statische Analyse (Larastan, Stufe 6, ohne Baseline)
-ddev composer test      # Tests (Pest)
+ddev composer test      # Unit- und Feature-Tests (Pest)
+ddev composer test:browser  # Browser-Tests: baut die Assets und prüft jede Seite hell und dunkel auf Barrierefreiheit (axe) und JavaScript-Fehler
 ddev composer check     # alles nacheinander, bricht beim ersten Fehler ab
 ```
 
-Die CI (GitHub Actions) führt dieselben Prüfungen bei jedem Pull Request aus, dazu `composer audit`, `npm audit` und den Frontend-Build. `main` nimmt nur Pull Requests mit grünen Prüfungen an.
+Browser-Tests liegen unter `tests/Browser`; der Helfer `assertAccessible('/pfad')` (in `tests/Pest.php`) besucht eine Seite im hellen und im dunklen Farbschema und schlägt bei JavaScript-Fehlern oder kritischen bzw. schwerwiegenden Barrierefreiheitsproblemen (inkl. Farbkontrast) fehl.
+
+Die CI (GitHub Actions) führt bei jedem Pull Request die Jobs `lint`, `analyse`, `test`, `audit` (`composer audit`, `npm audit`), `build` (Frontend-Build) und `browser` aus. Schlägt ein Browser-Test fehl, lädt der Job `browser` die Screenshots aus `tests/Browser/Screenshots` als Artefakt `browser-screenshots` hoch. `main` nimmt nur Pull Requests mit grünen Prüfungen an.
 
 Diese Regel ist ein GitHub-Ruleset, dessen Definition in `.github/rulesets/main.json` liegt. Nach Änderungen an der Datei neu anwenden (ID über `gh api repos/srueegger/stvc.de/rulesets`):
 

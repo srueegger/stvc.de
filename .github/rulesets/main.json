@@ -32,7 +32,8 @@
           { "context": "analyse" },
           { "context": "test" },
           { "context": "audit" },
-          { "context": "build" }
+          { "context": "build" },
+          { "context": "browser" }
         ]
       }
     }
