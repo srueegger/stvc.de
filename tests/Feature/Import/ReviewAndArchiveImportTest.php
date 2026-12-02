@@ -187,3 +187,43 @@ it('imports recipes with Zutaten between both parts', function () {
         ->and(strpos($body, 'Wasser'))->toBeLessThan(strpos($body, 'Zubereitung'))
         ->and($body)->toContain('<h2>Zutaten</h2>');
 });
+
+it('prepends the Technikcenter intro to the body and stays unchanged on rerun', function () {
+    $id = test()->legacyRow('struktur_5', [
+        'rubriken_id' => 12, 'titel' => 'Mit Intro', 'einleitung' => 'Intro.', 'inhalt' => '<p>Text.</p>',
+        'erstellungsdatum' => 1051783200, 'aktiv' => '1',
+    ]);
+    importReviewsAndArchive('archive');
+
+    $body = (string) ArchivePage::findByLegacy('stvcwebsite.struktur_5', $id)->body;
+    expect($body)->toStartWith('<p>Intro.</p>')->and($body)->toContain('Text.');
+
+    $before = ArchivePage::findByLegacy('stvcwebsite.struktur_5', $id)->updated_at;
+    runImport('archive')->assertSuccessful();
+    expect(ArchivePage::count())->toBe(1)
+        ->and((string) ArchivePage::findByLegacy('stvcwebsite.struktur_5', $id)->body)->toBe($body)
+        ->and(ArchivePage::findByLegacy('stvcwebsite.struktur_5', $id)->updated_at->equalTo($before))->toBeTrue();
+});
+
+it('warns about an out-of-range note and leaves the rating empty', function () {
+    $id = film(['note' => 99]);
+    $warnings = importReviewsAndArchive('reviews');
+
+    expect(Article::findByLegacy('stvcwebsite.struktur_4', $id)->reviewSubject->overall_score)->toBeNull()
+        ->and($warnings["struktur_4:{$id}"])->toContain('Note 99 ausserhalb der Altskala');
+});
+
+it('omits the Zutaten heading without ingredients and the Kritik heading without critique', function () {
+    $recipe = test()->legacyRow('struktur_11', [
+        'titel' => 'Brot', 'inhalt_teil1' => '<p>Eins</p>', 'zutatenliste' => '', 'inhalt_teil2' => '<p>Zwei</p>',
+        'erstellungsdatum' => 1051783200, 'aktiv' => '1',
+    ]);
+    $book = test()->legacyRow('struktur_2', [
+        'titel' => 'Buch', 'inhalt' => '<p>Inhalt</p>', 'kritik' => '',
+        'erstellungsdatum' => 1051783200, 'aktiv' => '1',
+    ]);
+    importReviewsAndArchive('archive', 'reviews');
+
+    expect((string) ArchivePage::findByLegacy('stvcwebsite.struktur_11', $recipe)->body)->not->toContain('Zutaten')
+        ->and((string) Article::findByLegacy('stvcwebsite.struktur_2', $book)->body)->not->toContain('Kritik');
+});

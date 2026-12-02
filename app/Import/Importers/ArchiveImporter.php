@@ -39,7 +39,7 @@ class ArchiveImporter extends Importer
         $this->sections = [];
 
         foreach ($this->legacy()->table('struktur_5')->where('rubriken_id', self::TECH_RUBRIC)->lazyById() as $row) {
-            $this->upsertPage($report, self::TECH_SOURCE, 'struktur_5', 'technikcenter', $row, fn () => LegacyText::html($row->inhalt));
+            $this->upsertPage($report, self::TECH_SOURCE, 'struktur_5', 'technikcenter', $row, fn () => $this->techBody($row));
         }
 
         foreach ($this->legacy()->table('struktur_11')->lazyById() as $row) {
@@ -80,6 +80,14 @@ class ArchiveImporter extends Importer
                 ]);
             },
         );
+    }
+
+    private function techBody(object $row): ?string
+    {
+        $parts = [LegacyText::html($row->einleitung), LegacyText::html($row->inhalt)];
+        $body = implode("\n", array_filter($parts, fn (?string $part) => $part !== null));
+
+        return $body === '' ? null : $body;
     }
 
     private function recipeBody(object $row): ?string
