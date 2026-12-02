@@ -6,12 +6,9 @@
 @php
     /** @var \App\View\PageMeta $meta */
     $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
-    // Kanonische URL: explizit, sonst die aktuelle ohne Query (Tracking-Parameter fallen weg), nur ab Seite 2 mit ?page.
-    // Nicht indexierbare Seiten (Vorschau, Suche, Fehler) bekommen keine.
-    $pageParam = request()->query('page');
-    $pageNumber = is_scalar($pageParam) ? max(1, (int) $pageParam) : 1;
-    $canonical = $meta->canonical
-        ?? ($meta->index ? url()->current().($pageNumber > 1 ? '?page='.$pageNumber : '') : null);
+    // Kanonische URL: explizit, sonst die aktuelle ohne Query (P33: nie mit fremden Parametern wie ?page).
+    // Nicht indexierbare Seiten (Vorschau, Suche, Fehler, Listen ab Seite 2) bekommen keine.
+    $canonical = $meta->canonical ?? ($meta->index ? url()->current() : null);
     $breadcrumbLd = $meta->breadcrumbs === [] ? null : \App\Seo\StructuredData::breadcrumbs($meta->breadcrumbs);
 @endphp
 <!DOCTYPE html>

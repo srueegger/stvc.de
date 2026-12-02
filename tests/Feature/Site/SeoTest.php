@@ -89,3 +89,18 @@ it('omits og:image without a cover', function () {
 
     $this->get(ContentUrl::for($series))->assertOk()->assertDontSee('og:image', false);
 });
+
+it('does not self-canonicalise page parameters on unpaginated pages', function () {
+    $this->get('/serien?page=7')->assertOk()
+        ->assertSee('<link rel="canonical" href="'.url('/serien').'">', false);
+});
+
+it('builds absolute urls from the configured domain, not the host header', function () {
+    $article = Article::factory()->news()->published(now()->subDay()->toDateTimeString())->create();
+    $app = rtrim((string) config('app.url'), '/');
+
+    foreach ([ContentUrl::for($article), '/sitemap.xml', '/robots.txt'] as $path) {
+        $body = $this->call('GET', 'http://evil.example'.$path)->getContent();
+        expect($body)->not->toContain('evil.example')->toContain($app);
+    }
+});
