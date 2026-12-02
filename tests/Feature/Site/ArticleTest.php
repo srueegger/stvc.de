@@ -6,6 +6,7 @@ use App\Models\ArticleSeries;
 use App\Models\Author;
 use App\Models\Comment;
 use App\Models\ReviewSubject;
+use App\Models\Series;
 use App\Models\Tag;
 use App\Publishing\PublicationStatus;
 use App\Routing\ContentUrl;
@@ -16,13 +17,13 @@ beforeEach(function () {
     Storage::fake('public');
 });
 
-function publishedArticle(array $attributes = [], ?ArticleType $type = null): Article
+function articlePagePublished(array $attributes = [], ?ArticleType $type = null): Article
 {
     return Article::factory()->published(now()->subDay()->toDateTimeString())->create($attributes + ['type' => $type ?? ArticleType::News]);
 }
 
 it('shows a news article', function () {
-    $article = publishedArticle([
+    $article = articlePagePublished([
         'kicker' => 'Neu im Stream', 'title' => 'Neue Staffel', 'lead' => "Erste Zeile\nZweite Zeile",
         'body' => '<p>Haupttext</p><script>x</script>', 'source_name' => 'Quelle AG', 'source_url' => 'https://example.org/q',
     ]);
@@ -43,7 +44,7 @@ it('shows a news article', function () {
 });
 
 it('404s wrong type segment or year', function () {
-    $article = publishedArticle();
+    $article = articlePagePublished();
     $year = $article->slug_year;
 
     $this->get("/magazin/kolumnen/{$year}/{$article->slug}")->assertNotFound();
@@ -64,7 +65,7 @@ it('404s drafts, scheduled and archived articles', function () {
 });
 
 it('shows a review with scale', function () {
-    $article = publishedArticle(['title' => 'Kritik'], ArticleType::Review);
+    $article = articlePagePublished(['title' => 'Kritik'], ArticleType::Review);
     ReviewSubject::factory()->film()->create([
         'article_id' => $article->id, 'title' => 'Der Film',
         'details' => ['country' => 'USA', 'runtime' => 100, 'website' => 'javascript:alert(1)'],
@@ -79,14 +80,14 @@ it('shows a review with scale', function () {
 });
 
 it('shows a review without subject details', function () {
-    $article = publishedArticle([], ArticleType::Review);
+    $article = articlePagePublished([], ArticleType::Review);
     ReviewSubject::factory()->game()->create(['article_id' => $article->id, 'title' => 'Spiel', 'overall_score' => null]);
 
     $this->get(ContentUrl::for($article))->assertOk()->assertSee('Spiel');
 });
 
 it('links only public authors', function () {
-    $article = publishedArticle();
+    $article = articlePagePublished();
     $anon = Author::factory()->anonymized()->create(['name' => 'Max Geheim']);
     $public = Author::factory()->publicProfile()->create(['name' => 'Anna Öffentlich']);
     $hidden = Author::factory()->create(['name' => 'Karl Verborgen']);
@@ -104,21 +105,21 @@ it('links only public authors', function () {
 });
 
 it('renders the source link only for http urls', function () {
-    $article = publishedArticle(['source_name' => 'Quelle', 'source_url' => 'javascript:alert(1)']);
+    $article = articlePagePublished(['source_name' => 'Quelle', 'source_url' => 'javascript:alert(1)']);
 
     $this->get(ContentUrl::for($article))->assertOk()
         ->assertSee('Quelle')->assertDontSee('href="javascript', false);
 
-    $http = publishedArticle(['source_name' => 'Quelle', 'source_url' => 'http://example.org/a']);
+    $http = articlePagePublished(['source_name' => 'Quelle', 'source_url' => 'http://example.org/a']);
     $this->get(ContentUrl::for($http))->assertSee('rel="noopener nofollow"', false);
 });
 
 it('escapes plain text', function () {
-    $article = publishedArticle(['kicker' => xss(), 'title' => xss(), 'lead' => xss(), 'source_name' => xss(), 'source_url' => 'https://example.org']);
+    $article = articlePagePublished(['kicker' => xss(), 'title' => xss(), 'lead' => xss(), 'source_name' => xss(), 'source_url' => 'https://example.org']);
 
     assertEscaped($this->get(ContentUrl::for($article)));
 
-    $review = publishedArticle([], ArticleType::Review);
+    $review = articlePagePublished([], ArticleType::Review);
     ReviewSubject::factory()->game()->create([
         'article_id' => $review->id, 'title' => xss(), 'details' => ['developer' => xss()], 'scores' => ['grafik' => xss()],
     ]);
@@ -127,7 +128,7 @@ it('escapes plain text', function () {
 });
 
 it('escapes an ampersand exactly once', function () {
-    $article = publishedArticle(['title' => 'Tom & Jerry „Zitat“']);
+    $article = articlePagePublished(['title' => 'Tom & Jerry „Zitat“']);
 
     $html = $this->get(ContentUrl::for($article))->assertOk()->getContent();
 
@@ -135,7 +136,7 @@ it('escapes an ampersand exactly once', function () {
 });
 
 it('never shows comments', function () {
-    $article = publishedArticle();
+    $article = articlePagePublished();
     Comment::factory()->create(['commentable_type' => $article->getMorphClass(), 'commentable_id' => $article->id, 'body' => 'Geheimer Kommentar']);
 
     $this->get(ContentUrl::for($article))->assertOk()->assertDontSee('Geheimer Kommentar');
@@ -143,8 +144,8 @@ it('never shows comments', function () {
 
 it('lists published parts of an article series', function () {
     $series = ArticleSeries::factory()->create(['title' => 'Grosse Reihe']);
-    $one = publishedArticle(['title' => 'Teil Eins', 'article_series_id' => $series->id, 'part_number' => 1]);
-    publishedArticle(['title' => 'Teil Zwei', 'article_series_id' => $series->id, 'part_number' => 2]);
+    $one = articlePagePublished(['title' => 'Teil Eins', 'article_series_id' => $series->id, 'part_number' => 1]);
+    articlePagePublished(['title' => 'Teil Zwei', 'article_series_id' => $series->id, 'part_number' => 2]);
     Article::factory()->draft()->create(['title' => 'Teil Entwurf', 'article_series_id' => $series->id, 'part_number' => 3]);
 
     $this->get(ContentUrl::for($one))->assertOk()
@@ -156,10 +157,10 @@ it('lists published parts of an article series', function () {
 
 it('lists the five latest published news in the sidebar', function () {
     foreach (range(1, 6) as $i) {
-        publishedArticle(['title' => "Nachricht {$i}"])->forceFill(['published_at' => now()->subHours(10 - $i)])->save();
+        articlePagePublished(['title' => "Nachricht {$i}"])->forceFill(['published_at' => now()->subHours(10 - $i)])->save();
     }
     Article::factory()->draft()->create(['title' => 'Entwurfsnews']);
-    $current = publishedArticle(['title' => 'Aktueller Artikel']);
+    $current = articlePagePublished(['title' => 'Aktueller Artikel']);
 
     $this->get(ContentUrl::for($current))->assertOk()
         ->assertSee('Nachricht 6')->assertSee('Nachricht 2')->assertDontSee('Nachricht 1')
@@ -167,7 +168,7 @@ it('lists the five latest published news in the sidebar', function () {
 });
 
 it('renders without cover and shows the placeholder', function () {
-    $article = publishedArticle();
+    $article = articlePagePublished();
 
     $this->get(ContentUrl::for($article))->assertOk()->assertSee('media-placeholder', false);
 });
@@ -179,4 +180,19 @@ it('renders an unpublished article in preview mode without date or canonical', f
     $html = view('site.magazine.article', ArticlePage::data($article, preview: true))->render();
 
     expect($html)->toContain('Entwurf')->toContain('noindex')->not->toContain('rel="canonical"');
+});
+
+it('does not run extra queries for authors, tags, series and parts', function () {
+    $series = ArticleSeries::factory()->create();
+    $article = articlePagePublished(['article_series_id' => $series->id, 'part_number' => 1]);
+
+    assertQueryCountStable(ContentUrl::for($article), function () use ($article, $series) {
+        foreach (range(1, 3) as $i) {
+            $article->authors()->attach(Author::factory()->create());
+            $article->tags()->attach(Tag::factory()->create());
+            $article->series()->attach(Series::factory()->create());
+            articlePagePublished(['article_series_id' => $series->id, 'part_number' => $i + 1]);
+            articlePagePublished();
+        }
+    });
 });

@@ -37,11 +37,16 @@ final class ArticlePage
     {
         $content = app(ContentResolver::class);
 
-        $article->load(['media', 'authors', 'tags', 'series', 'reviewSubject', 'articleSeries']);
+        $article->load([
+            'authors' => fn ($q) => $q->withExists(['articles as has_published_articles' => fn ($a) => $a->published()]),
+            'media', 'tags', 'series', 'reviewSubject', 'articleSeries']);
 
         $authors = $article->authors->map(fn ($author) => [
             'name' => $author->display_name,
-            'url' => $content->isPublic($author) ? ContentUrl::for($author) : null,
+            // Entscheidung wie ContentResolver::isPublic(Author), ohne Abfrage je Autor.
+            'url' => ! $author->is_anonymized && ($author->is_public_profile || $author->getAttribute('has_published_articles'))
+                ? ContentUrl::for($author)
+                : null,
         ])->values();
 
         $parts = $article->articleSeries === null
@@ -51,7 +56,6 @@ final class ArticlePage
         $latestNews = Article::query()->published()
             ->where('type', ArticleType::News)
             ->when($article->exists, fn ($q) => $q->whereKeyNot($article->getKey()))
-            ->with('media')
             ->orderByDesc('published_at')->orderByDesc('id')
             ->limit(5)->get();
 

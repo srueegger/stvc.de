@@ -7,7 +7,6 @@ use App\Models\ReviewSubject;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Number;
 use Illuminate\Support\Str;
-use Throwable;
 
 /**
  * Presentation data of a review subject: labelled detail rows and sub-scores.
@@ -125,11 +124,12 @@ final class ReviewFacts
         }
 
         if ($key === 'release') {
-            try {
-                return Carbon::parse($value)->locale('de')->isoFormat('D. MMMM YYYY');
-            } catch (Throwable) {
-                return $value;
-            }
+            // Nur ein vollstaendiges Y-m-d wird formatiert; alles andere bleibt Rohtext.
+            $date = preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) === 1 ? Carbon::createFromFormat('!Y-m-d', $value) : false;
+
+            return $date !== false && $date->format('Y-m-d') === $value
+                ? $date->locale('de')->isoFormat('D. MMMM YYYY')
+                : $value;
         }
 
         return $value;
