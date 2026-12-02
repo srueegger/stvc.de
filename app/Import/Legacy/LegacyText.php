@@ -9,8 +9,6 @@ use Carbon\CarbonImmutable;
  */
 class LegacyText
 {
-    private const BLOCK_TAGS = '/<\s*\/?\s*(p|div|ul|ol|li|h[1-6]|table|blockquote|pre)\b/i';
-
     public static function plain(?string $raw): ?string
     {
         $text = self::decode($raw);
@@ -21,7 +19,7 @@ class LegacyText
 
         $text = preg_replace('/<\s*br\s*\/?\s*>/i', "\n", $text);
         $text = preg_replace('/<\s*\/\s*(p|div|li|h[1-6]|blockquote)\s*>(?![ \t]*\n)/i', "\n", $text);
-        $text = strip_tags($text);
+        $text = preg_replace(['/<!--.*?-->/s', '#</?[a-zA-Z][a-zA-Z0-9]*(?:\s[^<>]*)?/?>#'], '', $text);
         $text = str_replace(["\r\n", "\r", "\u{00A0}"], ["\n", "\n", ' '], $text);
         $text = preg_replace('/[ \t]+/', ' ', $text);
         $text = preg_replace('/ ?\n ?/', "\n", $text);
@@ -45,25 +43,60 @@ class LegacyText
             return null;
         }
 
-        if (preg_match(self::BLOCK_TAGS, $text)) {
-            return $text;
+        $html = '';
+        $offset = 0;
+        $depth = 0;
+        $blockStart = 0;
+
+        preg_match_all('#<\s*(/?)\s*(?:p|div|ul|ol|li|h[1-6]|table|blockquote|pre)\b[^>]*>#i', $text, $tags, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+
+        foreach ($tags as $tag) {
+            [$full, $position] = $tag[0];
+            $closing = $tag[1][0] === '/';
+
+            if ($depth === 0 && $closing) {
+                continue; // stray closing tag
+            }
+
+            if ($depth === 0) {
+                $html .= self::paragraphs(substr($text, $offset, $position - $offset));
+                $blockStart = $position;
+            }
+
+            $depth = max(0, $depth + ($closing ? -1 : 1));
+
+            if ($depth === 0) {
+                $end = $position + strlen($full);
+                $html .= substr($text, $blockStart, $end - $blockStart);
+                $offset = $end;
+            }
         }
 
-        $paragraphs = preg_split('/\n[ \t]*\n\s*/', $text);
+        if ($depth > 0) {
+            // Unclosed block: take the rest verbatim.
+            $html .= substr($text, $blockStart);
+        } else {
+            $html .= self::paragraphs(substr($text, $offset));
+        }
+
+        return $html === '' ? null : $html;
+    }
+
+    private static function paragraphs(string $text): string
+    {
         $html = '';
 
-        foreach ($paragraphs as $paragraph) {
+        foreach (preg_split('/\n[ \t]*\n\s*/', trim($text)) as $paragraph) {
             $paragraph = trim($paragraph);
 
             if ($paragraph === '') {
                 continue;
             }
 
-            $lines = array_map('trim', explode("\n", $paragraph));
-            $html .= '<p>'.implode('<br>', $lines).'</p>';
+            $html .= '<p>'.implode('<br>', array_map('trim', explode("\n", $paragraph))).'</p>';
         }
 
-        return $html === '' ? null : $html;
+        return $html;
     }
 
     public static function timestamp(int|string|null $unix): ?CarbonImmutable
@@ -110,6 +143,6 @@ class LegacyText
             $bytes = mb_convert_encoding($bytes, 'UTF-8', 'Windows-1252');
         }
 
-        return html_entity_decode($bytes, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        return html_entity_decode($bytes, ENT_QUOTES | ENT_HTML401, 'UTF-8');
     }
 }
