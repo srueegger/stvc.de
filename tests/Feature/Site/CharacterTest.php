@@ -126,3 +126,15 @@ it('does not run n+1 queries on the character page', function () {
         $character->series()->attach(Series::factory()->count(3)->create());
     });
 });
+
+it('picks the canonical series without eager-loaded series', function () {
+    $hidden = Series::factory()->create(['sort' => 0, 'is_visible' => false]);
+    $second = Series::factory()->create(['sort' => 5]);
+    $first = Series::factory()->create(['sort' => 1]);
+    $character = characterIn($second);
+    $character->series()->attach([$hidden->id, $first->id]);
+
+    $fresh = Character::query()->findOrFail($character->id);
+    expect($fresh->relationLoaded('series'))->toBeFalse()
+        ->and(ContentUrl::canonicalCharacter($fresh))->toBe(ContentUrl::characterIn($fresh, $first));
+});

@@ -130,7 +130,7 @@ class ContentUrl
     {
         $series = $character->relationLoaded('series')
             ? $character->series->where('is_visible', true)->sortBy([['sort', 'asc'], ['id', 'asc']])->first()
-            : $character->series()->visible()->orderBy('series.id')->first();
+            : $character->series()->visible()->orderBy('series.sort')->orderBy('series.id')->first();
 
         return $series === null ? null : self::characterIn($character, $series);
     }

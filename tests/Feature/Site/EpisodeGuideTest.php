@@ -7,7 +7,9 @@ use App\Models\EpisodeViewership;
 use App\Models\Season;
 use App\Models\Series;
 use App\Routing\ContentUrl;
+use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 
 beforeEach(function () {
@@ -139,6 +141,15 @@ it('keeps character and gallery routes apart from films', function () {
     $series = Series::factory()->create();
     $this->get(ContentUrl::seriesGallery($series))->assertOk()->assertSee('Galerie');
     $this->get('/serien/'.$series->slug.'/charaktere')->assertOk()->assertSee('Charaktere:');
+});
+
+it('keeps the film route from matching reserved series pages', function () {
+    $route = Route::getRoutes()->getByName('series.film');
+    $matches = fn (string $path): bool => $route->matches(Request::create($path));
+
+    expect($matches('/serien/x/charaktere'))->toBeFalse()
+        ->and($matches('/serien/x/galerie'))->toBeFalse()
+        ->and($matches('/serien/x/ein-film'))->toBeTrue();
 });
 
 it('labels the rating for assistive technology', function () {
