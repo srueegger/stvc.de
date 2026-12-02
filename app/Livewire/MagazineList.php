@@ -1,0 +1,131 @@
+<?php
+
+namespace App\Livewire;
+
+use App\Enums\ArticleType;
+use App\Models\Article;
+use App\Models\Series;
+use App\Models\Tag;
+use App\Routing\ContentUrl;
+use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
+use Livewire\Attributes\Locked;
+use Livewire\Attributes\Url;
+use Livewire\Component;
+use Livewire\WithPagination;
+
+/**
+ * Magazine listing with filters by type, series and tag. Filter state lives in the
+ * URL (?typ=&serie=&tag=&page=); unknown values are ignored, never an error.
+ */
+class MagazineList extends Component
+{
+    use WithPagination;
+
+    /** @var mixed Type segment (news|kolumnen|rezensionen|specials); mixed, as URL input may be an array. */
+    #[Url(as: 'typ', history: true)]
+    public mixed $type = null;
+
+    /** @var mixed Series slug. */
+    #[Url(as: 'serie', history: true)]
+    public mixed $series = null;
+
+    /** @var mixed Tag slug. */
+    #[Url(as: 'tag', history: true)]
+    public mixed $tag = null;
+
+    /** Type segment fixed by the page (/magazin/{type}); the type filter is hidden then. */
+    #[Locked]
+    public ?string $lockedType = null;
+
+    public function paginationView(): string
+    {
+        return 'pagination.site-livewire';
+    }
+
+    public function updated(string $name): void
+    {
+        if (in_array($name, ['type', 'series', 'tag'], true)) {
+            $this->{$name} = $this->clean($this->{$name});
+            $this->resetPage();
+        }
+    }
+
+    public function resetFilters(): void
+    {
+        $this->type = $this->series = $this->tag = null;
+        $this->resetPage();
+    }
+
+    public function render(): View
+    {
+        $type = $this->activeType();
+        $series = $this->activeSeries();
+        $tag = $this->activeTag();
+
+        $articles = Article::query()
+            ->published()
+            ->with('media')
+            ->when($type, fn (Builder $query) => $query->where('type', $type->value))
+            ->when($series, fn (Builder $query) => $query->whereHas('series', fn (Builder $q) => $q->whereKey($series->id)))
+            ->when($tag, fn (Builder $query) => $query->whereHas('tags', fn (Builder $q) => $q->whereKey($tag->id)))
+            ->orderByDesc('published_at')
+            ->orderByDesc('id')
+            ->paginate((int) config('stvc.per_page.magazine'))
+            ->onEachSide(1);
+
+        $base = $this->lockedType !== null && ($locked = ContentUrl::typeFromSegment($this->lockedType)) !== null
+            ? ContentUrl::articleType($locked)
+            : ContentUrl::overview('magazine');
+        $query = array_filter([
+            'typ' => $this->lockedType === null ? $type?->value === null ? null : basename(ContentUrl::articleType($type)) : null,
+            'serie' => $series?->slug,
+            'tag' => $tag?->slug,
+        ], filled(...));
+
+        return view('livewire.magazine-list', [
+            'articles' => $articles,
+            'types' => ArticleType::cases(),
+            'seriesOptions' => Series::query()->visible()
+                ->whereHas('articles', fn (Builder $q) => $q->published())
+                ->reorder()->orderBy('title')->orderBy('id')
+                ->get(['series.id', 'series.title', 'series.slug']),
+            'tagOptions' => Tag::query()
+                ->whereHas('articles', fn (Builder $q) => $q->published())
+                ->orderBy('name')->orderBy('id')
+                ->get(['tags.id', 'tags.name', 'tags.slug']),
+            'activeType' => $type,
+            'activeSeries' => $series,
+            'activeTag' => $tag,
+            'hasFilters' => $type !== null && $this->lockedType === null || $series !== null || $tag !== null,
+            'baseUrl' => $base,
+            'firstPageUrl' => $base.($query === [] ? '' : '?'.http_build_query($query)),
+        ]);
+    }
+
+    private function clean(mixed $value): ?string
+    {
+        return is_string($value) && trim($value) !== '' ? trim($value) : null;
+    }
+
+    private function activeType(): ?ArticleType
+    {
+        $segment = $this->lockedType ?? $this->clean($this->type);
+
+        return $segment === null ? null : ContentUrl::typeFromSegment($segment);
+    }
+
+    private function activeSeries(): ?Series
+    {
+        $slug = $this->clean($this->series);
+
+        return $slug === null ? null : Series::query()->visible()->where('series.slug', $slug)->first();
+    }
+
+    private function activeTag(): ?Tag
+    {
+        $slug = $this->clean($this->tag);
+
+        return $slug === null ? null : Tag::query()->where('slug', $slug)->first();
+    }
+}

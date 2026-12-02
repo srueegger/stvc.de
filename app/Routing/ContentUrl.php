@@ -12,6 +12,7 @@ use App\Models\Episode;
 use App\Models\Page;
 use App\Models\Season;
 use App\Models\Series;
+use App\Models\Tag;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use TypeError;
@@ -82,6 +83,18 @@ class ContentUrl
             ArticleType::Review => 'rezensionen',
             ArticleType::Special => 'specials',
         };
+    }
+
+    /**
+     * Magazine listing, optionally narrowed to a type (path), a series and a tag (query),
+     * e.g. /magazin/rezensionen?serie=voyager&tag=rueckblick.
+     */
+    public static function magazine(?ArticleType $type = null, ?Series $series = null, ?Tag $tag = null): string
+    {
+        $query = array_filter(['serie' => $series?->slug, 'tag' => $tag?->slug], filled(...));
+
+        return ($type === null ? self::overview('magazine') : self::articleType($type))
+            .($query === [] ? '' : '?'.http_build_query($query));
     }
 
     /**

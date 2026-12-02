@@ -5,6 +5,7 @@ use App\Http\Controllers\Site\CharacterController;
 use App\Http\Controllers\Site\CharacterIndexController;
 use App\Http\Controllers\Site\EpisodeController;
 use App\Http\Controllers\Site\HomeController;
+use App\Http\Controllers\Site\MagazineController;
 use App\Http\Controllers\Site\PageController;
 use App\Http\Controllers\Site\SeasonController;
 use App\Http\Controllers\Site\SeriesController;
@@ -41,6 +42,11 @@ Route::get('/serien/{series}/staffel-{season}/{episode}', [EpisodeController::cl
 Route::get('/serien/{series}/{episode}', [EpisodeController::class, 'film'])
     ->where(['series' => '[a-z0-9-]+', 'episode' => '(?!charaktere$|galerie$)[^/]+'])
     ->name('series.film');
+
+Route::get('/magazin', MagazineController::class)->name('magazine.index');
+Route::get('/magazin/{type}', MagazineController::class)
+    ->where('type', 'news|kolumnen|rezensionen|specials')
+    ->name('magazine.type');
 
 // Muss die letzte Route bleiben: faengt alle Einzelsegment-Pfade ausser den reservierten ab.
 Route::get('/{page}', PageController::class)
