@@ -61,9 +61,9 @@
         @if ($films->isNotEmpty())
             <section class="flex flex-col gap-5" aria-labelledby="series-films">
                 <x-section-heading id="series-films" :level="2">Filme</x-section-heading>
-                <ul class="m-0 flex list-none flex-col gap-2 p-0" data-test="films">
+                <ul class="m-0 flex list-none flex-col gap-3 p-0" data-test="films">
                     @foreach ($films as $film)
-                        <li><a href="{{ ContentUrl::for($film) }}">{{ $film->title }}</a></li>
+                        <x-episode.row :episode="$film" />
                     @endforeach
                 </ul>
             </section>

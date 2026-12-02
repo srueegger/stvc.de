@@ -1,8 +1,10 @@
 <?php
 
 use App\Http\Controllers\Preview\ArticlePreviewController;
+use App\Http\Controllers\Site\EpisodeController;
 use App\Http\Controllers\Site\HomeController;
 use App\Http\Controllers\Site\PageController;
+use App\Http\Controllers\Site\SeasonController;
 use App\Http\Controllers\Site\SeriesController;
 use App\Http\Controllers\Site\SeriesGalleryController;
 use App\Http\Controllers\Site\SeriesIndexController;
@@ -22,6 +24,15 @@ Route::get('/serien/{series}', SeriesController::class)
 Route::get('/serien/{series}/galerie', SeriesGalleryController::class)
     ->where('series', '[a-z0-9-]+')
     ->name('series.gallery');
+Route::get('/serien/{series}/staffel-{season}', SeasonController::class)
+    ->where(['series' => '[a-z0-9-]+', 'season' => '[0-9]+'])
+    ->name('series.season');
+Route::get('/serien/{series}/staffel-{season}/{episode}', [EpisodeController::class, 'season'])
+    ->where(['series' => '[a-z0-9-]+', 'season' => '[0-9]+', 'episode' => '[^/]+'])
+    ->name('series.episode');
+Route::get('/serien/{series}/{episode}', [EpisodeController::class, 'film'])
+    ->where(['series' => '[a-z0-9-]+', 'episode' => '(?!charaktere$|galerie$)[^/]+'])
+    ->name('series.film');
 
 // Muss die letzte Route bleiben: faengt alle Einzelsegment-Pfade ausser den reservierten ab.
 Route::get('/{page}', PageController::class)
