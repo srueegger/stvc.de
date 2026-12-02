@@ -8,6 +8,7 @@ use App\Models\Season;
 use App\Models\Series;
 use App\Routing\ContentUrl;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 
 beforeEach(function () {
@@ -137,9 +138,19 @@ it('404s unpublished, future and hidden-series episodes and unknown seasons', fu
 
 it('keeps character and gallery routes apart from films', function () {
     $series = Series::factory()->create();
+    // Die Charakterseite entsteht erst in Task 8: Stub hinter der Film-Route.
+    Route::get('/serien/{series}/charaktere', fn () => 'Charakterliste Stub');
 
     $this->get(ContentUrl::seriesGallery($series))->assertOk()->assertSee('Galerie');
-    $this->get(ContentUrl::seriesCharacters($series).'')->assertStatus(404);
+    $this->get('/serien/'.$series->slug.'/charaktere')->assertOk()->assertSee('Charakterliste Stub');
+});
+
+it('labels the rating for assistive technology', function () {
+    $series = Series::factory()->create();
+    $episode = episodeIn($series, seasonOf($series), 1, ['rating' => 7.5]);
+
+    $this->get('/serien/'.$series->slug.'/staffel-1/'.$episode->slug)->assertOk()
+        ->assertSee('role="img" aria-label="7,5 von 10"', false);
 });
 
 it('escapes plain text', function () {
