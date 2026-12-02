@@ -1,0 +1,11 @@
+{
+    "preset": "laravel",
+    "exclude": [
+        "DATEN",
+        ".superpowers"
+    ],
+    "notPath": [
+        "DATEN",
+        ".superpowers"
+    ]
+}

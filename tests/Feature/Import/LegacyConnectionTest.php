@@ -34,8 +34,32 @@ it('encodes umlauts and the euro sign as windows-1252 and allows raw values', fu
 
 it('starts every test with empty legacy tables', function () {
     $this->loadLegacySchema();
+    $this->legacyRow('serien', ['titel' => 'Voyager']);
+    expect(DB::connection('legacy')->table('serien')->count())->toBe(1);
+
+    $this->loadLegacySchema();
 
     expect(DB::connection('legacy')->table('serien')->count())->toBe(0);
+});
+
+it('refuses to truncate when legacy does not point at the test database', function () {
+    $this->loadLegacySchema();
+    $this->legacyRow('serien', ['titel' => 'Voyager']);
+
+    config(['database.connections.legacy.database' => 'legacy_stvcwebsite']);
+
+    expect(fn () => $this->loadLegacySchema())->toThrow(RuntimeException::class, 'legacy_stvcwebsite');
+
+    config(['database.connections.legacy.database' => config('database.connections.mariadb.database')]);
+    DB::purge('legacy');
+    expect(DB::connection('legacy')->table('serien')->count())->toBe(1);
+});
+
+it('has the lookup tables bereiche and newsquellen', function () {
+    $this->loadLegacySchema();
+
+    expect(DB::connection('legacy')->table('bereiche')->count())->toBe(0)
+        ->and(DB::connection('legacy')->table('newsquellen')->count())->toBe(0);
 });
 
 it('maps legacy series to universes', function () {

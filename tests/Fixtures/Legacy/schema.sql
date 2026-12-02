@@ -416,3 +416,17 @@ CREATE TABLE IF NOT EXISTS `mediakommentare` (
   `kommentar` text DEFAULT NULL,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `bereiche` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `titel` varchar(20) DEFAULT NULL,
+  `ordnername` varchar(20) DEFAULT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `newsquellen` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `quellenname` varchar(255) DEFAULT NULL,
+  `quellenurl` varchar(255) DEFAULT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

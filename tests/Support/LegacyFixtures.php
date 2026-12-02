@@ -21,6 +21,15 @@ trait LegacyFixtures
 
     public function loadLegacySchema(): void
     {
+        $legacyDatabase = config('database.connections.legacy.database');
+        $testDatabase = config('database.connections.'.config('database.default').'.database');
+
+        if ($legacyDatabase !== $testDatabase) {
+            throw new RuntimeException(
+                "Die Verbindung 'legacy' zeigt auf '{$legacyDatabase}', erwartet wird die Test-Datenbank '{$testDatabase}'. Abbruch, damit keine echten Altdaten geleert werden."
+            );
+        }
+
         $connection = DB::connection('legacy');
 
         if (! self::$legacySchemaLoaded) {
