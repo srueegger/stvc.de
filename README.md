@@ -57,6 +57,14 @@ ddev composer check     # alles nacheinander, bricht beim ersten Fehler ab
 
 Die CI (GitHub Actions) führt dieselben Prüfungen bei jedem Pull Request aus, dazu `composer audit`, `npm audit` und den Frontend-Build. `main` nimmt nur Pull Requests mit grünen Prüfungen an.
 
+Diese Regel ist ein GitHub-Ruleset, dessen Definition in `.github/rulesets/main.json` liegt. Nach Änderungen an der Datei neu anwenden (ID über `gh api repos/srueegger/stvc.de/rulesets`):
+
+```sh
+gh api -X PUT repos/srueegger/stvc.de/rulesets/<id> --input .github/rulesets/main.json
+```
+
+Werden CI-Jobs umbenannt, müssen die Namen in `required_status_checks` mitgeändert werden, sonst lässt sich kein Pull Request mehr mergen.
+
 ## Daten aus dem Altsystem
 
 Das Verzeichnis `DATEN/` (Altdaten) darf **niemals** committet werden.
