@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\PendingCommand;
 use Tests\TestCase;
 
 /*
@@ -17,3 +18,17 @@ use Tests\TestCase;
 pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
     ->in('Feature');
+
+/*
+|--------------------------------------------------------------------------
+| Import helpers
+|--------------------------------------------------------------------------
+*/
+
+/**
+ * Fuehrt stvc:import fuer die angegebenen Typen aus (leer = alle).
+ */
+function runImport(string ...$keys): PendingCommand
+{
+    return test()->artisan('stvc:import', ['types' => $keys]);
+}

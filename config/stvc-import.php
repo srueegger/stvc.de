@@ -1,0 +1,62 @@
+<?php
+
+/*
+ * Abbildung der alten STVC-Welt auf das neue Modell (nur Daten, keine Logik).
+ * Wird von den Importern unter app/Import gelesen.
+ */
+
+return [
+    // serien.id (alt) => Serie im neuen Modell
+    'series' => [
+        1 => ['universe' => 'star-trek', 'short_title' => 'VOY', 'type' => 'series', 'sort' => 1, 'year_start' => 1995, 'year_end' => 2001],
+        2 => ['universe' => 'star-trek', 'short_title' => 'TOS', 'type' => 'series', 'sort' => 2, 'year_start' => 1966, 'year_end' => 1969],
+        3 => ['universe' => 'star-trek', 'short_title' => 'TNG', 'type' => 'series', 'sort' => 3, 'year_start' => 1987, 'year_end' => 1994],
+        4 => ['universe' => 'star-trek', 'short_title' => 'DS9', 'type' => 'series', 'sort' => 4, 'year_start' => 1993, 'year_end' => 1999],
+        5 => ['universe' => 'star-trek', 'short_title' => 'ENT', 'type' => 'series', 'sort' => 5, 'year_start' => 2001, 'year_end' => 2005],
+        6 => ['universe' => 'weitere-sci-fi', 'short_title' => 'FAR', 'type' => 'series', 'sort' => 6, 'year_start' => 1999, 'year_end' => 2003],
+        7 => ['universe' => 'star-trek', 'short_title' => 'Filme', 'type' => 'film_series', 'sort' => 7, 'year_start' => 1979, 'year_end' => null],
+    ],
+
+    // rubriken.id (alt) => serien.id (alt)
+    'rubric_series' => [
+        20 => 1, 21 => 1, 24 => 1, 25 => 1, 26 => 1, 27 => 1, 46 => 1, 47 => 1,
+        28 => 5, 29 => 5, 32 => 5, 48 => 5, 49 => 5, 55 => 5,
+        43 => 3,
+        45 => 2,
+        52 => 6,
+        54 => 4,
+        57 => 7,
+    ],
+
+    // struktur_17.unterteilung_id (alt, Rubrik 9 "News") => Typ und Tag des neuen Artikels.
+    // 5 = Kolumne, 7 = Special; alle anderen sind News mit dem Titel der Unterteilung als Tag.
+    'news_subdivisions' => [
+        1 => ['type' => 'news', 'tag' => 'Star Trek'],
+        2 => ['type' => 'news', 'tag' => 'Sciencefiction'],
+        3 => ['type' => 'news', 'tag' => 'Wissenschaft'],
+        4 => ['type' => 'news', 'tag' => 'STVC Intern'],
+        5 => ['type' => 'focus', 'tag' => null],
+        6 => ['type' => 'news', 'tag' => 'Allgemein'],
+        7 => ['type' => 'special', 'tag' => null],
+    ],
+
+    // Titel einer Unterteilung (dekodiert) => serien.id (alt), fuer den Serienbezug von Artikeln
+    'subdivision_series' => [
+        'Voyager' => 1,
+        'Raumschiff Voyager' => 1,
+        'Raumschiff Enterprise' => 2,
+        'Das nächste Jahrhundert' => 3,
+        'Deep Space Nine' => 4,
+        'Enterprise' => 5,
+        '"Star Trek"-Filme' => 7,
+    ],
+
+    // Schluessel => Slug der ArchiveSection (fehlende Sections legt der Import per firstOrCreate an)
+    'archive_sections' => [
+        'technikcenter' => 'technikcenter',
+        'jahresrueckblicke' => 'jahresrueckblicke',
+        'kochrezepte' => 'kochrezepte',
+        'stvc-geschichte' => 'stvc-geschichte',
+        'newsletter-archiv' => 'newsletter-archiv',
+    ],
+];

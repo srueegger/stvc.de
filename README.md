@@ -47,6 +47,19 @@ ddev artisan queue:work               # Queue-Worker (Suchindex, Mails)
 
 Das Verzeichnis `DATEN/` (Altdaten) darf **niemals** committet werden.
 
+### Altdaten laden
+
+Der Import (`stvc:import`) liest die alte Datenbank über die Verbindung `legacy` und die alten Dateien aus einem `public_html`-Verzeichnis.
+
+1. Das Backup ausserhalb von Git entpacken, z. B. unter `DATEN/legacy/` (von Git ignoriert, im ddev-Container als `/var/www/html/DATEN/legacy/...` erreichbar).
+2. Die alte Datenbank laden:
+
+   ```sh
+   ddev import-db --database=legacy_stvcwebsite --file=<pfad>/mysql/stvcwebsite.sql
+   ```
+
+3. In `.env` setzen: `LEGACY_DB_DATABASE=legacy_stvcwebsite` (Standard) und `STVC_LEGACY_PUBLIC_HTML` auf das entpackte `homedir/public_html` (absoluter Pfad, im Container erreichbar, z. B. `/var/www/html/DATEN/legacy/homedir/public_html`).
+
 Dienste: MariaDB 11.4, Redis (Cache/Queue), Meilisearch (`http://meilisearch:7700`).
 
 ## Suche (Meilisearch / Scout)
