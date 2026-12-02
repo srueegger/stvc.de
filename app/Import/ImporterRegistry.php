@@ -2,7 +2,10 @@
 
 namespace App\Import;
 
+use App\Import\Importers\AuthorImporter;
+use App\Import\Importers\EpisodeImporter;
 use App\Import\Importers\Importer;
+use App\Import\Importers\SeriesImporter;
 
 /**
  * Fixed import order; only keys whose importer class exists are mapped.
@@ -18,6 +21,9 @@ class ImporterRegistry
 
     /** @var array<string, class-string<Importer>> */
     private const MAP = [
+        'authors' => AuthorImporter::class,
+        'series' => SeriesImporter::class,
+        'episodes' => EpisodeImporter::class,
     ];
 
     /** @var array<string, class-string<Importer>> */

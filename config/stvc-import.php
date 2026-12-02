@@ -28,6 +28,12 @@ return [
         57 => 7,
     ],
 
+    // Altskala von struktur_3/4/13.note: Notenpunkte 0-15 wie in der gymnasialen Oberstufe
+    // (alt: redaktionssystem/funktionen_darstellung.inc.php schulnote(): 15 = "1+", 14 = "1",
+    // ..., 1 = "5-", 0 = "6"). -1 und NULL heissen "keine Note". Umrechnung linear auf 0-10,
+    // gerundet auf 0.5 (LegacyRubrics::rating).
+    'rating_scale' => ['min' => 0, 'max' => 15, 'none' => [-1]],
+
     // struktur_17.unterteilung_id (alt, Rubrik 9 "News") => Typ und Tag des neuen Artikels.
     // 5 = Kolumne, 7 = Special; alle anderen sind News mit dem Titel der Unterteilung als Tag.
     'news_subdivisions' => [
