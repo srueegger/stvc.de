@@ -670,3 +670,32 @@ it('is accessible', function () {
 - [ ] **Step 5: Abnahme lokal mit echten Daten** (nicht in Tests): `ddev exec php artisan scout:sync-index-settings && ddev exec php artisan scout:import "App\Models\Article"` (usw. für Episode, Character, ArchivePage); `ddev exec php artisan stvc:check-redirects` → Erwartet: kein 404/5xx bei 16'751 Weiterleitungen (Ausreisser analysieren und entweder Importkonfiguration korrigieren oder als offenen Punkt notieren). Im Browser (`https://stvc.ddev.site`) prüfen und Auffälligkeiten notieren: Startseite, `/serien`, Voyager mit allen Staffeln, eine Episode mit Quoten und Galerie, `/magazin` Seite 1 und letzte Seite (≈ 114 Seiten News), eine Rezension je Typ, ein Jahresrückblick mit Anhang, `/suche?q=Borg`, je in hell und dunkel und auf 375 px Breite. Antwortzeiten der Listen mit Debug-Ausgabe der Abfrageanzahl festhalten.
 - [ ] **Step 6:** Übergaben-Notiz für 1d (offene Punkte, Messwerte, Redirect-Bericht in Zahlen, nötige Produktions-Konfiguration: `STVC_LEGACY_SITE_URL`, Scout-Index-Einstellungen, `npm run build` im Deploy), README-Abschnitt.
 - [ ] **Step 7:** `ddev composer check` → grün. **Commit** – `"Linkprüfung für Weiterleitungen und Abnahme Phase 1c"`; pushen, `gh pr checks --watch` → alle sechs Jobs `pass`.
+
+### Task 17: Redis für Sessions, Seiten-Cache und Hosting-Anforderungen
+
+> Ergänzt nach Absprache mit dem Auftraggeber (2026-12-02): Hosting bietet Redis und Memcached; entschieden: **nur Redis**, kein Memcached. **Wird vor Task 16 ausgeführt**, damit die Abnahme mit echten Daten das Caching mitprüft.
+
+**Files:**
+- Modify: `config/database.php` (Redis-Verbindung `session`, `REDIS_SESSION_DB`, Standard `2`), `config/session.php` (nur über Env), `.env.example` (`SESSION_DRIVER=redis`, `SESSION_CONNECTION=session`, `REDIS_DB=0`, `REDIS_CACHE_DB=1`, `REDIS_SESSION_DB=2`, Kommentar wofür), `phpunit.xml` unverändert (Tests bleiben `array`/`sync`), `README.md` (Abschnitt „Redis“)
+- Create: `app/Support/SiteCache.php`, `app/Observers/ContentCacheObserver.php` (oder Registrierung im `AppServiceProvider`), `tests/Feature/Site/SiteCacheTest.php`, `docs/superpowers/notes/2026-12-02-hosting-redis.md`
+- Modify: Stellen aus Tasks 2, 5, 6 und 15, die teure, für alle Besucher gleiche Daten laden: Hauptnavigation/Footer (Serien, Intern-Seiten), Startseiten-Blöcke, Serienübersicht, `sitemap.xml`
+
+**Interfaces:**
+- Produces:
+  - `SiteCache::remember(string $key, Closure $callback): mixed` – Schlüssel wird mit der aktuellen Inhaltsversion präfixiert (`site:v{version}:{key}`), TTL `config('stvc.cache.ttl')` (Standard 600 s). Gibt bei `CACHE_STORE=array` (Tests) dasselbe Verhalten.
+  - `SiteCache::flush(): void` – erhöht die Inhaltsversion (`site:version`, `Cache::increment`), damit alle Fragmente auf einmal ungültig werden; keine Tags, kein `Cache::flush()`.
+  - Versions-Erhöhung bei `saved`/`deleted`/`restored` von `Article`, `Episode`, `Season`, `Series`, `Character`, `ArchivePage`, `ArchiveSection`, `Page`, `Author`, `Tag`, `Universe` und bei Medien dieser Modelle (Spatie `Media`), ebenso nach `stvc:publish-scheduled` und `stvc:import` (einmal am Ende, nicht pro Datensatz).
+  - Config-Schlüssel `stvc.cache.ttl` (in `config/stvc.php`, Ruling P14 erweitert).
+
+- [ ] **Step 1: Failing Tests** – `tests/Feature/Site/SiteCacheTest.php`:
+  - `it('serves navigation from cache on the second request')` – zweite Anfrage auf `/` braucht weniger Abfragen als die erste (Abfragezählung).
+  - `it('shows a newly published article immediately')` – Startseite aufrufen (cached), Artikel über `PublicationWorkflow::publish()` veröffentlichen, erneut aufrufen → Titel sichtbar.
+  - `it('drops an unpublished or deleted article immediately')` – archivieren bzw. löschen → nicht mehr sichtbar, auch nicht in `sitemap.xml`.
+  - `it('reflects a renamed series in the navigation')`.
+  - `it('bumps the version once per import run')` – Import-Lauf mit Fixtures erhöht `site:version` genau einmal.
+  - `it('uses the redis session connection when configured')` – Konfigurationstest: mit `SESSION_DRIVER=redis` zeigt `config('session.connection')` auf `session`, und `config('database.redis.session.database')` ist `2`.
+- [ ] **Step 2:** `timeout 300 ddev exec ./vendor/bin/pest tests/Feature/Site/SiteCacheTest.php` → FAIL.
+- [ ] **Step 3:** `SiteCache`, Observer/Registrierung, Einbau an den genannten Stellen, Redis-Verbindung `session`, `.env.example`. Lokale `.env` in ddev auf `SESSION_DRIVER=redis` und `SESSION_CONNECTION=session` umstellen (nicht committet; im Report erwähnen).
+- [ ] **Step 4:** Tests → PASS; `timeout 900 ddev composer check` → grün. Manuell: `ddev exec php artisan tinker --execute 'echo session()->getHandler()::class;'` zeigt den Redis-Handler; Admin-Login funktioniert weiterhin.
+- [ ] **Step 5:** `docs/superpowers/notes/2026-12-02-hosting-redis.md` für Plan 1d: Redis ≥ 7; Persistenz (AOF `appendonly yes`), damit Queue-Aufträge und Sessions einen Neustart überleben; Speicherverhalten: bei **zwei Instanzen** Cache mit `maxmemory-policy allkeys-lru`, Queue/Sessions mit `noeviction`; bei **einer Instanz** `volatile-lru` (alle Cache-Einträge haben eine TTL, Queue/Sessions ohne TTL werden nie verdrängt); Passwort/TLS bzw. nur lokales Netz; benötigte Env-Variablen (`REDIS_HOST`, `REDIS_PASSWORD`, `REDIS_PORT`, `REDIS_DB`, `REDIS_CACHE_DB`, `REDIS_SESSION_DB`, ggf. getrennte Hosts); kein Memcached. README-Abschnitt „Redis“ mit der Zuordnung DB 0 = Queue, 1 = Cache, 2 = Sessions und dem Hinweis, dass `cache:clear` weder Aufträge noch Sessions löscht.
+- [ ] **Step 6: Commit** – `"Redis für Sessions, Seiten-Cache mit Inhaltsversion und Hosting-Hinweise"`.
