@@ -6,8 +6,23 @@ use App\Models\Redirect;
 use App\Models\Series;
 use App\Routing\ContentUrl;
 use App\Routing\RedirectResolver;
+use Illuminate\Contracts\Http\Kernel;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Testing\TestResponse;
+
+/**
+ * GET through the HTTP kernel with an unmodified REQUEST_URI (Request::create() and the
+ * test helpers would normalise it; a proxy may not).
+ */
+function getWithRawUri(string $uri): TestResponse
+{
+    $request = Request::create('/');
+    $request->server->set('REQUEST_URI', $uri);
+
+    return TestResponse::fromBaseResponse(app(Kernel::class)->handle($request));
+}
 
 it('redirects an exact legacy path', function () {
     Redirect::factory()->create(['from_path' => '/artikel/news/news_1035490412.php', 'to_url' => '/magazin/news/2002/x']);
@@ -97,6 +112,29 @@ it('lowercases new urls', function () {
     $this->get('/Serien/Gibt-Es-Nicht')->assertNotFound();
 });
 
+it('never redirects off-site, whatever the raw request uri', function (string $uri) {
+    Route::get('/evil.example/up', fn () => 'ok');
+    Route::get('/evil.example/gibt/es/nicht', fn () => 'ok');
+
+    $location = getWithRawUri($uri)->headers->get('Location');
+
+    // Either no redirect at all or one to this site's host – never "//host" or "/\\host".
+    expect($location === null || parse_url($location, PHP_URL_HOST) === parse_url(url('/'), PHP_URL_HOST))->toBeTrue("Location {$location}");
+})->with([
+    '//Evil.example/UP',
+    '/\\Evil.example/UP',
+    '///Evil.example/UP',
+    '/\\/Evil.example/UP',
+    '//Evil.example/Gibt/Es/Nicht',
+    '//Evil.example/gibt-es-nicht.php',
+]);
+
+it('lowercases a protocol-relative looking uri to a path on this site', function () {
+    Route::get('/evil.example/up', fn () => 'ok');
+
+    getWithRawUri('//Evil.example/UP')->assertStatus(301)->assertHeader('Location', url('/evil.example/up'));
+});
+
 it('sends redirects to unpublished content to the overview', function () {
     $article = Article::factory()->draft()->create(['type' => ArticleType::News]);
     Redirect::factory()->create(['from_path' => '/alt.php', 'to_url' => ContentUrl::for($article)]);
@@ -176,5 +214,7 @@ it('checks redirect targets', function () {
         ->and(Redirect::isSafeTarget('/\\evil.example'))->toBeFalse()
         ->and(Redirect::isSafeTarget('serien'))->toBeFalse()
         ->and(Redirect::isSafeTarget('javascript:alert(1)'))->toBeFalse()
-        ->and(Redirect::isSafeTarget('/mit leerzeichen'))->toBeFalse();
+        ->and(Redirect::isSafeTarget('/mit leerzeichen'))->toBeFalse()
+        ->and(Redirect::isSafeTarget("/x\n"))->toBeFalse()
+        ->and(Redirect::isSafeTarget("https://alt.stvc.de/x\n"))->toBeFalse();
 });

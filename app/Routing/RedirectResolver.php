@@ -173,7 +173,7 @@ class RedirectResolver
             }
         }
 
-        return new RedirectResponse(url($target), $status);
+        return $this->redirectTo($target, $status);
     }
 
     private function lowercased(string $rawPath, string $rawQuery): ?RedirectResponse
@@ -186,7 +186,7 @@ class RedirectResolver
             return null;
         }
 
-        $target = implode('/', array_map(rawurlencode(...), explode('/', $lower)));
+        $target = self::siteRelative(implode('/', array_map(rawurlencode(...), explode('/', $lower))));
 
         try {
             $this->router->getRoutes()->match(Request::create($target, 'GET'));
@@ -194,7 +194,7 @@ class RedirectResolver
             return null;
         }
 
-        return new RedirectResponse(url($target.($rawQuery === '' ? '' : '?'.$rawQuery)), 301);
+        return $this->redirectTo($target.($rawQuery === '' ? '' : '?'.$rawQuery), 301);
     }
 
     private function legacyFolder(string $first): ?string
@@ -207,7 +207,25 @@ class RedirectResolver
 
     private function temporary(string $target): RedirectResponse
     {
-        return new RedirectResponse(url($target), 302);
+        return $this->redirectTo($target, 302);
+    }
+
+    /**
+     * The only place that builds a response: anything but an http(s) URL becomes a
+     * path on this site, so no step can emit "//host" or "/\host" (open redirect).
+     */
+    private function redirectTo(string $target, int $status): RedirectResponse
+    {
+        if (preg_match('#^https?://#i', $target) !== 1) {
+            $target = self::siteRelative($target);
+        }
+
+        return new RedirectResponse(url($target), $status);
+    }
+
+    private static function siteRelative(string $path): string
+    {
+        return '/'.ltrim($path, '/\\');
     }
 
     /**

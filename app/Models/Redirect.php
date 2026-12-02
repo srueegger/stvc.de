@@ -16,7 +16,7 @@ class Redirect extends Model
      * Allowed targets: http(s) URLs or site-absolute paths, never protocol-relative
      * ("//host") or backslash variants ("/\host") that browsers treat as another host.
      */
-    public const TARGET_PATTERN = '#^(https?://\S+|/(?![/\\\\])\S*)$#i';
+    public const TARGET_PATTERN = '#^(https?://\S+|/(?![/\\\\])\S*)$#iD';
 
     protected $fillable = ['from_path', 'to_url', 'status_code', 'hits', 'last_hit_at'];
 

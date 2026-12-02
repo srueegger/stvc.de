@@ -113,6 +113,7 @@ it('validates redirect targets with Redirect::TARGET_PATTERN', function (string 
 })->with([
     ['/\\evil.example', false],
     ['//evil.example', false],
+    ["/x\n", false],
     ['/serien', true],
     ['https://alt.stvc.de/forum', true],
 ]);
