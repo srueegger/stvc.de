@@ -43,6 +43,9 @@
         @if ($articles->isEmpty())
             <x-empty-state>
                 @if ($total > 0)
+                    @push('head')
+                        <meta name="robots" content="noindex">
+                    @endpush
                     <p class="m-0">Diese Seite gibt es nicht.</p>
                     <p class="mt-2 mb-0"><a href="{{ $firstPageUrl }}" wire:click.prevent="resetPage">Zur ersten Seite</a></p>
                 @elseif ($hasFilters)

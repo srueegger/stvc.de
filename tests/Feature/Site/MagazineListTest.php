@@ -189,3 +189,30 @@ it('does not run n+1 queries', function () {
 
     assertQueryCountStable('/magazin', fn () => collect(range(1, 10))->each($make));
 });
+
+it('keeps only valid filters in the pagination links', function () {
+    $voyager = magazineSeries('voyager');
+    $tag = Tag::factory()->create(['slug' => 'rueckblick']);
+    foreach (range(1, 25) as $i) {
+        $article = Article::factory()->published(now()->subMinutes($i)->toDateTimeString())->review()->create();
+        $article->series()->attach($voyager);
+        $article->tags()->attach($tag);
+    }
+
+    $html = $this->get('/magazin?typ=rezensionen&serie=voyager&tag=rueckblick&x=evil')->assertOk()->getContent();
+    expect($html)->toContain('href="/magazin?typ=rezensionen&amp;serie=voyager&amp;tag=rueckblick&amp;page=2"')->not->toContain('evil');
+
+    $html = $this->get('/magazin/rezensionen?serie=voyager')->assertOk()->getContent();
+    expect($html)->toContain('href="/magazin/rezensionen?serie=voyager&amp;page=2"')->not->toContain('typ=');
+
+    $html = $this->get('/magazin?serie=gibtsnicht&typ=quatsch')->assertOk()->getContent();
+    expect($html)->not->toMatch('~href="[^"]*(gibtsnicht|quatsch)~');
+});
+
+it('marks out-of-range pages as noindex', function () {
+    Article::factory()->published()->count(25)->create();
+
+    $this->get('/magazin?page=99999')->assertOk()->assertSee('<meta name="robots" content="noindex">', false);
+    $this->get('/magazin?page=2')->assertOk()->assertDontSee('noindex', false);
+    $this->get('/magazin')->assertOk()->assertDontSee('noindex', false);
+});

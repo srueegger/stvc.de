@@ -63,6 +63,15 @@ class MagazineList extends Component
         $series = $this->activeSeries();
         $tag = $this->activeTag();
 
+        $base = $this->lockedType !== null && ($locked = ContentUrl::typeFromSegment($this->lockedType)) !== null
+            ? ContentUrl::articleType($locked)
+            : ContentUrl::overview('magazine');
+        $query = array_filter([
+            'typ' => $this->lockedType === null ? $type?->value === null ? null : basename(ContentUrl::articleType($type)) : null,
+            'serie' => $series?->slug,
+            'tag' => $tag?->slug,
+        ], filled(...));
+
         $articles = Article::query()
             ->published()
             ->with('media')
@@ -72,16 +81,9 @@ class MagazineList extends Component
             ->orderByDesc('published_at')
             ->orderByDesc('id')
             ->paginate((int) config('stvc.per_page.magazine'))
+            ->withPath($base)
+            ->appends($query)
             ->onEachSide(1);
-
-        $base = $this->lockedType !== null && ($locked = ContentUrl::typeFromSegment($this->lockedType)) !== null
-            ? ContentUrl::articleType($locked)
-            : ContentUrl::overview('magazine');
-        $query = array_filter([
-            'typ' => $this->lockedType === null ? $type?->value === null ? null : basename(ContentUrl::articleType($type)) : null,
-            'serie' => $series?->slug,
-            'tag' => $tag?->slug,
-        ], filled(...));
 
         return view('livewire.magazine-list', [
             'articles' => $articles,

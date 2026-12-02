@@ -40,6 +40,7 @@
         <script type="application/ld+json">{!! json_encode($block, $jsonFlags) !!}</script>
     @endforeach
     {{ $head ?? '' }}
+    @stack('head')
 </head>
 <body>
     <a href="#inhalt" class="skip-link" data-test="skip-link">Zum Inhalt springen</a>
