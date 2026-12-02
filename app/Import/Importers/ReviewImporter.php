@@ -76,6 +76,10 @@ class ReviewImporter extends Importer
                     throw new SkipRecord('ohne Titel');
                 }
 
+                // Game reviews are titled "Review"/"Preview"; the game is the article series (as on the old page).
+                $game = $type === ReviewSubjectType::Game ? $this->gameTitle($row) : null;
+                $title = $game === null ? $title : "{$title} ({$game})";
+
                 $article->fill([
                     'type' => ArticleType::Review,
                     'title' => $title,
@@ -110,7 +114,7 @@ class ReviewImporter extends Importer
                 $subject = ReviewSubject::query()->firstOrNew(['article_id' => $article->id]);
                 $subject->fill([
                     'type' => $type,
-                    'title' => $article->title,
+                    'title' => ($type === ReviewSubjectType::Game ? $this->gameTitle($row) : null) ?? $article->title,
                     'details' => $this->details($row, $type, $report, $ref),
                     'scores' => $this->scores($row, $type),
                     'overall_score' => LegacyRubrics::rating($note),
@@ -241,6 +245,15 @@ class ReviewImporter extends Importer
         }
 
         return ArticleSeries::findByLegacy(ArticleImporter::SERIES_SOURCE, $row->artikelserien_id)?->id;
+    }
+
+    private function gameTitle(object $row): ?string
+    {
+        if (empty($row->artikelserien_id)) {
+            return null;
+        }
+
+        return LegacyText::plain($this->legacy()->table('artikelserien')->where('id', $row->artikelserien_id)->value('titel'));
     }
 
     private function text(?string $value): ?string

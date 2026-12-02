@@ -21,6 +21,9 @@ class ImportReport
     /** @var list<array{type:string, legacy_ref:string, message:string}> */
     private array $errors = [];
 
+    /** @var array<string, array<string, int>> type => name => value */
+    private array $metrics = [];
+
     public function created(string $type): void
     {
         $this->bump($type, 'created');
@@ -64,6 +67,56 @@ class ImportReport
     }
 
     /**
+     * Adds to a named figure that is no record count (e.g. rewritten links).
+     */
+    public function metric(string $type, string $name, int $value): void
+    {
+        $this->metrics[$type][$name] = ($this->metrics[$type][$name] ?? 0) + $value;
+    }
+
+    /**
+     * @return array<string, array<string, int>>
+     */
+    public function metrics(): array
+    {
+        return $this->metrics;
+    }
+
+    /**
+     * Warnings grouped by type and message pattern (numbers replaced by "#", details
+     * after the first colon cut off), most frequent first.
+     *
+     * @return list<array{type:string, message:string, count:int}>
+     */
+    public function warningSummary(?int $limit = null): array
+    {
+        $groups = [];
+
+        foreach ($this->warnings as $warning) {
+            $message = self::pattern($warning['message']);
+            $key = $warning['type']."\0".$message;
+            $groups[$key] ??= ['type' => $warning['type'], 'message' => $message, 'count' => 0];
+            $groups[$key]['count']++;
+        }
+
+        $groups = array_values($groups);
+        usort($groups, fn (array $a, array $b) => $b['count'] <=> $a['count']);
+
+        return $limit === null ? $groups : array_slice($groups, 0, $limit);
+    }
+
+    private static function pattern(string $message): string
+    {
+        $position = strpos($message, ':');
+
+        if ($position !== false) {
+            $message = substr($message, 0, $position).': …';
+        }
+
+        return (string) preg_replace('/\d+(?:[.,]\d+)*/', '#', $message);
+    }
+
+    /**
      * @return array<string, array{created:int, updated:int, skipped:int, warnings:int, errors:int}>
      */
     public function counts(): array
@@ -82,6 +135,8 @@ class ImportReport
         file_put_contents($path, json_encode([
             'counts' => $this->counts,
             'skip_reasons' => $this->skipReasons,
+            'metrics' => $this->metrics,
+            'warning_summary' => $this->warningSummary(),
             'warnings' => $this->warnings,
             'errors' => $this->errors,
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));

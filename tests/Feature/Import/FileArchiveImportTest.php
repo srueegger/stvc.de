@@ -300,3 +300,10 @@ it('is idempotent', function () {
         ->and(filePage('dossiers/jahresrueckblicke/trek2000/voyager2000.php')->getMedia('attachments'))->toHaveCount(1)
         ->and(Series::findByLegacy('stvcwebsite.serien', 3)->description)->toContain('erfundene Einführung');
 });
+
+// Probelauf (Task 12): 20 Newsletter-Seiten hiessen "STAR TREK VOYAGER - CENTER Star Trek Weekly - Newsletter – Ausgabe 6".
+it('strips the upper-case site name from document titles', function () {
+    $page = LegacyHtmlPage::fromString('<html><head><title>STAR TREK VOYAGER - CENTER Star Trek Weekly - Newsletter</title></head><body><p>Text</p></body></html>');
+
+    expect($page->title())->toBe('Star Trek Weekly - Newsletter');
+});

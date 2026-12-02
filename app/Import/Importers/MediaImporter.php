@@ -393,7 +393,9 @@ class MediaImporter extends Importer
         $body = $original;
 
         foreach ($images as $number => $path) {
-            $url = $this->copyToDisk($path, "{$folder}/{$model->getKey()}/".$this->targetName($path), $ref);
+            $target = "{$folder}/{$model->getKey()}/".$this->targetName($path);
+            $copied = ! Storage::disk(config('media-library.disk_name'))->exists($target);
+            $url = $this->copyToDisk($path, $target, $ref);
 
             if ($url === null) {
                 continue;
@@ -412,8 +414,13 @@ class MediaImporter extends Importer
                 ? (string) preg_replace($placeholder, $image, $body, 1)
                 : $body.'<p>'.$image.'</p>';
 
-            $this->warnThumbnail($path, $ref);
-            $this->report->created($this->key());
+            // A file already on the disk is only embedded again (body reset by a re-run of its importer).
+            if ($copied) {
+                $this->warnThumbnail($path, $ref);
+                $this->report->created($this->key());
+            } else {
+                $this->report->updated($this->key());
+            }
         }
 
         $body = (string) preg_replace(self::LEFTOVER_PLACEHOLDER, '', $body);

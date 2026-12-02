@@ -25,6 +25,9 @@ class ImportLegacy extends Command
      */
     private const SEARCHABLE = [Episode::class, Article::class, ArchivePage::class, Character::class];
 
+    /** Number of warning groups shown in the console summary. */
+    private const SUMMARY_LIMIT = 10;
+
     public function handle(ImporterRegistry $registry): int
     {
         $map = $registry->map();
@@ -64,6 +67,19 @@ class ImportLegacy extends Command
                 array_map(fn (string $type, array $c) => [$type, $c['created'], $c['updated'], $c['skipped'], $c['warnings'], $c['errors']],
                     array_keys($report->counts()), $report->counts()),
             );
+
+            foreach ($report->metrics() as $type => $metrics) {
+                foreach ($metrics as $name => $value) {
+                    $this->info("{$type}: {$name} = {$value}");
+                }
+            }
+
+            $summary = $report->warningSummary(self::SUMMARY_LIMIT);
+
+            if ($summary !== []) {
+                $this->info('Häufigste Warnungen (alle Einzelfälle im Bericht):');
+                $this->table(['Typ', 'Anzahl', 'Meldung'], array_map(fn (array $g) => [$g['type'], $g['count'], $g['message']], $summary));
+            }
 
             try {
                 $report->writeTo($path);

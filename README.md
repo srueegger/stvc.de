@@ -60,6 +60,21 @@ Der Import (`stvc:import`) liest die alte Datenbank über die Verbindung `legacy
 
 3. In `.env` setzen: `LEGACY_DB_DATABASE=legacy_stvcwebsite` (Standard) und `STVC_LEGACY_PUBLIC_HTML` auf das entpackte `homedir/public_html` (absoluter Pfad, im Container erreichbar, z. B. `/var/www/html/DATEN/legacy/homedir/public_html`).
 
+### Import ausführen
+
+Der Import läuft auf einer Datenbank **ohne Demodaten**: der `DemoSeeder` (läuft bei `db:seed` mit `APP_ENV=local`) legt Serien an, die echte Serien doppeln (z. B. `farscape-2`). Deshalb nicht `migrate:fresh --seed`, sondern nur Rollen und Struktur seeden:
+
+```sh
+ddev artisan migrate:fresh
+ddev artisan db:seed --class=RoleSeeder
+ddev artisan db:seed --class=StructureSeeder
+ddev artisan stvc:import --report=storage/logs/import.json   # alle Typen; einzelne: stvc:import articles media ...
+```
+
+Der Bericht (JSON) enthält Zähler, Skip-Gründe, Kennzahlen (z. B. umgeschriebene Links), alle Warnungen einzeln und eine nach Ursache gruppierte Übersicht; die Konsole zeigt die zehn häufigsten Warnungsgruppen.
+
+**Achtung, Migrationssemantik:** `stvc:import` überschreibt Inhalte und Status der importierten Datensätze mit dem Stand der Altdaten (Texte, Titel, Veröffentlichungsstatus, Bodys samt eingebetteten Bildern und umgeschriebenen Links). Sobald die Redaktion im Backend arbeitet, darf der Import **nicht mehr vollständig** laufen, sonst gehen Änderungen verloren. Danach höchstens gezielt einzelne Typen (`stvc:import <typ>`), und nur bewusst, wenn klar ist, welche Datensätze dabei überschrieben werden. Ein zweiter Volllauf direkt nach dem ersten legt nichts neu an, setzt aber Bodys zurück und bettet Bilder und Links erneut ein (Zähler „aktualisiert“, Endstand identisch).
+
 Dienste: MariaDB 11.4, Redis (Cache/Queue), Meilisearch (`http://meilisearch:7700`).
 
 ## Suche (Meilisearch / Scout)

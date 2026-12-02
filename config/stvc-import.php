@@ -106,8 +106,19 @@ return [
         35 => 'series:6', 51 => 'series:6', 52 => 'series:6',
         53 => 'series:4', 54 => 'series:4',
         56 => 'series:7', 57 => 'series:7',
+        // Quoten (VOY/ENT), Promo-Videos (VOY), TNG-Sounds
+        46 => 'series:1', 48 => 'series:5', 23 => 'series:1', 50 => 'series:3',
         // Intern
         39 => 'overview:imprint',
+    ],
+
+    // Kurz-URLs aus der alten .htaccess => Ziel ("rubric:<rubriken.id>" bzw. "ressort:<bereiche.id>" wie oben
+    // oder eine der Zielangaben oben)
+    'path_redirects' => [
+        '/quoten.php' => 'rubric:46', '/quoten.stvc' => 'rubric:46',
+        '/enterprise/quoten.php' => 'rubric:48', '/enterprise/quoten.stvc' => 'rubric:48',
+        '/promos.php' => 'rubric:23', '/promos.stvc' => 'rubric:23',
+        '/tng' => 'ressort:8',
     ],
 
     // Fruehere Ordner der Episodenguides (alte .htaccess-Regeln und Links in Altinhalten, gleiche episodennummer):

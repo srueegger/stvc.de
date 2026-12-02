@@ -98,7 +98,9 @@ class LegacyLinkRewriter
 
     private function lookup(string $path, bool $allowRoot = false): ?string
     {
-        $normalized = Redirect::normalizePath($path);
+        // Session ids of the old site are no part of the address.
+        $path = (string) preg_replace('/(?<=[?&])sitzungsid=[^&#]*(?:&|(?=#)|$)/i', '', $path);
+        $normalized = Redirect::normalizePath(rtrim($path, '?&'));
 
         if ($normalized === '/') {
             return $allowRoot ? '/' : null;

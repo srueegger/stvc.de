@@ -78,3 +78,49 @@ it('uses the app timezone for timestamps', function () {
 
     expect($ts->format('Y-m-d H:i P'))->toBe('2002-10-24 22:13 +02:00');
 });
+
+// Probelauf (Task 12): struktur_3.inhalt enthielt "Wohl oder %26UUML%3Bbel".
+it('decodes upper-case umlaut entities', function () {
+    expect(LegacyText::html('Wohl%20oder%20%26UUML%3Bbel%2C%20%26AUML%3Bquivalent%2C%20%26OUML%3Bl'))
+        ->toBe('<p>Wohl oder Übel, Äquivalent, Öl</p>')
+        ->and(LegacyText::html('Wohl%20oder%20%26amp%3BUUML%3Bbel'))->toBe('<p>Wohl oder Übel</p>')
+        ->and(LegacyText::html('A%20%26amp%3B%20B'))->toBe('<p>A & B</p>')
+        ->and(LegacyText::plain('%26FOO%3B'))->toBe('&FOO;');
+});
+
+// Probelauf (Task 12): 148 struktur_17.titel und Bildtexte waren doppelt kodiert ("%26amp%3Bquot%3B").
+it('decodes double-encoded entities in plain text', function () {
+    expect(LegacyText::plain('%26amp%3Bquot%3BStar%20Trek%26amp%3Bquot%3B-Quoten%20vom%20Wochenende'))
+        ->toBe('"Star Trek"-Quoten vom Wochenende')
+        ->and(LegacyText::plain('Ji%26amp%3B%23345%3Bi'))->toBe('Jiři')
+        ->and(LegacyText::plain('Tom%20%26amp%3Bamp%3B%20Jerry'))->toBe('Tom & Jerry')
+        ->and(LegacyText::plain('Tom%20%26amp%3B%20Jerry'))->toBe('Tom & Jerry');
+});
+
+// Probelauf (Task 12): 471 Artikel zeigten Formatierungscodes des alten Redaktionssystems als Text,
+// z. B. "{l ziel=&quot;http://www.fedcon.de/index_de.php&quot;}FedCon Homepage{.l}".
+it('converts the formatting codes of the old editorial system', function () {
+    $raw = rawurlencode('Infos: {l ziel=&quot;http://www.fedcon.de/index_de.php&quot;}FedCon Homepage{.l}, {f}fett{.f}, {k}kursiv{.k}, {u}unter{.u}'
+        .'{z}{c farbe=&quot;red&quot;}rot{.c} {s zahl=&quot;12&quot;}gross{.s} {email an=&quot;x&#64;example.org&quot;}E-Mail{.email}');
+
+    expect(LegacyText::html($raw))->toBe('<p>Infos: <a href="http://www.fedcon.de/index_de.php">FedCon Homepage</a>, <strong>fett</strong>, '
+        .'<em>kursiv</em>, unter<br>rot gross E-Mail</p>');
+});
+
+it('converts quote, comment and image codes and flattens table codes', function () {
+    expect(LegacyText::html(rawurlencode('A{zt}Zitat{.zt}B')))->toBe('<p>A</p><blockquote>Zitat</blockquote><p>B</p>')
+        ->and(LegacyText::html(rawurlencode('{kb}Meinung{.kb}')))->toBe('<blockquote><strong>Kommentar:</strong><br>Meinung</blockquote>')
+        ->and(LegacyText::html(rawurlencode('{eb}So geht es{.eb}')))->toBe('<blockquote><strong>Erklärung:</strong><br>So geht es</blockquote>')
+        ->and(LegacyText::html(rawurlencode('{b quelle=&quot;http://example.org/a.jpg&quot;}')))->toBe('<p><img src="http://example.org/a.jpg" alt=""></p>')
+        ->and(LegacyText::html(rawurlencode('{t}<br />{sp}Warp{.sp}{sp}Faktor{.sp}<br />{ze}Warp 1{.ze}{ze}1{.ze}<br />{.t}')))
+        ->toBe('<p><br />Warp | Faktor<br />Warp 1 | 1<br /></p>')
+        ->and(LegacyText::html(rawurlencode('{m}3|links{.m} {media}x{.media}')))->toBe('<p>{m}3|links{.m} {media}x{.media}</p>');
+});
+
+// Probelauf (Task 12): aeltere Schreibweise "{f Titel f}"/"{k Text k}" (11 Artikel, 1 Rezept) und ein
+// Link mit Zeilenumbruch nach "ziel=".
+it('converts the older bold and italic codes and links broken after ziel=', function () {
+    expect(LegacyText::html(rawurlencode('{f Episoden: f}')))->toBe('<p><strong>Episoden:</strong></p>')
+        ->and(LegacyText::html(rawurlencode('{f {k New Worlds k} f}stammt')))->toBe('<p><strong><em>New Worlds</em></strong>stammt</p>')
+        ->and(LegacyText::html(rawurlencode("{l ziel=\r\n&quot;http://example.org/a.html&quot;}hier{.l}")))->toBe('<p><a href="http://example.org/a.html">hier</a></p>');
+});

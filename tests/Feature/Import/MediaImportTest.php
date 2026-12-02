@@ -315,3 +315,18 @@ it('creates no new media and no duplicate body images on a second run', function
         ->and($article->fresh()->body)->toBe($body)
         ->and($page->fresh()->body)->toBe($pageBody);
 });
+
+// Probelauf (Task 12): der zweite Volllauf setzt die Bodys auf den Altstand zurueck; das erneute
+// Einbetten bereits kopierter Bilder zaehlte als "created" (441), obwohl keine Datei und kein Media entsteht.
+it('counts re-embedding an already copied body image as updated, not created', function () {
+    $article = newsArticle(1037203414);
+    importMedia();
+    $body = $article->fresh()->body;
+    $article->fresh()->forceFill(['body' => '<p>Text</p>'])->save();
+
+    $report = importMedia();
+
+    expect($report['counts']['media']['created'])->toBe(0)
+        ->and($report['counts']['media']['updated'])->toBe(1)
+        ->and($article->fresh()->body)->toBe($body);
+});

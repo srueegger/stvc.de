@@ -21,6 +21,7 @@ use InvalidArgumentException;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use Throwable;
+use TypeError;
 
 /**
  * 301 redirects from every old URL to the new one (ContentUrl), then rewrites
@@ -88,6 +89,9 @@ class RedirectImporter extends Importer
 
     /** @var array<string, array<string, Model>> source => legacy_id => model */
     private array $targets = [];
+
+    /** @var array<int, int> rubriken.id => bereiche_id */
+    private array $rubricAreas = [];
 
     public function key(): string
     {
@@ -256,14 +260,18 @@ class RedirectImporter extends Importer
             $this->redirectAll($this->paths('ressorts', "?ressortnummer={$number}"), $this->resolveSpec($spec, "ressort:{$number}"), "ressort:{$number}");
         }
 
-        $rubrics = config('stvc-import.rubric_redirects', []);
+        $this->rubricAreas = $this->legacy()->table('rubriken')->orderBy('id')->pluck('bereiche_id', 'id')
+            ->map(fn (mixed $area) => (int) $area)->all();
 
-        foreach ($this->legacy()->table('rubriken')->select(['id', 'bereiche_id'])->orderBy('id')->get() as $row) {
-            $spec = $rubrics[(int) $row->id] ?? $ressorts[(int) $row->bereiche_id] ?? 'overview:home';
-            $this->redirectAll($this->paths('rubriken', "?rubriknummer={$row->id}"), $this->resolveSpec($spec, "rubrik:{$row->id}"), "rubrik:{$row->id}");
+        foreach (array_keys($this->rubricAreas) as $id) {
+            $this->redirectAll($this->paths('rubriken', "?rubriknummer={$id}"), $this->resolveSpec("rubric:{$id}", "rubrik:{$id}"), "rubrik:{$id}");
         }
 
         $this->redirectAll($this->paths('index'), ContentUrl::overview('home'), 'index');
+
+        foreach (config('stvc-import.path_redirects', []) as $path => $spec) {
+            $this->redirectAll([$path], $this->resolveSpec($spec, "alias:{$path}"), "alias:{$path}");
+        }
     }
 
     private function resolveSpec(string $spec, string $ref): string
@@ -271,6 +279,16 @@ class RedirectImporter extends Importer
         [$kind, $value] = array_pad(explode(':', $spec, 2), 2, '');
 
         switch ($kind) {
+            case 'rubric':
+                // Own entry, else the target of the rubric's area (bereich), else home.
+                $area = $this->rubricAreas[(int) $value] ?? null;
+                $nested = config("stvc-import.rubric_redirects.{$value}")
+                    ?? ($area === null ? null : config("stvc-import.ressort_redirects.{$area}"))
+                    ?? 'overview:home';
+
+                return $this->resolveSpec($nested, $ref);
+            case 'ressort':
+                return $this->resolveSpec(config("stvc-import.ressort_redirects.{$value}") ?? 'overview:home', $ref);
             case 'overview':
                 return ContentUrl::overview($value);
             case 'magazine':
@@ -334,10 +352,7 @@ class RedirectImporter extends Importer
             }
         }
 
-        // One skip reason entry per rewritten link, so the report shows the link count.
-        for ($i = 0; $i < $rewriter->rewrittenCount(); $i++) {
-            $this->report->skipped('redirect_links', 'link_rewritten');
-        }
+        $this->report->metric('redirect_links', 'links_rewritten', $rewriter->rewrittenCount());
     }
 
     /**
@@ -381,8 +396,9 @@ class RedirectImporter extends Importer
     {
         try {
             $target = ContentUrl::for($model);
-        } catch (InvalidArgumentException $e) {
-            $this->report->warn($this->key(), $ref, $e->getMessage());
+        } catch (InvalidArgumentException|TypeError $e) {
+            // TypeError: a relation ContentUrl needs (series, section, ...) is missing.
+            $this->report->warn($this->key(), $ref, $e instanceof TypeError ? 'Ziel ohne noetige Relation, keine Weiterleitung' : $e->getMessage());
 
             return;
         }

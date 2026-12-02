@@ -9,6 +9,8 @@ use App\Models\Redirect;
 use App\Models\Series;
 use App\Routing\ContentUrl;
 use Database\Seeders\StructureSeeder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Tests\Support\LegacyFixtures;
 
 uses(LegacyFixtures::class);
@@ -228,4 +230,59 @@ it('skips records without imported target and keeps the first target on path col
     expect(redirectTarget('/artikel/news/news_1111111111.php'))->toBeNull()
         ->and(redirectTarget('/artikel/news/news_1037203414.php'))->toBe(ContentUrl::for($news))
         ->and(collect($report['warnings'])->pluck('legacy_ref')->all())->toContain('struktur_17:999');
+});
+
+// Probelauf (Task 12): 6 Links "newsanzeigen.php?id=…&sitzungsid=…" blieben unaufgeloest.
+it('ignores the sitzungsid parameter when rewriting links', function () {
+    $target = importedNews();
+    $other = importedNews(1040000000, [
+        'title' => 'Mit Sitzung',
+        'body' => '<p><a href="newsanzeigen.php?id&#61;1037203414&amp;sitzungsid&#61;0a1b2c3d">alt</a> '
+            .'<a href="http://www.voyager-center.de/newssystem/newsanzeigen.stvc?sitzungsid=x&id=1037203414">abs</a></p>',
+    ]);
+
+    importRedirects();
+
+    expect(substr_count($other->fresh()->body, 'href="'.ContentUrl::for($target).'"'))->toBe(2);
+});
+
+// Probelauf (Task 12): Kurz-URLs aus der alten .htaccess und Rubrik 50 (tng/sounds).
+it('redirects the old htaccess aliases and rubric 50', function () {
+    $this->legacyRow('rubriken', ['id' => 50, 'bereiche_id' => 8, 'titel' => 'Sounds', 'ordnername' => 'tng/sounds', 'dateinamepraefix' => 'sounds']);
+    importRedirects();
+
+    expect(redirectTarget('/quoten.php'))->toBe('/serien/raumschiff-voyager')
+        ->and(redirectTarget('/Quoten.stvc'))->toBe('/serien/raumschiff-voyager')
+        ->and(redirectTarget('/promos.php'))->toBe('/serien/raumschiff-voyager')
+        ->and(redirectTarget('/promos.stvc'))->toBe('/serien/raumschiff-voyager')
+        ->and(redirectTarget('/enterprise/quoten.php'))->toBe('/serien')
+        ->and(redirectTarget('/tng/'))->toBe('/serien')
+        ->and(redirectTarget('/rubriken.stvc?rubriknummer=50'))->toBe('/serien/das-naechste-jahrhundert');
+});
+
+// Probelauf (Task 12): eine fehlende Relation (TypeError in ContentUrl) brach den ganzen Lauf ab.
+it('warns instead of aborting when a target misses a relation', function () {
+    $page = ArchivePage::factory()->for(ArchiveSection::where('slug', 'technikcenter')->first(), 'section')->create(['title' => 'Ohne Section']);
+    $page->assignLegacyId('file', 'dossiers/technikcenter/ohne.php');
+    Schema::withoutForeignKeyConstraints(fn () => DB::table('archive_pages')->where('id', $page->id)->update(['archive_section_id' => 999999]));
+    $news = importedNews();
+
+    $report = importRedirects();
+
+    expect(redirectTarget('/artikel/news/news_1037203414.php'))->toBe(ContentUrl::for($news))
+        ->and(redirectTarget('/dossiers/technikcenter/ohne.php'))->toBeNull()
+        ->and(collect($report['warnings'])->pluck('legacy_ref')->all())->toContain('file:dossiers/technikcenter/ohne.php');
+});
+
+// Probelauf (Task 12): die Linkzahl stand als 1'145 Skip-Eintraege "link_rewritten" im Bericht.
+it('reports the rewritten link count as a metric, not as skips', function () {
+    importedNews();
+    importedNews(1040000000, ['title' => 'Verweise', 'body' => '<p><a href="/artikel/news/news_1037203414.php">a</a> <a href="/artikel/news/news_1037203414.stvc">b</a></p>']);
+
+    $report = importRedirects();
+
+    expect($report['metrics']['redirect_links']['links_rewritten'])->toBe(2)
+        ->and($report['counts']['redirect_links']['updated'])->toBe(1)
+        ->and($report['counts']['redirect_links']['skipped'])->toBe(0)
+        ->and(collect($report['skip_reasons'])->where('reason', 'link_rewritten')->all())->toBe([]);
 });

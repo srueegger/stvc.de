@@ -340,3 +340,44 @@ it('reindexes only touched searchable models and honours --no-reindex', function
 it('rejects registering unknown keys', function () {
     (new ImporterRegistry)->register('bogus', stdClass::class);
 })->throws(InvalidArgumentException::class);
+
+// Probelauf (Task 12): ~460 gleichartige Quotenwarnungen verdeckten die uebrigen Warnungen.
+it('groups repetitive warnings in the summary and keeps every entry in the report', function () {
+    $importer = new class extends Importer
+    {
+        public function key(): string
+        {
+            return 'viewerships';
+        }
+
+        public function run(ImportReport $report): void
+        {
+            foreach ([12.5, 99.99, 140, 7, 1000] as $i => $value) {
+                $report->warn($this->key(), "struktur_8:{$i}", "marktanteil auf {$value} abgeschnitten, ohne Wert importiert");
+            }
+            $report->warn($this->key(), 'a', 'Datei fehlt: media/a_1.jpg');
+            $report->warn($this->key(), 'b', 'Datei fehlt: media/b_2.jpg');
+            $report->warn($this->key(), 'c', 'Einzelfall');
+        }
+    };
+    $registry = new ImporterRegistry;
+    $registry->register('viewerships', $importer::class);
+    app()->instance(ImporterRegistry::class, $registry);
+    app()->instance($importer::class, $importer);
+    $path = storage_path('framework/testing/report-grouped.json');
+    @mkdir(dirname($path), 0777, true);
+
+    test()->artisan('stvc:import', ['types' => ['viewerships'], '--report' => $path, '--no-reindex' => true])
+        ->expectsOutputToContain('Häufigste Warnungen')
+        ->expectsTable(['Typ', 'Anzahl', 'Meldung'], [
+            ['viewerships', 5, 'marktanteil auf # abgeschnitten, ohne Wert importiert'],
+            ['viewerships', 2, 'Datei fehlt: …'],
+            ['viewerships', 1, 'Einzelfall'],
+        ])
+        ->assertSuccessful();
+
+    $data = json_decode(file_get_contents($path), true);
+    expect($data['warnings'])->toHaveCount(8)
+        ->and($data['warning_summary'][0])->toBe(['type' => 'viewerships', 'message' => 'marktanteil auf # abgeschnitten, ohne Wert importiert', 'count' => 5]);
+    @unlink($path);
+});

@@ -24,7 +24,7 @@ class LegacyText
         $text = preg_replace('/[ \t]+/', ' ', $text);
         $text = preg_replace('/ ?\n ?/', "\n", $text);
         $text = preg_replace('/\n{3,}/', "\n\n", $text);
-        $text = trim($text);
+        $text = trim(self::decodeDoubleEncoded($text));
 
         return $text === '' ? null : $text;
     }
@@ -37,7 +37,7 @@ class LegacyText
             return null;
         }
 
-        $text = trim(str_replace(["\r\n", "\r"], "\n", $text));
+        $text = trim(str_replace(["\r\n", "\r"], "\n", self::formattingCodes($text)));
 
         if ($text === '') {
             return null;
@@ -143,6 +143,71 @@ class LegacyText
             $bytes = mb_convert_encoding($bytes, 'UTF-8', 'Windows-1252');
         }
 
-        return html_entity_decode($bytes, ENT_QUOTES | ENT_HTML401, 'UTF-8');
+        return html_entity_decode(self::upperCaseEntities($bytes), ENT_QUOTES | ENT_HTML401, 'UTF-8');
+    }
+
+    /**
+     * "&UUML;" (old upper-case texts) is no HTML entity; "&Uuml;" is. Also when it was
+     * encoded once more ("&amp;UUML;"), which is never meant literally.
+     */
+    private static function upperCaseEntities(string $text): string
+    {
+        return (string) preg_replace_callback('/&(?:amp;)?([A-Z])([A-Z]+);/', function (array $m): string {
+            $candidate = '&'.$m[1].strtolower($m[2]).';';
+
+            return html_entity_decode($candidate, ENT_QUOTES | ENT_HTML401, 'UTF-8') !== $candidate ? $candidate : $m[0];
+        }, $text);
+    }
+
+    /**
+     * Some plain texts were encoded twice ("&amp;quot;"); after the first pass they still
+     * hold entities. Plain text is never HTML, so a second pass is safe.
+     */
+    private static function decodeDoubleEncoded(string $text): string
+    {
+        if (! preg_match('/&(?:[a-zA-Z]+|#\d+);/', $text)) {
+            return $text;
+        }
+
+        return html_entity_decode(self::upperCaseEntities($text), ENT_QUOTES | ENT_HTML401, 'UTF-8');
+    }
+
+    /**
+     * Formatting codes of the old editorial system (redaktionssystem/funktionen_darstellung.inc.php
+     * vorbereiten() and community/funktionen/formatierungscodes.php), already entity-decoded.
+     * Media placeholders ({m}, {media}) are left for the MediaImporter. Colours, font sizes and
+     * table codes ({t}/{sp}/{ze}, never rendered as table by the old site) keep only their text;
+     * e-mail codes keep only the link text (no addresses in the content).
+     */
+    private static function formattingCodes(string $text): string
+    {
+        if (! str_contains($text, '{')) {
+            return $text;
+        }
+
+        $attr = '(?:"|&quot;)(.*?)(?:"|&quot;)';
+
+        $rules = [
+            '/\{f\}(.*?)\{\.f\}/si' => '<strong>$1</strong>',
+            '/\{k\}(.*?)\{\.k\}/si' => '<em>$1</em>',
+            '/\{u\}(.*?)\{\.u\}/si' => '$1',
+            // Older spelling of bold/italic: "{f Text f}", "{k Text k}".
+            '/\{k (.*?) k\}/s' => '<em>$1</em>',
+            '/\{f (.*?) f\}/s' => '<strong>$1</strong>',
+            '/\{l ziel=\s*(?:<br\s*\/?>\s*)?'.$attr.'\}(.*?)\{\.l\}/si' => '<a href="$1">$2</a>',
+            '/\{email an='.$attr.'\}(.*?)\{\.email\}/si' => '$2',
+            '/\{b quelle='.$attr.'\}/si' => '<img src="$1" alt="">',
+            '/\{c farbe='.$attr.'\}(.*?)\{\.c\}/si' => '$2',
+            '/\{s (?:zahl|art)='.$attr.'\}(.*?)\{\.s\}/si' => '$2',
+            '/\{zt\}(.*?)\{\.zt\}/si' => '<blockquote>$1</blockquote>',
+            '/\{kb\}(.*?)\{\.kb\}/si' => '<blockquote><strong>Kommentar:</strong><br>$1</blockquote>',
+            '/\{eb\}(.*?)\{\.eb\}/si' => '<blockquote><strong>Erklärung:</strong><br>$1</blockquote>',
+            '/\{z\}/i' => '<br>',
+            '/\{ln\}/i' => '',
+            '/\{\.(sp|ze)\}\s*\{\1\}/i' => ' | ',
+            '/\{\.?(t|sp|ze)\}/i' => '',
+        ];
+
+        return (string) preg_replace(array_keys($rules), array_values($rules), $text);
     }
 }

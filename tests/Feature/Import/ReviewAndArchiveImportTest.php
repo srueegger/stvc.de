@@ -126,6 +126,21 @@ it('imports a game review, keeping only http(s) websites and an ISO release date
         ->and($warnings)->toHaveKey("struktur_13:{$bad}");
 });
 
+// Probelauf (Task 12): struktur_13.titel ist nur "Review"/"Preview", das Spiel steht in der Artikelserie.
+it('names game reviews after their game', function () {
+    test()->legacyRow('artikelserien', ['id' => 15, 'titel' => '&quot;Elite Force&quot;-Addon']);
+    runImport('articles')->assertSuccessful();
+    $id = test()->legacyRow('struktur_13', ['titel' => 'Review', 'artikelserien_id' => 15, 'beschreibung' => 'Text', 'erstellungsdatum' => 1051783200, 'aktiv' => '1']);
+    $plain = test()->legacyRow('struktur_13', ['titel' => 'Review', 'beschreibung' => 'Text', 'erstellungsdatum' => 1051783201, 'aktiv' => '1']);
+    importReviewsAndArchive('reviews');
+
+    $article = Article::findByLegacy('stvcwebsite.struktur_13', $id);
+
+    expect($article->title)->toBe('Review ("Elite Force"-Addon)')
+        ->and($article->reviewSubject->title)->toBe('"Elite Force"-Addon')
+        ->and(Article::findByLegacy('stvcwebsite.struktur_13', $plain)->title)->toBe('Review');
+});
+
 it('imports reviews without title as skipped and inactive ones as drafts', function () {
     film(['titel' => '']);
     $draft = film(['titel' => 'Entwurf', 'aktiv' => '0', 'erstellungsdatum' => 1051783201]);

@@ -195,7 +195,7 @@ class LegacyHtmlPage
         }
 
         $documentTitle = self::normalize($document->title);
-        $documentTitle = (string) preg_replace('/^(?:STVC - )?Star Trek Voyager Center - /i', '', $documentTitle);
+        $documentTitle = (string) preg_replace('/^(?:STVC - )?Star Trek Voyager\s*-?\s*Center\s*-?\s*/i', '', $documentTitle);
 
         if ($documentTitle !== '') {
             $this->setTitle($documentTitle, self::TITLE_DOCUMENT);
