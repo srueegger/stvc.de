@@ -20,7 +20,7 @@ class StructureSeeder extends Seeder
         }
 
         foreach (['Technikcenter', 'Jahresrückblicke', 'Kochrezepte', 'STVC-Geschichte'] as $sort => $title) {
-            ArchiveSection::firstOrCreate(['slug' => Str::slug($title)], ['title' => $title, 'sort' => $sort]);
+            ArchiveSection::firstOrCreate(['slug' => Str::slug($title, '-', 'de')], ['title' => $title, 'sort' => $sort]);
         }
     }
 }

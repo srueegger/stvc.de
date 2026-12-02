@@ -12,7 +12,7 @@
         <tr>
           <td>
             <p class="artikel">Ein erfundener Rückblick auf die fünfte Staffel mit vielen Episoden.</p>
-            <p class="artikel">Noch ein Absatz, damit diese Zelle die meiste Schrift enthält.</p>
+            <p class="artikel"><img src="bilder/szene1.jpg" alt="Szene, Fotos: fotos@example.org" title="Kontakt bild@example.org"> Noch ein Absatz, damit diese Zelle die meiste Schrift enthält.</p>
           </td>
         </tr>
       </table>

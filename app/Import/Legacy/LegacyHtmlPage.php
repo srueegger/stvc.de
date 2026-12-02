@@ -13,7 +13,8 @@ use RuntimeException;
  *
  * Content area: the newer layout's `#inhalt` (without the `h1.abschnittsbezeichnungen`
  * labels), otherwise the table cell with the most own text (old table layout).
- * Layout images, navigation, scripts and e-mail addresses are removed.
+ * Layout images, navigation and scripts are removed; e-mail addresses are removed from
+ * text, attributes and the title. Content images stay (see contentImages()).
  */
 class LegacyHtmlPage
 {
@@ -37,10 +38,16 @@ class LegacyHtmlPage
 
     private int $removedEmails = 0;
 
+    private string $documentText = '';
+
+    /** @var list<string> */
+    private array $contentImages = [];
+
     private function __construct(string $html)
     {
         $document = HTMLDocument::createFromString($html, LIBXML_NOERROR, 'UTF-8');
         $root = $this->contentRoot($document);
+        $this->documentText = self::normalize($document->body?->textContent ?? '');
 
         $this->detectTitle($document, $root);
 
@@ -48,6 +55,8 @@ class LegacyHtmlPage
             $this->clean($document, $root);
             $this->contentHtml = trim($root->innerHTML);
         }
+
+        $this->title = self::normalize($this->stripEmails($this->title));
     }
 
     /**
@@ -103,6 +112,25 @@ class LegacyHtmlPage
     public function removedEmails(): int
     {
         return $this->removedEmails;
+    }
+
+    /**
+     * src of the images kept in the content (everything except layout graphics).
+     *
+     * @return list<string>
+     */
+    public function contentImages(): array
+    {
+        return $this->contentImages;
+    }
+
+    /**
+     * Visible text of the whole page before cleanup (navigation and header cells
+     * included), e.g. to find an issue date outside the content area. Not for storage.
+     */
+    public function documentText(): string
+    {
+        return $this->documentText;
     }
 
     public function hasText(): bool
@@ -209,8 +237,12 @@ class LegacyHtmlPage
         }
 
         foreach ($root->querySelectorAll('img') as $image) {
-            if (preg_match(self::LAYOUT_IMAGE, (string) $image->getAttribute('src'))) {
+            $src = trim((string) $image->getAttribute('src'));
+
+            if ($src === '' || preg_match(self::LAYOUT_IMAGE, $src)) {
                 $image->remove();
+            } else {
+                $this->contentImages[] = $src;
             }
         }
 
@@ -228,9 +260,13 @@ class LegacyHtmlPage
         }
 
         foreach (iterator_to_array($xpath->query('.//text()', $root)) as $text) {
-            $count = 0;
-            $text->textContent = (string) preg_replace(self::EMAIL, '', $text->textContent, -1, $count);
-            $this->removedEmails += $count;
+            $text->textContent = $this->stripEmails($text->textContent);
+        }
+
+        foreach ([$root, ...$root->querySelectorAll('*')] as $element) {
+            foreach (iterator_to_array($element->attributes) as $attribute) {
+                $attribute->value = $this->stripEmails($attribute->value);
+            }
         }
 
         foreach ($root->querySelectorAll('a, p') as $element) {
@@ -238,6 +274,15 @@ class LegacyHtmlPage
                 $element->remove();
             }
         }
+    }
+
+    private function stripEmails(string $text): string
+    {
+        $count = 0;
+        $text = (string) preg_replace(self::EMAIL, '', $text, -1, $count);
+        $this->removedEmails += $count;
+
+        return $text;
     }
 
     private function unwrap(Element $element): void

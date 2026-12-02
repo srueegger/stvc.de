@@ -2,10 +2,12 @@
     "preset": "laravel",
     "exclude": [
         "DATEN",
-        ".superpowers"
+        ".superpowers",
+        "tests/Fixtures"
     ],
     "notPath": [
         "DATEN",
-        ".superpowers"
+        ".superpowers",
+        "tests/Fixtures"
     ]
 }

@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Throwable;
 
 /**
@@ -26,6 +27,20 @@ class FileArchiveImporter extends Importer
     public const SOURCE = 'file';
 
     private const SERIES_SOURCE = 'stvcwebsite.serien';
+
+    /** published_at for pages without a known date (documented fallback, always with a warning). */
+    public const FALLBACK_DATE = '2002-01-01';
+
+    /** Plausible years for dates found in newsletter texts. */
+    private const NEWSLETTER_YEARS = [1999, 2005];
+
+    /** Files in the year folders that are layout assets (Task 9 copies images). */
+    private const ASSET_EXTENSIONS = ['jpg', 'jpeg', 'gif', 'png', 'css'];
+
+    private const MONTHS = [
+        'januar' => 1, 'februar' => 2, 'märz' => 3, 'maerz' => 3, 'april' => 4, 'mai' => 5, 'juni' => 6,
+        'juli' => 7, 'august' => 8, 'september' => 9, 'oktober' => 10, 'november' => 11, 'dezember' => 12,
+    ];
 
     /** serienguide folder => serien.id (alt) */
     private const SERIES_FOLDERS = ['tng' => 3, 'ds9' => 4, 'classic' => 2, 'farscape' => 6];
@@ -73,6 +88,14 @@ class FileArchiveImporter extends Importer
             $this->attachDocument($path);
         }
 
+        foreach ($this->files('dossiers/jahresrueckblicke', '/./', recursive: true, quiet: true) as $path) {
+            $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+
+            if (! in_array($extension, ['php', 'doc', ...self::ASSET_EXTENSIONS], true)) {
+                $this->report->warn($this->key(), $this->ref($path), 'Datei nicht importiert (Dateityp nicht unterstuetzt)');
+            }
+        }
+
         foreach ($this->files('intern', '/\.php$/i') as $path) {
             $this->importPage($path, 'stvc-geschichte');
         }
@@ -94,7 +117,7 @@ class FileArchiveImporter extends Importer
      *
      * @return list<string>
      */
-    private function files(string $directory, string $pattern, bool $recursive = false): array
+    private function files(string $directory, string $pattern, bool $recursive = false, bool $quiet = false): array
     {
         $absolute = "{$this->root}/{$directory}";
 
@@ -114,7 +137,7 @@ class FileArchiveImporter extends Importer
             }
 
             if (str_ends_with(strtolower($file->getFilename()), '.inc.php')) {
-                $this->report->skipped($this->key(), 'include');
+                $quiet || $this->report->skipped($this->key(), 'include');
 
                 continue;
             }
@@ -129,6 +152,12 @@ class FileArchiveImporter extends Importer
 
     private function importPage(string $path, string $sectionKey): void
     {
+        if ($sectionKey === 'jahresrueckblicke' && $this->isYearIndex($path)) {
+            $this->report->skipped($this->key(), 'index_page');
+
+            return;
+        }
+
         $page = $this->read($path);
 
         if ($page === null) {
@@ -141,7 +170,8 @@ class FileArchiveImporter extends Importer
             return;
         }
 
-        $publishedAt = $this->modifiedAt($path);
+        $this->warnFindings($path, $page);
+        $publishedAt = $this->publishedAt($path, $sectionKey, $page);
 
         $this->upsertByLegacy(
             ArchivePage::class,
@@ -161,6 +191,76 @@ class FileArchiveImporter extends Importer
                 ]);
             },
         );
+    }
+
+    /**
+     * The index.php directly in a year folder (dossiers/jahresrueckblicke/trekYYYY/) is the
+     * year's landing page: image navigation, teasers of the sub pages and the imprint.
+     * It is skipped as a whole (rule by path, not by text heuristics, because the
+     * extracted "largest cell" of these layer layouts is the imprint, not content).
+     */
+    private function isYearIndex(string $path): bool
+    {
+        return strtolower(basename($path)) === 'index.php'
+            && preg_match('/^trek\d{4}$/i', basename(dirname($path))) === 1;
+    }
+
+    /**
+     * Jahresrückblicke: 31.12. of the folder year; newsletters: first plausible date in
+     * the page text (header cells included); everything else (and newsletters without a date): FALLBACK_DATE with warning.
+     * File mtimes are extraction dates and never used.
+     */
+    private function publishedAt(string $path, string $sectionKey, LegacyHtmlPage $page): CarbonImmutable
+    {
+        $timezone = config('app.timezone');
+
+        if ($sectionKey === 'jahresrueckblicke' && preg_match('#(?:^|/)trek(\d{4})(?:/|$)#i', $path, $m)) {
+            return CarbonImmutable::create((int) $m[1], 12, 31, 0, 0, 0, $timezone);
+        }
+
+        if ($sectionKey === 'newsletter-archiv' && ($date = self::dateInText($page->documentText())) !== null) {
+            return $date;
+        }
+
+        $this->report->warn($this->key(), $this->ref($path), 'kein Datum bekannt, published_at = '.self::FALLBACK_DATE);
+
+        return CarbonImmutable::parse(self::FALLBACK_DATE, $timezone)->startOfDay();
+    }
+
+    /**
+     * First date like "18.05.2000", "3.4.2001" or "17. Juli 2001" with a plausible year.
+     */
+    public static function dateInText(string $text): ?CarbonImmutable
+    {
+        $months = implode('|', array_keys(self::MONTHS));
+        $pattern = '/\b(\d{1,2})\.\s*(?:(\d{1,2})\.|('.$months.'))\s*(\d{4})\b/iu';
+
+        preg_match_all($pattern, $text, $matches, PREG_SET_ORDER);
+
+        foreach ($matches as $m) {
+            $day = (int) $m[1];
+            $month = $m[2] !== '' ? (int) $m[2] : self::MONTHS[mb_strtolower($m[3])];
+            $year = (int) $m[4];
+
+            if ($year >= self::NEWSLETTER_YEARS[0] && $year <= self::NEWSLETTER_YEARS[1] && checkdate($month, $day, $year)) {
+                return CarbonImmutable::create($year, $month, $day, 0, 0, 0, config('app.timezone'));
+            }
+        }
+
+        return null;
+    }
+
+    private function warnFindings(string $path, LegacyHtmlPage $page): void
+    {
+        $ref = $this->ref($path);
+
+        if ($page->removedEmails() > 0) {
+            $this->report->warn($this->key(), $ref, "{$page->removedEmails()} E-Mail-Adresse(n)/mailto-Link(s) entfernt");
+        }
+
+        foreach ($page->contentImages() as $src) {
+            $this->report->warn($this->key(), $ref, "content_image:{$src}");
+        }
     }
 
     /**
@@ -211,6 +311,8 @@ class FileArchiveImporter extends Importer
             return;
         }
 
+        $this->warnFindings($path, $page);
+
         try {
             $changed = DB::transaction(function () use ($series, $page, $legacyId) {
                 $mapped = $series->legacyIds()->where('source', self::SOURCE)->where('legacy_id', $legacyId)->exists();
@@ -237,7 +339,10 @@ class FileArchiveImporter extends Importer
     }
 
     /**
-     * .doc files of a year review hang as attachments at the year page (index.php) of the same folder.
+     * .doc files of a year review hang as attachments at the page of the same folder's
+     * index.php; that one is skipped as year index (isYearIndex), so they go to the first
+     * imported page of the folder (natural file name order) with a warning.
+     * Idempotent via the custom property legacy_path.
      */
     private function attachDocument(string $path): void
     {
@@ -251,21 +356,24 @@ class FileArchiveImporter extends Importer
             return;
         }
 
-        $yearPage = ArchivePage::findByLegacy(self::SOURCE, $this->legacyId(dirname($path).'/index.php'));
-
-        if ($yearPage === null) {
-            $this->report->warn($this->key(), $ref, 'keine Jahresseite (index.php) im selben Ordner');
+        if (Media::query()->where('collection_name', 'attachments')->where('custom_properties->legacy_path', $legacyPath)->exists()) {
+            $this->report->skipped($this->key(), 'unchanged');
 
             return;
         }
 
-        $exists = $yearPage->getMedia('attachments')
-            ->contains(fn ($media) => $media->getCustomProperty('legacy_path') === $legacyPath);
+        $yearPage = ArchivePage::findByLegacy(self::SOURCE, $this->legacyId(dirname($path).'/index.php'));
 
-        if ($exists) {
-            $this->report->skipped($this->key(), 'unchanged');
+        if ($yearPage === null) {
+            $yearPage = $this->firstPageIn(dirname($path));
 
-            return;
+            if ($yearPage === null) {
+                $this->report->warn($this->key(), $ref, 'keine importierte Seite im selben Ordner, Anhang nicht importiert');
+
+                return;
+            }
+
+            $this->report->warn($this->key(), $ref, "keine Jahresseite, Anhang an erste Seite des Ordners ({$yearPage->title}) gehaengt");
         }
 
         try {
@@ -280,6 +388,17 @@ class FileArchiveImporter extends Importer
         }
 
         $this->report->updated($this->key());
+    }
+
+    private function firstPageIn(string $directory): ?ArchivePage
+    {
+        foreach ($this->files($directory, '/\.php$/i', quiet: true) as $candidate) {
+            if (($page = ArchivePage::findByLegacy(self::SOURCE, $this->legacyId($candidate))) !== null) {
+                return $page;
+            }
+        }
+
+        return null;
     }
 
     private function read(string $path): ?LegacyHtmlPage
@@ -300,10 +419,6 @@ class FileArchiveImporter extends Importer
             $this->report->skipped($this->key(), 'empty');
 
             return null;
-        }
-
-        if ($page->removedEmails() > 0) {
-            $this->report->warn($this->key(), $ref, "{$page->removedEmails()} E-Mail-Adresse(n)/mailto-Link(s) entfernt");
         }
 
         return $page;
@@ -339,15 +454,6 @@ class FileArchiveImporter extends Importer
         $name = $withYear !== $name ? $withYear : (string) preg_replace('/(?<=[a-z])(?=\d)/i', ' ', $name);
 
         return Str::ucfirst(trim((string) preg_replace('/\s+/', ' ', $name)));
-    }
-
-    private function modifiedAt(string $path): CarbonImmutable
-    {
-        $mtime = @filemtime("{$this->root}/{$path}");
-
-        return $mtime === false
-            ? CarbonImmutable::now()
-            : CarbonImmutable::createFromTimestamp($mtime, config('app.timezone'));
     }
 
     /**
