@@ -1,6 +1,7 @@
 @props([
     'meta',
     'bare' => false,
+    'referrer' => null,
 ])
 @php
     /** @var \App\View\PageMeta $meta */
@@ -16,6 +17,9 @@
     <title>{{ $meta->fullTitle() }}</title>
     @if (filled($meta->description))
         <meta name="description" content="{{ $meta->description }}">
+    @endif
+    @if (filled($referrer))
+        <meta name="referrer" content="{{ $referrer }}">
     @endif
     @unless ($meta->index)
         <meta name="robots" content="noindex">

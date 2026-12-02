@@ -11,9 +11,9 @@
     $sourceIsLink = filled($article->source_url) && preg_match('#^https?://\S+$#i', (string) $article->source_url) === 1;
     $sourceLabel = filled($article->source_name) ? $article->source_name : ($sourceIsLink ? $article->source_url : null);
 @endphp
-<x-layouts.site :meta="$meta">
+<x-layouts.site :meta="$meta" :referrer="$preview ? 'no-referrer' : null">
     @if ($preview)
-        <p class="mb-6 rounded border border-line bg-raised p-3 font-semibold" data-test="preview-note">Vorschau, Status: {{ $article->status->label() }}</p>
+        <p role="status" class="mb-6 rounded border border-line bg-raised p-3 font-semibold" data-test="preview-note">Vorschau – Status: {{ $article->status->label() }}</p>
     @endif
 
     <div class="grid gap-10 nav:grid-cols-[minmax(0,1fr)_18rem]">
