@@ -61,11 +61,17 @@ class MediaImporter extends Importer
     /** Legacy image placeholders {m}n|align{.m}, {m}galerie{.m} and {media [n][align] media} (not the video tag {media}url{.media}). */
     private const LEFTOVER_PLACEHOLDER = '/\{m\}[^{}]*\{\.m\}|\{media \[[^{}]*\] media\}/i';
 
+    /** Legacy video embeds {media}url{.media} (promo videos are not imported, Ruling Y). */
+    private const VIDEO_PLACEHOLDER = '/\{media\}(.*?)\{\.media\}/is';
+
     private ImportReport $report;
 
     private LegacyMediaLocator $locator;
 
     private LegacyRubrics $rubrics;
+
+    /** URL path prefix of the media disk, e.g. "/storage/". */
+    private string $urlPrefix = '/storage/';
 
     /** @var array<int, array<int, array<int, string>>>|null rubric => artikelindex => medianummer => caption */
     private ?array $captions = null;
@@ -94,6 +100,7 @@ class MediaImporter extends Importer
         $this->locator = $locator;
         $this->rubrics = new LegacyRubrics;
         $this->captions = null;
+        $this->urlPrefix = $this->diskUrlPrefix();
 
         $this->importArticles();
         $this->importArchivePages();
@@ -102,6 +109,8 @@ class MediaImporter extends Importer
         $this->importEpisodeGalleries();
         $this->importSeriesGalleries();
         $this->importFilePageImages();
+        $this->removeVideoPlaceholders(Article::class, 'articles');
+        $this->removeVideoPlaceholders(ArchivePage::class, 'archive_pages');
 
         foreach ($this->locator->unclaimed() as $folder => $count) {
             $report->warn($this->key(), $folder, "{$count} Bilddatei(en) ohne zugehoerigen Datensatz, nicht importiert");
@@ -340,10 +349,6 @@ class MediaImporter extends Importer
      */
     private function attach(Model&HasMedia $model, string $collection, string $path, string $ref, array $properties = []): void
     {
-        if (LegacyMediaLocator::isThumbnail($path)) {
-            $this->report->warn($this->key(), $ref, "nur Vorschaubild vorhanden: {$path}");
-        }
-
         $exists = Media::query()
             ->where('model_type', $model->getMorphClass())
             ->where('model_id', $model->getKey())
@@ -369,6 +374,7 @@ class MediaImporter extends Importer
             return;
         }
 
+        $this->warnThumbnail($path, $ref);
         $this->report->created($this->key());
     }
 
@@ -387,11 +393,7 @@ class MediaImporter extends Importer
         $body = $original;
 
         foreach ($images as $number => $path) {
-            if (LegacyMediaLocator::isThumbnail($path)) {
-                $this->report->warn($this->key(), $ref, "nur Vorschaubild vorhanden: {$path}");
-            }
-
-            $url = $this->copyToDisk($path, "{$folder}/{$model->getKey()}/".$this->safeName(basename($path)), $ref);
+            $url = $this->copyToDisk($path, "{$folder}/{$model->getKey()}/".$this->targetName($path), $ref);
 
             if ($url === null) {
                 continue;
@@ -410,6 +412,7 @@ class MediaImporter extends Importer
                 ? (string) preg_replace($placeholder, $image, $body, 1)
                 : $body.'<p>'.$image.'</p>';
 
+            $this->warnThumbnail($path, $ref);
             $this->report->created($this->key());
         }
 
@@ -433,7 +436,7 @@ class MediaImporter extends Importer
 
             $value = html_entity_decode($src[1], ENT_QUOTES | ENT_HTML5);
 
-            if (preg_match('#^([a-z][a-z0-9+.-]*:|//)#i', $value) || str_starts_with($value, '/storage/')) {
+            if (preg_match('#^([a-z][a-z0-9+.-]*:|//)#i', $value) || str_starts_with($value, $this->urlPrefix)) {
                 return $tag[0];
             }
 
@@ -451,7 +454,7 @@ class MediaImporter extends Importer
                 return '';
             }
 
-            $url = $this->copyToDisk($path, "archive/{$page->getKey()}/".$this->safeName(basename($path)), $ref);
+            $url = $this->copyToDisk($path, "archive/{$page->getKey()}/".$this->targetName($path), $ref);
 
             if ($url === null) {
                 return '';
@@ -532,11 +535,58 @@ class MediaImporter extends Importer
         return $segments === [] ? null : implode('/', $segments);
     }
 
-    private function safeName(string $name): string
+    /**
+     * Unique, URL-safe target file name per legacy path: "<safe name>-<hash>.<ext>",
+     * so a/1.jpg and b/1.jpg (or "bild eins" and "bild-eins") never share a file.
+     */
+    private function targetName(string $path): string
     {
+        $name = basename($path);
         $name = mb_check_encoding($name, 'UTF-8') ? $name : mb_convert_encoding($name, 'UTF-8', 'Windows-1252');
+        $extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+        $stem = trim((string) preg_replace('/[^A-Za-z0-9_-]+/', '-', pathinfo($name, PATHINFO_FILENAME)), '-') ?: 'bild';
 
-        return trim((string) preg_replace('/[^A-Za-z0-9._-]+/', '-', $name), '-') ?: 'bild';
+        return $stem.'-'.substr(hash('sha256', $path), 0, 8).($extension === '' ? '' : '.'.$extension);
+    }
+
+    private function warnThumbnail(string $path, string $ref): void
+    {
+        if (LegacyMediaLocator::isThumbnail($path)) {
+            $this->report->warn($this->key(), $ref, "nur Vorschaubild vorhanden: {$path}");
+        }
+    }
+
+    /**
+     * URL path of the media disk root (e.g. "/storage/"); images below it are already rewritten.
+     */
+    private function diskUrlPrefix(): string
+    {
+        $path = parse_url(Storage::disk(config('media-library.disk_name'))->url('x'), PHP_URL_PATH);
+
+        return is_string($path) && str_ends_with($path, 'x') ? substr($path, 0, -1) : '/storage/';
+    }
+
+    /**
+     * Removes legacy video embeds {media}url{.media} from all bodies, one warning per occurrence.
+     *
+     * @param  class-string<Article|ArchivePage>  $modelClass
+     */
+    private function removeVideoPlaceholders(string $modelClass, string $refPrefix): void
+    {
+        foreach ($modelClass::query()->where('body', 'like', '%{media}%')->lazyById() as $model) {
+            $original = (string) $model->body;
+            $body = (string) preg_replace_callback(self::VIDEO_PLACEHOLDER, function (array $match) use ($model, $refPrefix): string {
+                $target = trim(html_entity_decode(strip_tags($match[1]), ENT_QUOTES | ENT_HTML5));
+                $this->report->warn($this->key(), "{$refPrefix}:{$model->getKey()}", 'Video-Platzhalter entfernt (Videos werden nicht importiert): '.mb_substr($target, 0, 200));
+
+                return '';
+            }, $original);
+
+            if ($body !== $original) {
+                $model->body = $body;
+                $model->save();
+            }
+        }
     }
 
     /**

@@ -68,6 +68,14 @@ function mediaWarnings(array $report, string $ref): array
     return collect($report['warnings'])->where('legacy_ref', $ref)->pluck('message')->values()->all();
 }
 
+/**
+ * Target file name of a copied body image: safe name plus a hash of the legacy path.
+ */
+function bodyImageName(string $legacyPath): string
+{
+    return pathinfo(str_replace(' ', '-', basename($legacyPath)), PATHINFO_FILENAME).'-'.substr(hash('sha256', $legacyPath), 0, 8).'.'.pathinfo($legacyPath, PATHINFO_EXTENSION);
+}
+
 function newsArticle(int $erstellungsdatum, array $attributes = []): Article
 {
     $id = test()->legacyRow('struktur_17', ['rubriken_id' => 9, 'unterteilung_id' => 1, 'titel' => 'Meldung', 'erstellungsdatum' => $erstellungsdatum]);
@@ -134,22 +142,21 @@ it('appends extra news images to the body with a relative url', function () {
 
     importMedia();
 
-    $target = "articles/{$article->id}/news_1037203414_1.jpg";
+    $target = "articles/{$article->id}/".bodyImageName('media/artikel/news/news_1037203414_1.jpg');
     Storage::disk('public')->assertExists($target);
     expect($article->fresh()->body)->toContain('<img src="/storage/'.$target.'" alt="Archer &amp; T&#039;Pol" />')
         ->and($article->fresh()->body)->toStartWith('<p>Text</p>');
 });
 
 it('replaces legacy media placeholders with the extra image and drops leftovers', function (string $placeholder) {
-    $article = newsArticle(1037203414, ['body' => "<p>Vorher {$placeholder} nachher {m}galerie{.m} {media [2][links] media}</p><p>{media}http://example.org/v{.media}</p>"]);
+    $article = newsArticle(1037203414, ['body' => "<p>Vorher {$placeholder} nachher {m}galerie{.m} {media [2][links] media}</p>"]);
 
     importMedia();
 
     $body = $article->fresh()->body;
-    expect($body)->toContain('<p>Vorher <img src="/storage/articles/'.$article->id.'/news_1037203414_1.jpg"')
+    expect($body)->toContain('<p>Vorher <img src="/storage/articles/'.$article->id.'/'.bodyImageName('media/artikel/news/news_1037203414_1.jpg').'"')
         ->and($body)->not->toContain('{m}')
         ->and($body)->not->toContain('{media [')
-        ->and($body)->toContain('{media}http://example.org/v{.media}')
         ->and(substr_count($body, '<img'))->toBe(1);
 })->with(['{m}1|links{.m}', '{media [1][zentriert] media}']);
 
@@ -229,11 +236,64 @@ it('copies relative content images of file pages and rewrites the src', function
 
     $report = importMedia();
 
-    $target = "archive/{$page->id}/bild-eins.jpg";
+    $target = "archive/{$page->id}/".bodyImageName('archivtest/bilder/bild eins.jpg');
     Storage::disk('public')->assertExists($target);
     expect($page->fresh()->body)->toContain('<img src="/storage/'.$target.'" alt="Eins" />')
         ->and($page->fresh()->body)->not->toContain('fehlt.jpg')
         ->and(mediaWarnings($report, 'file:archivtest/seite.php'))->toBe(['Datei fehlt: archivtest/bilder/fehlt.jpg']);
+});
+
+it('removes legacy video placeholders with one warning each, also without images', function () {
+    $news = newsArticle(1037203400, ['body' => '<p>Seht: {media}http://www.youtube.com/watch?v=abc{.media}</p><p>{media}http://example.org/v2{.media} Ende</p>']);
+    $page = ArchivePage::factory()->create(['body' => '<p>Film {media}http://example.org/v3{.media}</p>']);
+    $page->assignLegacyId('stvcwebsite.struktur_5', 77);
+
+    $report = importMedia();
+
+    $videoWarnings = collect($report['warnings'])->filter(fn ($w) => str_starts_with($w['message'], 'Video-Platzhalter entfernt'));
+    expect($news->fresh()->body)->toBe('<p>Seht: </p><p> Ende</p>')
+        ->and($page->fresh()->body)->toBe('<p>Film </p>')
+        ->and($videoWarnings)->toHaveCount(3)
+        ->and($videoWarnings->pluck('message')->first())->toContain('http://www.youtube.com/watch?v=abc');
+
+    $second = importMedia();
+
+    expect(collect($second['warnings'])->filter(fn ($w) => str_starts_with($w['message'], 'Video-Platzhalter')))->toHaveCount(0)
+        ->and($news->fresh()->body)->toBe('<p>Seht: </p><p> Ende</p>');
+});
+
+it('gives files with the same name from different folders distinct targets', function () {
+    $page = ArchivePage::factory()->create(['body' => '<p><img src="bilder/bild%20eins.jpg" alt="A" /><img src="andere/bild-eins.jpg" alt="B" /></p>']);
+    $page->assignLegacyId('file', 'archivtest/seite.php');
+
+    importMedia();
+
+    $first = "archive/{$page->id}/".bodyImageName('archivtest/bilder/bild eins.jpg');
+    $second = "archive/{$page->id}/".bodyImageName('archivtest/andere/bild-eins.jpg');
+    Storage::disk('public')->assertExists([$first, $second]);
+    expect($first)->not->toBe($second)
+        ->and($page->fresh()->body)->toContain('/storage/'.$first)
+        ->and($page->fresh()->body)->toContain('/storage/'.$second);
+});
+
+it('refuses content images outside public_html', function () {
+    $page = ArchivePage::factory()->create(['body' => '<p>X <img src="../../../../etc/passwd" alt="P" /></p>']);
+    $page->assignLegacyId('file', 'archivtest/seite.php');
+
+    $report = importMedia();
+
+    expect($page->fresh()->body)->not->toContain('<img')
+        ->and(mediaWarnings($report, 'file:archivtest/seite.php'))->toBe(['Datei fehlt: ../../../../etc/passwd'])
+        ->and(Storage::disk('public')->allFiles())->toBe([]);
+});
+
+it('warns about a thumbnail fallback only when the image is created', function () {
+    newsArticle(1037203415);
+
+    importMedia();
+    $second = importMedia();
+
+    expect(collect($second['warnings'])->filter(fn ($w) => str_contains($w['message'], 'nur Vorschaubild')))->toHaveCount(0);
 });
 
 it('creates no new media and no duplicate body images on a second run', function () {
