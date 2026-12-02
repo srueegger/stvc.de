@@ -401,7 +401,9 @@ CREATE TABLE IF NOT EXISTS `artikelkommentare` (
   `unterteilung_id` smallint(6) DEFAULT NULL,
   `artikelindex` int(11) DEFAULT NULL,
   `benutzername` varchar(20) DEFAULT NULL,
+  `email` varchar(255) DEFAULT NULL,
   `kommentar` text DEFAULT NULL,
+  `ip` varchar(16) DEFAULT NULL,
   `angemeldet` char(1) NOT NULL DEFAULT '',
   `erstellungsdatum` int(11) DEFAULT NULL,
   PRIMARY KEY (`id`)

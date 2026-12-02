@@ -19,8 +19,8 @@ return [
 
     // rubriken.id (alt) => serien.id (alt)
     'rubric_series' => [
-        20 => 1, 21 => 1, 24 => 1, 25 => 1, 26 => 1, 27 => 1, 46 => 1, 47 => 1,
-        28 => 5, 29 => 5, 32 => 5, 48 => 5, 49 => 5, 55 => 5,
+        20 => 1, 21 => 1, 23 => 1, 24 => 1, 25 => 1, 26 => 1, 27 => 1, 46 => 1, 47 => 1,
+        28 => 5, 29 => 5, 31 => 5, 32 => 5, 48 => 5, 49 => 5, 55 => 5,
         43 => 3,
         45 => 2,
         52 => 6,
@@ -65,4 +65,9 @@ return [
         'stvc-geschichte' => 'stvc-geschichte',
         'newsletter-archiv' => 'newsletter-archiv',
     ],
+
+    // mediakommentare sind im Altsystem Bildunterschriften (ohne Autor, ohne Datum, medianummer 0 = Titelbild),
+    // keine Leserkommentare; MediaImporter uebernimmt sie als Bildtexte. true = zusaetzlich als versteckte
+    // "Gast"-Kommentare am Artikel bzw. an der Episode importieren.
+    'import_media_comments' => false,
 ];
