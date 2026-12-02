@@ -70,4 +70,59 @@ return [
     // keine Leserkommentare; MediaImporter uebernimmt sie als Bildtexte. true = zusaetzlich als versteckte
     // "Gast"-Kommentare am Artikel bzw. an der Episode importieren.
     'import_media_comments' => false,
+
+    // Weiterleitungsziele (RedirectImporter). Zielangaben: "overview:<home|series|magazine|archive|community|imprint>",
+    // "series:<serien.id alt>", "magazine:<ArticleType>" (/magazin/<typ>), "archive:<Schluessel aus archive_sections>".
+
+    // ressorts.stvc|php?ressortnummer=N (ressortnummer = bereiche.id alt)
+    'ressort_redirects' => [
+        1 => 'overview:home',
+        2 => 'overview:magazine',
+        3 => 'overview:magazine',
+        4 => 'overview:archive',
+        5 => 'overview:home',
+        6 => 'series:1',
+        7 => 'series:5',
+        8 => 'overview:series',
+        9 => 'overview:community',
+        10 => 'overview:home',
+        11 => 'overview:imprint',
+    ],
+
+    // rubriken.stvc|php?rubriknummer=N (rubriken.id alt); fehlende Rubriken fuehren auf das Ziel ihres Bereichs
+    // (ressort_redirects[bereiche_id]).
+    'rubric_redirects' => [
+        // Artikel: Kolumnen-Special, Focuses, Focusserien, Rezensionen, News, altes Newsarchiv, Spiele (Rezensionen)
+        4 => 'magazine:focus', 5 => 'magazine:focus', 6 => 'magazine:focus',
+        7 => 'magazine:review', 8 => 'magazine:review', 11 => 'magazine:review',
+        9 => 'magazine:news', 10 => 'magazine:news',
+        // Dossiers
+        12 => 'archive:technikcenter', 13 => 'archive:kochrezepte', 14 => 'archive:jahresrueckblicke',
+        // Episodenguides, Infos & Facts und Serien-Startrubriken
+        20 => 'series:1', 21 => 'series:1',
+        28 => 'series:5', 29 => 'series:5',
+        33 => 'series:3', 42 => 'series:3', 43 => 'series:3',
+        34 => 'series:2', 44 => 'series:2', 45 => 'series:2',
+        35 => 'series:6', 51 => 'series:6', 52 => 'series:6',
+        53 => 'series:4', 54 => 'series:4',
+        56 => 'series:7', 57 => 'series:7',
+        // Intern
+        39 => 'overview:imprint',
+    ],
+
+    // Fruehere Ordner der Episodenguides (alte .htaccess-Regeln und Links in Altinhalten, gleiche episodennummer):
+    // serien.id (alt) => Ordner, in denen episode_<episodennummer>.php|stvc lag.
+    'episode_aliases' => [
+        1 => ['episoden', 'previews'],
+        2 => ['classic/episoden'],
+        3 => ['tng/episoden'],
+        5 => ['enterprise/episoden', 'enterprise'],
+    ],
+
+    // Basisordner, gegen die relative Links in Altinhalten aufgeloest werden (in dieser Reihenfolge). Die News
+    // wurden im alten "newssystem" geschrieben (newsanzeigen.php?id=..., ../episoden/...).
+    'relative_link_bases' => ['/', '/newssystem/'],
+
+    // Hosts, deren Links als interne Altlinks gelten
+    'legacy_hosts' => ['voyager-center.de', 'www.voyager-center.de', 'voyagercenter.de', 'www.voyagercenter.de', 'stvc.de', 'www.stvc.de'],
 ];

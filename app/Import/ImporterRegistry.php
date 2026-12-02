@@ -11,6 +11,7 @@ use App\Import\Importers\EpisodeImporter;
 use App\Import\Importers\FileArchiveImporter;
 use App\Import\Importers\Importer;
 use App\Import\Importers\MediaImporter;
+use App\Import\Importers\RedirectImporter;
 use App\Import\Importers\ReviewImporter;
 use App\Import\Importers\SeriesImporter;
 use App\Import\Importers\ViewershipImporter;
@@ -40,6 +41,7 @@ class ImporterRegistry
         'files' => FileArchiveImporter::class,
         'media' => MediaImporter::class,
         'comments' => CommentImporter::class,
+        'redirects' => RedirectImporter::class,
     ];
 
     /** @var array<string, class-string<Importer>> */

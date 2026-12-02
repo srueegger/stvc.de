@@ -136,6 +136,22 @@ CREATE TABLE IF NOT EXISTS `struktur_15` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS `struktur_14` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `rubriken_id` smallint(6) DEFAULT NULL,
+  `unterteilung_id` smallint(6) DEFAULT NULL,
+  `episodennummer` mediumint(9) DEFAULT NULL,
+  `titel` varchar(100) DEFAULT NULL,
+  `beschreibung` text DEFAULT NULL,
+  `mitschrift` text DEFAULT NULL,
+  `letzteaktualisierung` int(11) DEFAULT NULL,
+  `letzteaktualisierung_redakteur_id` mediumint(9) DEFAULT NULL,
+  `erstellungsdatum` int(11) DEFAULT NULL,
+  `redakteur_id` mediumint(9) DEFAULT NULL,
+  `aktiv` char(1) DEFAULT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS `struktur_7` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `rubriken_id` smallint(6) DEFAULT NULL,
