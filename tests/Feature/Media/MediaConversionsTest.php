@@ -38,10 +38,14 @@ it('rejects an executable in the gallery', function () {
     $episode->addMedia(UploadedFile::fake()->createWithContent('virus.exe', "MZ\x90\x00\x03\x00\x00\x00"))->toMediaCollection('gallery');
 })->throws(FileUnacceptableForCollection::class);
 
-it('accepts gif images', function () {
+it('accepts gif images without webp conversions so animations survive', function () {
     $episode = Episode::factory()->create();
     $media = $episode->addMedia(UploadedFile::fake()->image('anim.gif', 800, 600))->toMediaCollection('gallery');
-    expect($media->mime_type)->toBe('image/gif');
+    $media = $media->fresh();
+
+    expect($media->mime_type)->toBe('image/gif')
+        ->and($media->generated_conversions)->toBe([])
+        ->and($media->getUrl())->toEndWith('.gif');
 });
 
 it('accepts pdf and zip attachments on archive pages', function () {

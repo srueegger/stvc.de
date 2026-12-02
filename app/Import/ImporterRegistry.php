@@ -9,6 +9,7 @@ use App\Import\Importers\CharacterImporter;
 use App\Import\Importers\EpisodeImporter;
 use App\Import\Importers\FileArchiveImporter;
 use App\Import\Importers\Importer;
+use App\Import\Importers\MediaImporter;
 use App\Import\Importers\ReviewImporter;
 use App\Import\Importers\SeriesImporter;
 use App\Import\Importers\ViewershipImporter;
@@ -36,6 +37,7 @@ class ImporterRegistry
         'reviews' => ReviewImporter::class,
         'archive' => ArchiveImporter::class,
         'files' => FileArchiveImporter::class,
+        'media' => MediaImporter::class,
     ];
 
     /** @var array<string, class-string<Importer>> */
