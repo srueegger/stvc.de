@@ -9,6 +9,7 @@ ddev start                      # legt auch die Test-Datenbank "test" (utf8mb4) 
 ddev composer install
 cp .env.example .env && ddev artisan key:generate
 ddev artisan migrate --seed     # Rollen + Strukturdaten; lokal zusätzlich Demo-Daten
+ddev artisan storage:link       # public/storage -> storage/app/public, sonst liefert der Server keine Bilder aus
 ddev artisan filament:assets    # Filament-Assets veröffentlichen (falls nötig)
 ddev npm install && ddev npm run build   # nur falls Frontend-Assets benötigt werden
 ddev exec ./vendor/bin/pest     # Tests laufen gegen MariaDB (Datenbank "test")
@@ -38,8 +39,10 @@ Statuswechsel laufen immer über den `PublicationWorkflow` und werden im Activit
 ```sh
 ddev artisan stvc:team-member redakteur@example.org "Vorname Nachname" --role=redakteur   # Teammitglied anlegen (Link zum Setzen des Passworts per Mail)
 ddev artisan stvc:publish-scheduled   # geplante Inhalte veröffentlichen, deren Zeit gekommen ist
-ddev artisan queue:work               # Queue-Worker (Suchindex, Mails)
+ddev artisan queue:work               # Queue-Worker (Bildvarianten, Suchindex, Mails)
 ```
+
+Bildvarianten (`thumb`, `card`, `hero` als WebP) entstehen nur über die Queue. Ohne laufenden Worker fehlen sie, und das Backend zeigt keine Vorschaubilder. Fehlende Varianten nachträglich erzeugen: `ddev artisan media-library:regenerate --only-missing` und danach den Worker laufen lassen (z. B. `ddev artisan queue:work --stop-when-empty`).
 
 `stvc:publish-scheduled` läuft über den Laravel-Scheduler; in Produktion muss dafür jede Minute `php artisan schedule:run` per Cron aufgerufen werden. Befehle zur Suche siehe unten (`scout:sync-index-settings`, `scout:import`).
 
@@ -66,10 +69,15 @@ Der Import läuft auf einer Datenbank **ohne Demodaten**: der `DemoSeeder` (läu
 
 ```sh
 ddev artisan migrate:fresh
+ddev artisan queue:clear redis --queue=default   # Aufträge früherer Läufe verweisen auf gelöschte Datensätze
 ddev artisan db:seed --class=RoleSeeder
 ddev artisan db:seed --class=StructureSeeder
 ddev artisan stvc:import --report=storage/logs/import.json   # alle Typen; einzelne: stvc:import authors series ...
+ddev artisan queue:work --stop-when-empty                    # Bildvarianten erzeugen (rund 8'300 Aufträge)
+ddev artisan stvc:team-member <e-mail> "<Name>" --role=admin  # migrate:fresh löscht auch alle Konten
 ```
+
+`migrate:fresh` leert die Queue nicht: Aufträge aus früheren Läufen bleiben in Redis liegen. Ein erneuter Import auf bestehender Datenbank legt dagegen keine neuen Bildaufträge an (bestehende Bilder werden übersprungen).
 
 Wer einzelne Typen mit Bodys importiert (`episodes`, `articles`, `reviews`, `archive`, `files`), bekommt `media` und `redirects` automatisch dazu (Konsolenhinweis), denn diese Importer setzen die Bodys zurück und erst `media` und `redirects` betten Bilder ein und schreiben Links um. `stvc:import articles` läuft also als `articles media redirects`.
 
