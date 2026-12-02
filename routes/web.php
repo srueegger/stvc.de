@@ -1,6 +1,9 @@
 <?php
 
 use App\Http\Controllers\Preview\ArticlePreviewController;
+use App\Http\Controllers\Site\ArchiveIndexController;
+use App\Http\Controllers\Site\ArchivePageController;
+use App\Http\Controllers\Site\ArchiveSectionController;
 use App\Http\Controllers\Site\ArticleController;
 use App\Http\Controllers\Site\CharacterController;
 use App\Http\Controllers\Site\CharacterIndexController;
@@ -51,6 +54,14 @@ Route::get('/magazin/{type}', MagazineController::class)
 Route::get('/magazin/{type}/{year}/{slug}', ArticleController::class)
     ->where(['type' => 'news|kolumnen|rezensionen|specials', 'year' => '[0-9]{4}', 'slug' => '[^/]+'])
     ->name('magazine.article');
+
+Route::get('/archiv', ArchiveIndexController::class)->name('archive.index');
+Route::get('/archiv/{section}', ArchiveSectionController::class)
+    ->where('section', '[a-z0-9-]+')
+    ->name('archive.section');
+Route::get('/archiv/{section}/{page}', ArchivePageController::class)
+    ->where(['section' => '[a-z0-9-]+', 'page' => '[^/]+'])
+    ->name('archive.page');
 
 // Muss die letzte Route bleiben: faengt alle Einzelsegment-Pfade ausser den reservierten ab.
 Route::get('/{page}', PageController::class)
