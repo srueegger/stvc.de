@@ -9,6 +9,7 @@ use App\Models\Article;
 use App\Models\Author;
 use App\Models\Character;
 use App\Models\Episode;
+use App\Models\Season;
 use App\Models\Series;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
@@ -19,6 +20,8 @@ use TypeError;
  * frontend routes implement; redirects and rewritten links point here:
  *
  *   Series        /serien/{series}
+ *   Season        /serien/{series}/staffel-{n}
+ *   Characters    /serien/{series}/charaktere, gallery /serien/{series}/galerie
  *   Episode       /serien/{series}/staffel-{n}/{episode}, without season (films) /serien/{series}/{episode}
  *   Character     /serien/{first series}/charaktere/{character}
  *   Article       /magazin/{news|kolumnen|rezensionen|specials}/{slug_year}/{slug}
@@ -46,6 +49,7 @@ class ContentUrl
     {
         return match (true) {
             $model instanceof Series => '/serien/'.$model->slug,
+            $model instanceof Season => self::for($model->series).'/staffel-'.$model->number,
             $model instanceof Episode => self::episode($model),
             $model instanceof Character => self::character($model),
             $model instanceof Article => self::articleType($model->type).'/'.$model->slug_year.'/'.$model->slug,
@@ -75,6 +79,36 @@ class ContentUrl
             ArticleType::Review => 'rezensionen',
             ArticleType::Special => 'specials',
         };
+    }
+
+    /**
+     * Article type of a magazine segment (inverse of articleType()), e.g. kolumnen => Focus.
+     */
+    public static function typeFromSegment(string $segment): ?ArticleType
+    {
+        foreach (ArticleType::cases() as $type) {
+            if (self::articleType($type) === '/magazin/'.$segment) {
+                return $type;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Character list of a series.
+     */
+    public static function seriesCharacters(Series $series): string
+    {
+        return self::for($series).'/charaktere';
+    }
+
+    /**
+     * Image gallery of a series.
+     */
+    public static function seriesGallery(Series $series): string
+    {
+        return self::for($series).'/galerie';
     }
 
     private static function episode(Episode $episode): string

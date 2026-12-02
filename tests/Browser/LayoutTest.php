@@ -4,10 +4,10 @@ use App\View\PageMeta;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Route;
 
-it('is accessible in both themes', fn () => assertAccessible('/gibt-es-nicht'));
+it('is accessible in both themes', fn () => assertAccessible('/serien/gibt-es-nicht'));
 
 it('loads no third-party resources', function () {
-    $resources = visit('/gibt-es-nicht')->script(<<<'JS'
+    $resources = visit('/serien/gibt-es-nicht')->script(<<<'JS'
         (() => {
             const entries = performance.getEntriesByType('resource');
             return {
@@ -23,19 +23,19 @@ it('loads no third-party resources', function () {
 });
 
 it('remembers the chosen theme', function () {
-    visit('/gibt-es-nicht')->inDarkMode()
+    visit('/serien/gibt-es-nicht')->inDarkMode()
         ->assertAttribute('@theme-toggle', 'aria-label', 'Zum hellen Modus wechseln')
         ->click('@theme-toggle')
         ->assertAttribute(':root', 'data-theme', 'light')
         ->assertAttribute('@theme-toggle', 'aria-label', 'Zum dunklen Modus wechseln')
         ->assertSeeIn('@theme-toggle', 'Dunkel')
-        ->navigate('/gibt-es-nicht')
+        ->navigate('/serien/gibt-es-nicht')
         ->assertAttribute(':root', 'data-theme', 'light')
         ->assertScript('getComputedStyle(document.body).backgroundColor', 'rgb(233, 237, 241)');
 });
 
 it('opens the mobile menu', function () {
-    visit('/gibt-es-nicht')->on()->mobile()
+    visit('/serien/gibt-es-nicht')->on()->mobile()
         ->assertMissing('#site-menu')
         ->assertAttribute('[aria-controls="site-menu"]', 'aria-expanded', 'false')
         ->click('Menü')
@@ -45,13 +45,13 @@ it('opens the mobile menu', function () {
 });
 
 it('shows the navigation without the menu button on wide screens', function () {
-    visit('/gibt-es-nicht')->on()->desktop()
+    visit('/serien/gibt-es-nicht')->on()->desktop()
         ->assertVisible('#site-menu')
         ->assertMissing('[aria-controls="site-menu"]');
 });
 
 it('shows a visible focus ring on the skip link', function (string $mode) {
-    $page = visit('/gibt-es-nicht');
+    $page = visit('/serien/gibt-es-nicht');
     $page = $mode === 'dark' ? $page->inDarkMode() : $page->inLightMode();
 
     $page->keys('html > body', 'Tab')

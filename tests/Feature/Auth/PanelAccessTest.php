@@ -26,7 +26,8 @@ it('forbids users with an unrelated role', function () {
 });
 
 it('has no public registration', function () {
-    $this->get('/register')->assertNotFound();
+    // Kein Formular: unbekannte Pfade ausserhalb der neuen Seite leiten auf die Startseite (Ruling P8).
+    $this->get('/register')->assertRedirect('/');
     $this->post('/register')->assertNotFound();
     $this->get('/admin/register')->assertNotFound();
 });

@@ -1,0 +1,224 @@
+<?php
+
+namespace App\Routing;
+
+use App\Models\Redirect;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Router;
+use Illuminate\Support\Facades\Log;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+
+/**
+ * Fallback before the 404 page: old addresses of the previous site reach a page.
+ *
+ *   1. stored redirect for the normalized path (incl. all parameters)
+ *   2. stored redirect for path + known legacy parameters only (or a directory for index.php & co.)
+ *   3. upper-case variant of an existing page => 301 to the lower-case path
+ *   4. first segment is no prefix of the new site (ruling P8): nearest stored ancestor
+ *      path, else the overview of the legacy folder (stvc.redirects.legacy_folders),
+ *      else the home page – always 302
+ *
+ * Paths below new-site prefixes stay 404.
+ */
+class RedirectResolver
+{
+    /** Legacy query parameters that select content; all others are ignored. */
+    public const KNOWN_PARAMS = ['id', 'ressortnummer', 'rubriknummer'];
+
+    /** File endings of the previous site; index.<ext> falls back to its directory. */
+    public const LEGACY_EXTENSIONS = ['php', 'stvc', 'htm', 'html', 'shtml'];
+
+    /** First path segments that belong to the new site (unknown paths there stay 404). */
+    public const SITE_PREFIXES = ['serien', 'magazin', 'archiv', 'autoren', 'team', 'suche', 'vorschau', 'admin', 'livewire', 'build', 'storage'];
+
+    public function __construct(
+        private readonly ContentResolver $content,
+        private readonly Router $router,
+    ) {}
+
+    public function respond(Request $request): ?RedirectResponse
+    {
+        if (! $request->isMethod('GET') && ! $request->isMethod('HEAD')) {
+            return null;
+        }
+
+        [$rawPath, $rawQuery] = array_pad(explode('?', $request->getRequestUri(), 2), 2, '');
+        $normalized = Redirect::normalizePath(self::decoded($rawPath.($rawQuery === '' ? '' : '?'.$rawQuery)));
+        [$path] = explode('?', $normalized, 2);
+
+        $response = $this->stored($this->candidates($normalized))
+            ?? $this->lowercased($rawPath, $rawQuery);
+
+        if ($response !== null) {
+            return $response;
+        }
+
+        $first = explode('/', ltrim($path, '/'))[0];
+
+        if (in_array($first, self::SITE_PREFIXES, true)) {
+            return null;
+        }
+
+        return $this->stored($this->ancestors($path), status: 302)
+            ?? $this->temporary($this->legacyFolder($first) ?? ContentUrl::overview('home'));
+    }
+
+    /**
+     * Percent-decoded and valid UTF-8 (old links use Latin-1, e.g. %FC for ü); a
+     * literal "%" is re-escaped because normalizePath() decodes once more.
+     */
+    private static function decoded(string $uri): string
+    {
+        $decoded = rawurldecode($uri);
+
+        if (! mb_check_encoding($decoded, 'UTF-8')) {
+            $decoded = mb_convert_encoding($decoded, 'UTF-8', 'ISO-8859-1');
+        }
+
+        return str_replace('%', '%25', $decoded);
+    }
+
+    /**
+     * Lookup keys in order of preference: the full normalized path, then the path
+     * with only the known parameters, then the directory of an index file.
+     *
+     * @return list<string>
+     */
+    private function candidates(string $normalized): array
+    {
+        [$path, $query] = array_pad(explode('?', $normalized, 2), 2, '');
+
+        $known = array_values(array_filter(
+            $query === '' ? [] : explode('&', $query),
+            fn (string $pair) => in_array(explode('=', $pair, 2)[0], self::KNOWN_PARAMS, true),
+        ));
+        $withKnown = fn (string $p) => $known === [] ? $p : $p.'?'.implode('&', $known);
+
+        $candidates = [$normalized, $withKnown($path)];
+
+        $extensions = implode('|', array_map(fn (string $e) => preg_quote($e, '#'), self::LEGACY_EXTENSIONS));
+        if (preg_match("#^(.*)/index\\.(?:{$extensions})$#", $path, $m)) {
+            $directory = $m[1] === '' ? '/' : $m[1];
+            $candidates[] = $withKnown($directory);
+            $candidates[] = $directory;
+        }
+
+        return array_values(array_unique($candidates));
+    }
+
+    /**
+     * Parent paths of $path, nearest first, without "/" itself.
+     *
+     * @return list<string>
+     */
+    private function ancestors(string $path): array
+    {
+        $segments = array_values(array_filter(explode('/', $path), fn (string $s) => $s !== ''));
+        $ancestors = [];
+
+        for ($i = count($segments) - 1; $i >= 1; $i--) {
+            $ancestors[] = '/'.implode('/', array_slice($segments, 0, $i));
+        }
+
+        return $ancestors;
+    }
+
+    /**
+     * Redirect for the first candidate with a stored, safe target.
+     *
+     * @param  list<string>  $candidates
+     * @param  int|null  $status  forced status (ancestor matches are temporary)
+     */
+    private function stored(array $candidates, ?int $status = null): ?RedirectResponse
+    {
+        if ($candidates === []) {
+            return null;
+        }
+
+        $redirects = Redirect::query()->whereIn('from_path', $candidates)->get()->keyBy('from_path');
+
+        foreach ($candidates as $candidate) {
+            $redirect = $redirects->get($candidate);
+
+            if ($redirect === null) {
+                continue;
+            }
+
+            if (! Redirect::isSafeTarget($redirect->to_url)) {
+                Log::warning('Weiterleitung mit unsicherem Ziel ignoriert.', ['id' => $redirect->id, 'from_path' => $redirect->from_path]);
+
+                continue;
+            }
+
+            $this->countHit($redirect);
+
+            return $this->toTarget($redirect->to_url, $status ?? $redirect->status_code);
+        }
+
+        return null;
+    }
+
+    /**
+     * A relative target pointing to content that is not public leads to the nearest
+     * public overview instead (302), so old links never end on a 404.
+     */
+    private function toTarget(string $target, int $status): RedirectResponse
+    {
+        if (str_starts_with($target, '/')) {
+            $model = $this->content->resolve($target);
+
+            if ($model !== null && ! $this->content->isPublic($model)) {
+                return $this->temporary($this->content->fallbackFor($model));
+            }
+        }
+
+        return new RedirectResponse(url($target), $status);
+    }
+
+    private function lowercased(string $rawPath, string $rawQuery): ?RedirectResponse
+    {
+        $path = self::decoded($rawPath);
+        $path = str_replace('%25', '%', $path);
+        $lower = mb_strtolower($path);
+
+        if ($lower === $path) {
+            return null;
+        }
+
+        $target = implode('/', array_map(rawurlencode(...), explode('/', $lower)));
+
+        try {
+            $this->router->getRoutes()->match(Request::create($target, 'GET'));
+        } catch (HttpExceptionInterface) {
+            return null;
+        }
+
+        return new RedirectResponse(url($target.($rawQuery === '' ? '' : '?'.$rawQuery)), 301);
+    }
+
+    private function legacyFolder(string $first): ?string
+    {
+        /** @var array<string, string> $folders */
+        $folders = config('stvc.redirects.legacy_folders', []);
+
+        return $folders[$first] ?? null;
+    }
+
+    private function temporary(string $target): RedirectResponse
+    {
+        return new RedirectResponse(url($target), 302);
+    }
+
+    /**
+     * Query update without model events and without touching updated_at.
+     */
+    private function countHit(Redirect $redirect): void
+    {
+        if (! config('stvc.redirects.count_hits')) {
+            return;
+        }
+
+        Redirect::query()->whereKey($redirect->getKey())->toBase()->increment('hits', 1, ['last_hit_at' => now()]);
+    }
+}

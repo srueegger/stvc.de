@@ -101,6 +101,22 @@ it('rejects redirect targets that are neither http(s) URLs nor absolute paths', 
         ->assertHasFormErrors(['to_url']);
 });
 
+it('validates redirect targets with Redirect::TARGET_PATTERN', function (string $target, bool $valid) {
+    actingAs(User::factory()->withRole('chefredaktion')->create());
+
+    $form = livewire(CreateRedirect::class)
+        ->fillForm(['from_path' => '/a', 'to_url' => $target, 'status_code' => 301])
+        ->call('create');
+
+    $valid ? $form->assertHasNoFormErrors() : $form->assertHasFormErrors(['to_url']);
+    expect(Redirect::isSafeTarget($target))->toBe($valid);
+})->with([
+    ['/\\evil.example', false],
+    ['//evil.example', false],
+    ['/serien', true],
+    ['https://alt.stvc.de/forum', true],
+]);
+
 // --- Comments (ruling 2 + 5) ----------------------------------------------
 
 it('forbids redakteure the comment resource', function () {

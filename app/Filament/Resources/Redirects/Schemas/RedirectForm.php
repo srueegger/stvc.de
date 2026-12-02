@@ -32,7 +32,7 @@ class RedirectForm
                     ->helperText('Absoluter Pfad (z. B. /magazin/news, nicht //…) oder vollständige http(s)-URL')
                     ->required()
                     ->maxLength(2048)
-                    ->regex('#^(https?://\S+|/(?!/)\S*)$#i')
+                    ->regex(Redirect::TARGET_PATTERN)
                     ->columnSpanFull(),
                 Select::make('status_code')
                     ->label('Statuscode')

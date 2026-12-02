@@ -11,8 +11,10 @@ use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\ExpectationFailedException;
 
+// Unbekannte Pfade ausserhalb der neuen Seite leiten auf eine Seite weiter (Ruling P8);
+// 404 gibt es nur unter Praefixen der neuen Seite.
 it('renders the 404 page in the site layout', function () {
-    $this->get('/gibt-es-nicht')->assertNotFound()
+    $this->get('/serien/gibt-es-nicht')->assertNotFound()
         ->assertSee('<html lang="de"', false)
         ->assertSee('Zum Inhalt springen')
         ->assertSee('aria-label="Hauptnavigation"', false)
@@ -32,7 +34,7 @@ it('sets the theme before any stylesheet loads', function () {
         }
     });
 
-    $html = $this->get('/gibt-es-nicht')->getContent();
+    $html = $this->get('/serien/gibt-es-nicht')->getContent();
 
     expect(strpos($html, 'stvc-theme'))->toBeInt()
         ->toBeLessThan(strpos($html, '<!-- vite-assets -->'))
@@ -69,6 +71,9 @@ it('renders the other error pages', function (int $status, string $heading) {
 ]);
 
 it('marks the active navigation entry by path prefix', function () {
+    // /serienguide selbst leitet weiter (Altordner); die 404-Seite unter diesem Pfad direkt rendern.
+    Route::get('/serienguide', fn () => response()->view('errors.404', [], 404));
+
     $this->get('/serienguide')->assertNotFound()
         ->assertDontSee('aria-current="page"', false);
 

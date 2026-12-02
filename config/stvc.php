@@ -23,8 +23,23 @@ return [
     'redirects' => [
         // Treffer gespeicherter Weiterleitungen zaehlen (hits, last_hit_at).
         'count_hits' => true,
-        // Alt-Ordner (erstes Pfadsegment) => neue Uebersicht fuer unbekannte Altpfade (Werte ab Task 3).
-        'legacy_folders' => [],
+        // Alt-Ordner (erstes Pfadsegment, klein) => neue Uebersicht fuer unbekannte Altpfade
+        // ohne gespeicherten Elternpfad (302). Alles uebrige ausserhalb der neuen Seite: Startseite.
+        'legacy_folders' => [
+            'voyager' => '/serien',
+            'enterprise' => '/serien',
+            'tng' => '/serien',
+            'ds9' => '/serien',
+            'classic' => '/serien',
+            'serienguide' => '/serien',
+            'episoden' => '/serien',
+            'previews' => '/serien',
+            'artikel' => '/magazin',
+            'newssystem' => '/magazin',
+            'aktuell' => '/magazin',
+            'dossiers' => '/archiv',
+            'technikcenter' => '/archiv',
+        ],
     ],
 
     // Maximalwerte der Bewertungsskalen je Rezensionstyp.
