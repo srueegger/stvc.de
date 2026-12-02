@@ -42,7 +42,7 @@ beforeEach(function () {
     $this->legacyRow('serien', ['id' => 3, 'titel' => 'Das nächste Jahrhundert']);
     $this->legacyRow('episoden', ['id' => 50, 'serien_id' => 1, 'staffelnummer' => 1, 'episodennummer' => 5, 'titel' => 'Die Wolke']);
     $this->legacyRow('episoden', ['id' => 60, 'serien_id' => 3, 'staffelnummer' => 1, 'episodennummer' => 0, 'titel' => 'Der Mächtige']);
-    runImport('series', 'episodes')->assertSuccessful();
+    runImportersOnly(['series', 'episodes'], storage_path('framework/testing/redirect-setup.json'));
 });
 
 function redirectTarget(string $old): ?string

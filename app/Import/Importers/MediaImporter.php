@@ -93,10 +93,17 @@ class MediaImporter extends Importer
 
         if ($locator === null) {
             $report->skipped($this->key(), 'no_public_html');
-
-            return;
+        } else {
+            $this->importFiles($locator);
         }
 
+        // Needs no legacy files: also runs without public_html.
+        $this->removeVideoPlaceholders(Article::class, 'articles');
+        $this->removeVideoPlaceholders(ArchivePage::class, 'archive_pages');
+    }
+
+    private function importFiles(LegacyMediaLocator $locator): void
+    {
         $this->locator = $locator;
         $this->rubrics = new LegacyRubrics;
         $this->captions = null;
@@ -109,26 +116,36 @@ class MediaImporter extends Importer
         $this->importEpisodeGalleries();
         $this->importSeriesGalleries();
         $this->importFilePageImages();
-        $this->removeVideoPlaceholders(Article::class, 'articles');
-        $this->removeVideoPlaceholders(ArchivePage::class, 'archive_pages');
 
         foreach ($this->locator->unclaimed() as $folder => $count) {
-            $report->warn($this->key(), $folder, "{$count} Bilddatei(en) ohne zugehoerigen Datensatz, nicht importiert");
+            $this->report->warn($this->key(), $folder, "{$count} Bilddatei(en) ohne zugehoerigen Datensatz, nicht importiert");
+        }
+    }
+
+    /**
+     * Runs the work of one record; an exception is reported as error of $ref and the run continues.
+     */
+    private function isolated(string $ref, callable $work): void
+    {
+        try {
+            $work();
+        } catch (Throwable $e) {
+            $this->report->error($this->key(), $ref, $e);
         }
     }
 
     private function importArticles(): void
     {
         foreach ($this->legacy()->table('struktur_17')->select(['id', 'rubriken_id', 'erstellungsdatum'])->lazyById() as $row) {
-            $this->recordMedia(Article::class, ArticleImporter::NEWS_SOURCE, "struktur_17:{$row->id}", $row->id, (int) ($row->rubriken_id ?: self::NEWS_RUBRIC), $row->erstellungsdatum, 'articles');
+            $this->isolated("struktur_17:{$row->id}", fn () => $this->recordMedia(Article::class, ArticleImporter::NEWS_SOURCE, "struktur_17:{$row->id}", $row->id, (int) ($row->rubriken_id ?: self::NEWS_RUBRIC), $row->erstellungsdatum, 'articles'));
         }
 
         foreach ($this->legacy()->table('struktur_5')->select(['id', 'rubriken_id'])->whereIn('rubriken_id', self::FOCUS_RUBRICS)->lazyById() as $row) {
-            $this->recordMedia(Article::class, ArticleImporter::FOCUS_SOURCE, "struktur_5:{$row->id}", $row->id, (int) $row->rubriken_id, $row->id, 'articles');
+            $this->isolated("struktur_5:{$row->id}", fn () => $this->recordMedia(Article::class, ArticleImporter::FOCUS_SOURCE, "struktur_5:{$row->id}", $row->id, (int) $row->rubriken_id, $row->id, 'articles'));
         }
 
         foreach ($this->legacy()->table('struktur_6')->select(['id'])->lazyById() as $row) {
-            $this->recordMedia(Article::class, ArticleImporter::PART_SOURCE, "struktur_6:{$row->id}", $row->id, self::PART_RUBRIC, $row->id, 'articles');
+            $this->isolated("struktur_6:{$row->id}", fn () => $this->recordMedia(Article::class, ArticleImporter::PART_SOURCE, "struktur_6:{$row->id}", $row->id, self::PART_RUBRIC, $row->id, 'articles'));
         }
 
         foreach ([
@@ -140,7 +157,7 @@ class MediaImporter extends Importer
 
             foreach ($this->legacy()->table($table)->select($columns)->lazyById() as $row) {
                 $rowRubric = $hasRubricColumn && (int) $row->rubriken_id > 0 ? (int) $row->rubriken_id : $rubric;
-                $this->recordMedia(Article::class, $source, "{$table}:{$row->id}", $row->id, $rowRubric, $row->id, 'articles');
+                $this->isolated("{$table}:{$row->id}", fn () => $this->recordMedia(Article::class, $source, "{$table}:{$row->id}", $row->id, $rowRubric, $row->id, 'articles'));
             }
         }
     }
@@ -148,18 +165,18 @@ class MediaImporter extends Importer
     private function importArchivePages(): void
     {
         foreach ($this->legacy()->table('struktur_5')->select(['id'])->where('rubriken_id', self::TECH_RUBRIC)->lazyById() as $row) {
-            $this->recordMedia(ArchivePage::class, ArchiveImporter::TECH_SOURCE, "struktur_5:{$row->id}", $row->id, self::TECH_RUBRIC, $row->id, 'archive');
+            $this->isolated("struktur_5:{$row->id}", fn () => $this->recordMedia(ArchivePage::class, ArchiveImporter::TECH_SOURCE, "struktur_5:{$row->id}", $row->id, self::TECH_RUBRIC, $row->id, 'archive'));
         }
 
         foreach ($this->legacy()->table('struktur_11')->select(['id', 'rubriken_id'])->lazyById() as $row) {
-            $this->recordMedia(ArchivePage::class, ArchiveImporter::RECIPE_SOURCE, "struktur_11:{$row->id}", $row->id, (int) ($row->rubriken_id ?: self::RECIPE_RUBRIC), $row->id, 'archive');
+            $this->isolated("struktur_11:{$row->id}", fn () => $this->recordMedia(ArchivePage::class, ArchiveImporter::RECIPE_SOURCE, "struktur_11:{$row->id}", $row->id, (int) ($row->rubriken_id ?: self::RECIPE_RUBRIC), $row->id, 'archive'));
         }
     }
 
     private function importCharacters(): void
     {
         foreach ($this->legacy()->table('struktur_7')->select(['id', 'rubriken_id'])->lazyById() as $row) {
-            $this->recordMedia(Character::class, CharacterImporter::SOURCE, "struktur_7:{$row->id}", $row->id, (int) $row->rubriken_id, $row->id, null);
+            $this->isolated("struktur_7:{$row->id}", fn () => $this->recordMedia(Character::class, CharacterImporter::SOURCE, "struktur_7:{$row->id}", $row->id, (int) $row->rubriken_id, $row->id, null));
         }
     }
 
@@ -195,7 +212,7 @@ class MediaImporter extends Importer
             }
 
             $seen[$rubric][$number] = true;
-            $this->recordMedia(Episode::class, EpisodeImporter::SOURCE, "episoden:{$row->id}", $row->id, $rubric, $number, null);
+            $this->isolated("episoden:{$row->id}", fn () => $this->recordMedia(Episode::class, EpisodeImporter::SOURCE, "episoden:{$row->id}", $row->id, $rubric, $number, null));
         }
     }
 
@@ -221,9 +238,11 @@ class MediaImporter extends Importer
                 continue;
             }
 
-            foreach ($images as $path) {
-                $this->attach($episode, 'gallery', $path, $ref);
-            }
+            $this->isolated($ref, function () use ($images, $episode, $ref) {
+                foreach ($images as $path) {
+                    $this->attach($episode, 'gallery', $path, $ref);
+                }
+            });
         }
     }
 
@@ -261,10 +280,13 @@ class MediaImporter extends Importer
                 }
 
                 $caption = LegacyText::plain($row->bezeichnung);
+                $this->warnRemovedEmails($this->report, $ref);
 
-                foreach ($images as $path) {
-                    $this->attach($series, 'gallery', $path, $ref, ['caption' => $caption, 'category' => $category]);
-                }
+                $this->isolated($ref, function () use ($images, $series, $ref, $caption, $category) {
+                    foreach ($images as $path) {
+                        $this->attach($series, 'gallery', $path, $ref, ['caption' => $caption, 'category' => $category]);
+                    }
+                });
             }
         }
     }
@@ -281,11 +303,13 @@ class MediaImporter extends Importer
             ->lazyById();
 
         foreach ($mappings as $mapping) {
-            $page = ArchivePage::query()->find($mapping->model_id);
+            $this->isolated(FileArchiveImporter::SOURCE.':'.$mapping->legacy_id, function () use ($mapping) {
+                $page = ArchivePage::query()->find($mapping->model_id);
 
-            if ($page !== null && str_contains(strtolower((string) $page->body), '<img')) {
-                $this->rewriteContentImages($page, (string) $mapping->legacy_id);
-            }
+                if ($page !== null && str_contains(strtolower((string) $page->body), '<img')) {
+                    $this->rewriteContentImages($page, (string) $mapping->legacy_id);
+                }
+            });
         }
     }
 
@@ -581,18 +605,22 @@ class MediaImporter extends Importer
     private function removeVideoPlaceholders(string $modelClass, string $refPrefix): void
     {
         foreach ($modelClass::query()->where('body', 'like', '%{media}%')->lazyById() as $model) {
-            $original = (string) $model->body;
-            $body = (string) preg_replace_callback(self::VIDEO_PLACEHOLDER, function (array $match) use ($model, $refPrefix): string {
-                $target = trim(html_entity_decode(strip_tags($match[1]), ENT_QUOTES | ENT_HTML5));
-                $this->report->warn($this->key(), "{$refPrefix}:{$model->getKey()}", 'Video-Platzhalter entfernt (Videos werden nicht importiert): '.mb_substr($target, 0, 200));
+            $ref = "{$refPrefix}:{$model->getKey()}";
 
-                return '';
-            }, $original);
+            $this->isolated($ref, function () use ($model, $ref) {
+                $original = (string) $model->body;
+                $body = (string) preg_replace_callback(self::VIDEO_PLACEHOLDER, function (array $match) use ($ref): string {
+                    $target = trim(html_entity_decode(strip_tags($match[1]), ENT_QUOTES | ENT_HTML5));
+                    $this->report->warn($this->key(), $ref, 'Video-Platzhalter entfernt (Videos werden nicht importiert): '.mb_substr($target, 0, 200));
 
-            if ($body !== $original) {
-                $model->body = $body;
-                $model->save();
-            }
+                    return '';
+                }, $original);
+
+                if ($body !== $original) {
+                    $model->body = $body;
+                    $model->save();
+                }
+            });
         }
     }
 
@@ -629,8 +657,11 @@ class MediaImporter extends Importer
         if ($this->captions === null) {
             $this->captions = [];
 
-            foreach ($this->legacy()->table('mediakommentare')->orderBy('id')->cursor() as $row) {
+            $columns = ['id', 'rubriken_id', 'artikelindex', 'medianummer', 'kommentar'];
+
+            foreach ($this->legacy()->table('mediakommentare')->select($columns)->orderBy('id')->cursor() as $row) {
                 $caption = LegacyText::plain($row->kommentar);
+                $this->warnRemovedEmails($this->report, "mediakommentare:{$row->id}");
 
                 if ($caption !== null && trim($caption) !== '' && $row->artikelindex !== null && $row->medianummer !== null) {
                     $this->captions[(int) $row->rubriken_id][(int) $row->artikelindex][(int) $row->medianummer] = trim($caption);

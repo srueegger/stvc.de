@@ -398,7 +398,7 @@ class RedirectImporter extends Importer
             $target = ContentUrl::for($model);
         } catch (InvalidArgumentException|TypeError $e) {
             // TypeError: a relation ContentUrl needs (series, section, ...) is missing.
-            $this->report->warn($this->key(), $ref, $e instanceof TypeError ? 'Ziel ohne noetige Relation, keine Weiterleitung' : $e->getMessage());
+            $this->report->warn($this->key(), $ref, $e instanceof TypeError ? 'Ziel ohne noetige Relation, keine Weiterleitung ('.$e->getMessage().')' : $e->getMessage());
 
             return;
         }

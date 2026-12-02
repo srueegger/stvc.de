@@ -25,6 +25,17 @@ class ImportLegacy extends Command
      */
     private const SEARCHABLE = [Episode::class, Article::class, ArchivePage::class, Character::class];
 
+    /**
+     * Importers that rewrite bodies; images and links in them are only restored by
+     * the importers in FOLLOW_UPS, which therefore always run with them (ruling AE).
+     *
+     * @var list<string>
+     */
+    private const BODY_OWNERS = ['episodes', 'articles', 'reviews', 'archive', 'files'];
+
+    /** @var list<string> */
+    private const FOLLOW_UPS = ['media', 'redirects'];
+
     /** Number of warning groups shown in the console summary. */
     private const SUMMARY_LIMIT = 10;
 
@@ -45,6 +56,15 @@ class ImportLegacy extends Command
                 $this->error("Der Importer '{$key}' ist noch nicht implementiert.");
 
                 return self::FAILURE;
+            }
+        }
+
+        if (array_intersect($keys, self::BODY_OWNERS) !== []) {
+            $added = array_values(array_diff(array_filter(self::FOLLOW_UPS, fn (string $k) => isset($map[$k])), $keys));
+
+            if ($added !== []) {
+                $keys = [...$keys, ...$added];
+                $this->info('Inhalte werden neu geschrieben, daher laufen auch: '.implode(', ', $added));
             }
         }
 

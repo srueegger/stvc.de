@@ -330,3 +330,42 @@ it('counts re-embedding an already copied body image as updated, not created', f
         ->and($report['counts']['media']['updated'])->toBe(1)
         ->and($article->fresh()->body)->toBe($body);
 });
+
+it('reports a failing record as error and continues with the next records and importers', function () {
+    $broken = newsArticle(1037203414);
+    $video = newsArticle(1037203400, ['body' => '<p>Seht: {media}http://example.org/v1{.media}</p>']);
+    $video->assignLegacyId('stvcwebsite.struktur_17.index', 1037203400);
+    $this->legacyRow('artikelkommentare', [
+        'rubriken_id' => 9, 'unterteilung_id' => 1, 'artikelindex' => 1037203400,
+        'benutzername' => 'Tester', 'kommentar' => 'Schoen', 'angemeldet' => '0', 'erstellungsdatum' => 1060000000,
+    ]);
+    Article::saving(function (Article $article) use ($broken) {
+        if ($article->id === $broken->id) {
+            throw new RuntimeException('Speichern fehlgeschlagen');
+        }
+    });
+
+    $path = storage_path('framework/testing/media-error.json');
+    @mkdir(dirname($path), 0777, true);
+    @unlink($path);
+    $this->artisan('stvc:import', ['types' => ['media', 'comments'], '--report' => $path, '--no-reindex' => true])->assertSuccessful();
+    $report = json_decode(file_get_contents($path), true);
+
+    expect($report['counts']['media']['errors'])->toBe(1)
+        ->and($report['errors'][0]['legacy_ref'])->toBe('struktur_17:'.$broken->legacyIds()->value('legacy_id'))
+        ->and($report['errors'][0]['message'])->toContain('Speichern fehlgeschlagen')
+        ->and($broken->fresh()->body)->toBe('<p>Text</p>')
+        ->and($video->fresh()->body)->toBe('<p>Seht: </p>')
+        ->and($report['counts']['comments']['created'])->toBe(1);
+});
+
+it('removes video placeholders also when public_html is not configured', function () {
+    config(['stvc.legacy.public_html' => null]);
+    $news = newsArticle(1037203400, ['body' => '<p>Seht: {media}http://example.org/v1{.media}</p>']);
+
+    $report = importMedia();
+
+    expect($news->fresh()->body)->toBe('<p>Seht: </p>')
+        ->and(collect($report['skip_reasons'])->firstWhere('reason', 'no_public_html')['count'])->toBe(1)
+        ->and(mediaWarnings($report, "articles:{$news->id}"))->toHaveCount(1);
+});

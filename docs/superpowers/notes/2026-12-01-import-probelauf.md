@@ -12,14 +12,15 @@ ddev artisan db:seed --class=RoleSeeder
 ddev artisan db:seed --class=StructureSeeder      # bewusst ohne DemoSeeder (Ruling AD)
 ddev artisan stvc:import --report=storage/logs/import-probelauf.json
 ddev artisan stvc:import --report=storage/logs/import-probelauf-2.json   # zweiter Lauf
+# Schlussrunde (02.12.2026): storage/app/public vorher geleert, beide Läufe mit --no-reindex
 ```
 
 `migrate:fresh --seed` aus dem Plan wurde bewusst nicht verwendet: mit `APP_ENV=local` läuft dort der `DemoSeeder`, dessen Demo-Serien echte Serien doppeln (`farscape-2`). Das steht jetzt im README.
 
 | Lauf | Dauer (inkl. Suchindex) | Exit-Code | Fehler |
 |---|---|---|---|
-| 1 (leere DB) | 23 s | 0 | 0 |
-| 2 (Wiederholung) | 10 s | 0 | 0 |
+| 1 (leere DB) | 23 s (Schlussrunde ohne Suchindex: 27 s) | 0 | 0 |
+| 2 (Wiederholung) | 10 s (Schlussrunde: 10 s) | 0 | 0 |
 
 Der Probelauf wurde nach den Korrekturen unten vollständig auf frischer DB wiederholt. Alle Zahlen hier stammen aus diesem letzten Durchgang.
 
@@ -29,21 +30,21 @@ Der Probelauf wurde nach den Korrekturen unten vollständig auf frischer DB wied
 |---|---|---|---|---|
 | authors | 78 | 0 | 0 | 0 |
 | series | 7 | 0 | 0 | 0 |
-| episodes | 806 | 0 | 0 | 0 |
+| episodes | 806 | 0 | 0 | 7 |
 | viewerships | 1'170 | 0 | 88 | 464 |
 | characters | 17 | 0 | 0 | 0 |
-| articles | 2'870 | 0 | 0 | 27 |
+| articles | 2'870 | 0 | 0 | 64 |
 | reviews | 77 | 0 | 0 | 0 |
 | archive | 41 | 0 | 0 | 0 |
 | files | 86 | 1 | 27 | 89 |
-| media | 8'290 | 441 | 895 | 87 |
+| media | 8'731 | 0 | 895 | 87 |
 | comments | 2'778 | 0 | 41 | 5 |
 | redirects | 16'751 | 0 | 30 | 8 |
 | redirect_links | 0 | 489 | 0 | 0 |
 
 Kennzahl: 1'339 interne Links in 489 Datensätzen umgeschrieben.
 
-Zu `media`: Die 441 „aktualisiert“ sind Inhaltsbilder, deren Datei aus früheren lokalen Läufen schon auf der Disk lag. Das lokale `storage/app/public` konnte vor dem Lauf nicht geleert werden. Auf einer sauberen Disk zählen sie als angelegt (8'731).
+Zu `media`: 8'731 angelegt = 8'291 Media plus 440 kopierte Inhaltsbilder. In einer früheren Fassung dieser Notiz standen 8'290 angelegt und 441 „aktualisiert“. Das war ein Artefakt des lokalen Probelaufs: `storage/app/public` war von früheren Läufen nicht geleert, die Inhaltsbilder lagen schon auf der Disk und zählten deshalb als „aktualisiert“. Für den letzten Durchgang (Schlussrunde, unten) wurde die Disk vorher geleert.
 
 ## Soll-Mengen (Spec §3) gegen Ergebnis
 
@@ -67,7 +68,7 @@ Zu `media`: Die 441 „aktualisiert“ sind Inhaltsbilder, deren Datei aus früh
 
 ## Warnungen nach Ursache (Top 10, Lauf 1)
 
-680 Warnungen insgesamt, 0 Fehler. Die Konsole zeigt die Gruppen jetzt direkt. Der Bericht enthält weiter jede Warnung einzeln und zusätzlich `warning_summary`.
+724 Warnungen insgesamt, 0 Fehler (Schlussrunde mit E-Mail-Bereinigung in allen Importern; vorher 680). Die Konsole zeigt die Gruppen jetzt direkt. Der Bericht enthält weiter jede Warnung einzeln und zusätzlich `warning_summary`.
 
 | # | Typ | Anzahl | Ursache | Bewertung |
 |---|---|---|---|---|
@@ -78,11 +79,25 @@ Zu `media`: Die 441 „aktualisiert“ sind Inhaltsbilder, deren Datei aus früh
 | 5 | files | 33 | Inhaltsbild einer Dateiseite (Hinweis für Medienimport) | Ruling W, Bilder werden kopiert |
 | 6 | media | 30 | nur Vorschaubild vorhanden | Original fehlt im Backup |
 | 7 | articles | 27 | Quellen-URL ohne http(s) | nicht übernommen, gewollt |
+| – | articles / episodes / comments | 37 / 7 / 4 | E-Mail-Adressen/mailto aus Texten entfernt (je Datensatz eine Warnung mit Anzahl) | Ruling AF, gewollt |
 | 8 | redirects | 8 | alte Dateien ohne Weiterleitungsziel (je Ordner) | Downloads und Promos ohne Episode (130 Dateien) |
 | 9 | files | 6 | kein Datum bekannt, Ersatzdatum | Ruling V |
 | 10 | files | 4 | Dateityp nicht unterstützt (.HTM/.txt/.pp4) | Ruling X |
 
 Übrige (je ≤ 4): E-Mail aus Kommentaren entfernt (4), ungültiges Ausstrahlungsdatum (3), Bilddateien ohne Datensatz (3 Ordner), weitere abgeschnittene Quotenwerte (4), Dateien ohne Inhalt (2), nicht kopierbare Bilddateien (2), fehlende Bilddatei (1), Kommentar ohne Ziel (1), Jahresseite fehlt (1).
+
+## E-Mail-Bereinigung (Schlussrunde, Ruling AF)
+
+`LegacyText::stripEmails()` entfernt Adressen (auch mit kodiertem `@`: `&#64;`, `&#x40;`, `%40`, `&commat;`) und löst mailto-Links auf (Linktext bleibt, ausser er ist selbst eine Adresse). `LegacyText::plain()`/`html()` wenden es auf alle importierten Texte an, `LegacyHtmlPage` nutzt denselben Helfer. Jeder Importer warnt pro Datensatz mit der Anzahl.
+
+| Typ | Datensätze mit Warnung | entfernte Adressen/Links |
+|---|---|---|
+| articles | 37 | 51 |
+| episodes | 7 | 7 |
+| comments | 4 | 5 |
+| files (Dateiseiten) | 43 | 184 |
+
+Prüfung nach dem Lauf über alle Text-/JSON-Spalten von Artikeln, Episoden, Charakteren, Archivseiten, Kommentaren, Serien, Staffeln, Artikelserien, Autoren, Tags und Media: **0 Treffer** für das Adressmuster (roh und nach Entity-Dekodierung), **0 Treffer** für `mailto:`, `&#x40;` und `%40`. Übrig bleiben 17 Felder mit einem `@`, das keine Adresse ist (8 Kommentare mit Antworten wie „@Name“, 7 Artikel/1 Archivseite mit Social-Media-Handles oder Namen wie „X@Y“ ohne Domain, 1 Quellenname); im Rich Text speichert der Sanitizer es als `&#64;`.
 
 ## Prüfung auf Kodierungsreste
 
@@ -124,7 +139,7 @@ Vergleich mit www.voyager-center.de, eine Anfrage pro Seite. Die alte URL stammt
 ## Zweiter Lauf
 
 - Alle Zähler `created = 0`, 0 Fehler.
-- Media: 8'291 vor und nach dem Lauf, also keine neuen Media. Inhaltsbilder werden nicht neu kopiert.
+- Media: 8'291 vor und nach dem Lauf, also keine neuen Media. Inhaltsbilder werden nicht neu kopiert (441 „aktualisiert“ = erneut eingebettet).
 - Weiterleitungen: 16'751 vor und nach dem Lauf, 0 angelegt, 0 geändert. Die Menge (from/to/status) ist identisch (Prüfsumme).
 - Inhalte: Die Prüfsummen über Titel und Bodys aller Artikel, die Episodentexte und die Archivseiten sind nach dem zweiten Lauf identisch.
 - Bekanntes Rauschen: Der zweite Volllauf meldet trotzdem „aktualisiert“ (Artikel 544, Rezensionen 41, Archiv 9, Dateiseiten 13, Episoden 4, Media 441, redirect_links 489). Der Grund: Die Importer setzen Bodys auf den Altstand zurück, danach betten Medien- und Weiterleitungsimport Bilder und Links wieder ein. Der Endstand ist gleich, nur `updated_at` ändert sich. Das ist eine Folge der Migrationssemantik (Ruling N, README).
@@ -161,4 +176,5 @@ Aus dem Review von Task 11 übernommen:
 5. Tabellen-Codes (`{t}/{sp}/{ze}`, Warp-Tabelle u. ä.) werden zu Zeilen mit „ | “-Trennung. Echte Tabellen sind im Rich Text nicht erlaubt.
 6. Die Einleitungstexte der Jahresrückblick-Indexseiten 2000/2001 fehlen (bekannt aus Task 8, Ruling U).
 7. 3 Links mit `sitzungsid` in einer News bleiben unverändert. Sie zeigen auf News, die es in der Alt-DB nicht mehr gibt (kein Ziel).
-8. Aus Task 10, noch offen für die Schlussrunde: explizite Spaltenliste beim Lesen der Kommentare, Rubrik-20-Fallback, Moderationsstatus nur beim Anlegen setzen.
+8. Aus Task 10: explizite Spaltenliste beim Lesen der Kommentare und Moderationsstatus nur beim Anlegen sind in der Schlussrunde erledigt. Rubrik-20-Fallback unverändert.
+9. Gezielte Läufe von Body-Typen (`episodes`, `articles`, `reviews`, `archive`, `files`) ziehen jetzt automatisch `media` und `redirects` nach (Ruling AE, README).

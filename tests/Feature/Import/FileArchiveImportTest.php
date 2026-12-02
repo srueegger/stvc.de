@@ -26,7 +26,8 @@ function legacyFixturePath(string $relative = ''): string
 }
 
 /**
- * Runs the given import keys and returns the decoded report.
+ * Runs the given importers (without the command's follow-ups media/redirects) and
+ * returns the decoded report.
  *
  * @return array<string, mixed>
  */
@@ -35,9 +36,8 @@ function importFiles(string ...$keys): array
     $path = storage_path('framework/testing/file-import.json');
     @mkdir(dirname($path), 0777, true);
     @unlink($path);
-    test()->artisan('stvc:import', ['types' => $keys ?: ['files'], '--report' => $path, '--no-reindex' => true])->assertSuccessful();
 
-    return json_decode(file_get_contents($path), true);
+    return runImportersOnly($keys ?: ['files'], $path);
 }
 
 function filePage(string $relative): ?ArchivePage

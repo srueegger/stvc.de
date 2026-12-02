@@ -68,12 +68,14 @@ Der Import läuft auf einer Datenbank **ohne Demodaten**: der `DemoSeeder` (läu
 ddev artisan migrate:fresh
 ddev artisan db:seed --class=RoleSeeder
 ddev artisan db:seed --class=StructureSeeder
-ddev artisan stvc:import --report=storage/logs/import.json   # alle Typen; einzelne: stvc:import articles media ...
+ddev artisan stvc:import --report=storage/logs/import.json   # alle Typen; einzelne: stvc:import authors series ...
 ```
+
+Wer einzelne Typen mit Bodys importiert (`episodes`, `articles`, `reviews`, `archive`, `files`), bekommt `media` und `redirects` automatisch dazu (Konsolenhinweis), denn diese Importer setzen die Bodys zurück und erst `media` und `redirects` betten Bilder ein und schreiben Links um. `stvc:import articles` läuft also als `articles media redirects`.
 
 Der Bericht (JSON) enthält Zähler, Skip-Gründe, Kennzahlen (z. B. umgeschriebene Links), alle Warnungen einzeln und eine nach Ursache gruppierte Übersicht; die Konsole zeigt die zehn häufigsten Warnungsgruppen.
 
-**Achtung, Migrationssemantik:** `stvc:import` überschreibt Inhalte und Status der importierten Datensätze mit dem Stand der Altdaten (Texte, Titel, Veröffentlichungsstatus, Bodys samt eingebetteten Bildern und umgeschriebenen Links). Sobald die Redaktion im Backend arbeitet, darf der Import **nicht mehr vollständig** laufen, sonst gehen Änderungen verloren. Danach höchstens gezielt einzelne Typen (`stvc:import <typ>`), und nur bewusst, wenn klar ist, welche Datensätze dabei überschrieben werden. Ein zweiter Volllauf direkt nach dem ersten legt nichts neu an, setzt aber Bodys zurück und bettet Bilder und Links erneut ein (Zähler „aktualisiert“, Endstand identisch).
+**Achtung, Migrationssemantik:** `stvc:import` überschreibt Inhalte und Status der importierten Datensätze mit dem Stand der Altdaten (Texte, Titel, Veröffentlichungsstatus, Bodys samt eingebetteten Bildern und umgeschriebenen Links). Sobald die Redaktion im Backend arbeitet, darf der Import **nicht mehr vollständig** laufen, sonst gehen Änderungen verloren. Danach höchstens gezielt einzelne Typen (`stvc:import <typ>`, bei Body-Typen samt `media` und `redirects`, s. o.), und nur bewusst, wenn klar ist, welche Datensätze dabei überschrieben werden. Ein zweiter Volllauf direkt nach dem ersten legt nichts neu an, setzt aber Bodys zurück und bettet Bilder und Links erneut ein (Zähler „aktualisiert“, Endstand identisch).
 
 Dienste: MariaDB 11.4, Redis (Cache/Queue), Meilisearch (`http://meilisearch:7700`).
 

@@ -3,6 +3,7 @@
 use App\Import\ImporterRegistry;
 use App\Import\Importers\Importer;
 use App\Import\ImportReport;
+use App\Import\Legacy\LegacyText;
 use App\Import\SkipRecord;
 use App\Import\UpsertResult;
 use App\Import\UpsertStatus;
@@ -379,5 +380,47 @@ it('groups repetitive warnings in the summary and keeps every entry in the repor
     $data = json_decode(file_get_contents($path), true);
     expect($data['warnings'])->toHaveCount(8)
         ->and($data['warning_summary'][0])->toBe(['type' => 'viewerships', 'message' => 'marktanteil auf # abgeschnitten, ohne Wert importiert', 'count' => 5]);
+    @unlink($path);
+});
+
+it('adds media and redirects in registry order when a body-owning type is requested', function () {
+    $ran = [];
+
+    foreach (['authors', 'articles', 'media', 'comments', 'redirects'] as $key) {
+        registerImporter($key, function () use (&$ran, $key) {
+            $ran[] = $key;
+        });
+    }
+
+    test()->artisan('stvc:import', ['types' => ['redirects', 'articles'], '--no-reindex' => true])
+        ->expectsOutputToContain('Inhalte werden neu geschrieben, daher laufen auch: media')
+        ->assertSuccessful();
+
+    expect($ran)->toBe(['articles', 'media', 'redirects']);
+
+    $ran = [];
+    test()->artisan('stvc:import', ['types' => ['authors', 'comments'], '--no-reindex' => true])
+        ->doesntExpectOutputToContain('Inhalte werden neu geschrieben')
+        ->assertSuccessful();
+
+    expect($ran)->toBe(['authors', 'comments']);
+});
+
+it('warns per record with the number of e-mail addresses LegacyText removed', function () {
+    registerImporter('authors', function () {
+        $this->up(Author::class, 1, function (Author $a) {
+            $a->fill(['name' => LegacyText::plain('Anna anna%40example.org').LegacyText::plain('b%26%2364%3Bexample.org')]);
+        });
+        $this->up(Author::class, 2, fn (Author $a) => $a->fill(['name' => (string) LegacyText::plain('Bert')]));
+    });
+    $path = storage_path('framework/testing/report-emails.json');
+
+    importWithReport(['authors'], $path, ['--no-reindex' => true])->assertSuccessful();
+
+    $warnings = collect(reportData($path)['warnings']);
+
+    expect(Author::query()->orderBy('id')->pluck('name')->all())->toBe(['Anna', 'Bert'])
+        ->and($warnings)->toHaveCount(1)
+        ->and($warnings[0])->toBe(['type' => 'authors', 'legacy_ref' => 'test:1', 'message' => '2 E-Mail-Adresse(n)/mailto-Link(s) entfernt']);
     @unlink($path);
 });
