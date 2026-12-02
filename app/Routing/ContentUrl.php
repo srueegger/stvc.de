@@ -114,6 +114,27 @@ class ContentUrl
         return self::for($series).'/galerie';
     }
 
+    /**
+     * Character page below a given series.
+     */
+    public static function characterIn(Character $character, Series $series): string
+    {
+        return self::for($series)."/charaktere/{$character->slug}";
+    }
+
+    /**
+     * Canonical URL of a character: below its first VISIBLE series, or null when
+     * there is none (then the character has no public page).
+     */
+    public static function canonicalCharacter(Character $character): ?string
+    {
+        $series = $character->relationLoaded('series')
+            ? $character->series->where('is_visible', true)->sortBy([['sort', 'asc'], ['id', 'asc']])->first()
+            : $character->series()->visible()->orderBy('series.id')->first();
+
+        return $series === null ? null : self::characterIn($character, $series);
+    }
+
     private static function episode(Episode $episode): string
     {
         $base = self::for($episode->series);

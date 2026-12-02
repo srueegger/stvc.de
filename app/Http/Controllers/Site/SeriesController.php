@@ -39,7 +39,7 @@ class SeriesController
             'films' => $films,
             'publishedEpisodeCount' => $seasons->sum('published_episodes_count') + $films->count(),
             'characters' => $model->characters()->published()
-                ->reorder()->orderBy('characters.sort')->orderBy('characters.name')->orderBy('characters.id')
+                ->with('series')->reorder()->orderBy('characters.sort')->orderBy('characters.name')->orderBy('characters.id')
                 ->limit(8)->get(),
             'galleryImages' => $gallery()->limit(12)->get(),
             'galleryCount' => $gallery()->count(),

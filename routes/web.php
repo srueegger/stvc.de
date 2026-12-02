@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\Preview\ArticlePreviewController;
+use App\Http\Controllers\Site\CharacterController;
+use App\Http\Controllers\Site\CharacterIndexController;
 use App\Http\Controllers\Site\EpisodeController;
 use App\Http\Controllers\Site\HomeController;
 use App\Http\Controllers\Site\PageController;
@@ -24,6 +26,12 @@ Route::get('/serien/{series}', SeriesController::class)
 Route::get('/serien/{series}/galerie', SeriesGalleryController::class)
     ->where('series', '[a-z0-9-]+')
     ->name('series.gallery');
+Route::get('/serien/{series}/charaktere', CharacterIndexController::class)
+    ->where('series', '[a-z0-9-]+')
+    ->name('series.characters');
+Route::get('/serien/{series}/charaktere/{character}', CharacterController::class)
+    ->where(['series' => '[a-z0-9-]+', 'character' => '[^/]+'])
+    ->name('series.character');
 Route::get('/serien/{series}/staffel-{season}', SeasonController::class)
     ->where(['series' => '[a-z0-9-]+', 'season' => '[0-9]+'])
     ->name('series.season');

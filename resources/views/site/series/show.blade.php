@@ -74,7 +74,13 @@
                 <x-section-heading id="series-characters" :level="2">Charaktere</x-section-heading>
                 <ul class="m-0 grid list-none gap-2 p-0 sm:grid-cols-2 nav:grid-cols-4">
                     @foreach ($characters as $character)
-                        <li>{{ $character->name }}</li>
+                        <li>
+                            @if ($url = ContentUrl::canonicalCharacter($character))
+                                <a href="{{ $url }}">{{ $character->name }}</a>
+                            @else
+                                {{ $character->name }}
+                            @endif
+                        </li>
                     @endforeach
                 </ul>
                 <p class="m-0"><a href="{{ ContentUrl::seriesCharacters($series) }}">Alle Charaktere</a></p>
