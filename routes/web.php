@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Preview\ArticlePreviewController;
+use App\Http\Controllers\Site\ArticleController;
 use App\Http\Controllers\Site\CharacterController;
 use App\Http\Controllers\Site\CharacterIndexController;
 use App\Http\Controllers\Site\EpisodeController;
@@ -47,6 +48,9 @@ Route::get('/magazin', MagazineController::class)->name('magazine.index');
 Route::get('/magazin/{type}', MagazineController::class)
     ->where('type', 'news|kolumnen|rezensionen|specials')
     ->name('magazine.type');
+Route::get('/magazin/{type}/{year}/{slug}', ArticleController::class)
+    ->where(['type' => 'news|kolumnen|rezensionen|specials', 'year' => '[0-9]{4}', 'slug' => '[^/]+'])
+    ->name('magazine.article');
 
 // Muss die letzte Route bleiben: faengt alle Einzelsegment-Pfade ausser den reservierten ab.
 Route::get('/{page}', PageController::class)

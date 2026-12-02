@@ -23,4 +23,19 @@ class ReviewSubjectFactory extends Factory
             'overall_score' => null,
         ];
     }
+
+    public function book(): static
+    {
+        return $this->state(['type' => ReviewSubjectType::Book]);
+    }
+
+    public function film(): static
+    {
+        return $this->state(['type' => ReviewSubjectType::Film]);
+    }
+
+    public function game(): static
+    {
+        return $this->state(['type' => ReviewSubjectType::Game]);
+    }
 }
