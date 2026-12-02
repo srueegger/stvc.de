@@ -33,11 +33,11 @@ class CommentsTable
             ->columns([
                 TextColumn::make('commentable_title')
                     ->label('Zu')
-                    ->state(fn (Comment $record): ?string => $record->commentable?->title ?? $record->commentable?->name)
+                    ->state(fn (Comment $record): ?string => $record->commentable?->getAttribute('title') ?? $record->commentable?->getAttribute('name'))
                     ->description(fn (Comment $record): string => class_basename($record->commentable_type)),
                 TextColumn::make('author')
                     ->label('Verfasser')
-                    ->state(fn (Comment $record): ?string => $record->user?->name ?? $record->legacy_nickname),
+                    ->state(fn (Comment $record): ?string => $record->user->name ?? $record->legacy_nickname),
                 TextColumn::make('body')
                     ->label('Kommentar')
                     ->limit(120)

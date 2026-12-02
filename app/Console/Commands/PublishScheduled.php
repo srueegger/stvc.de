@@ -8,9 +8,11 @@ use App\Models\Character;
 use App\Models\Episode;
 use App\Publishing\PublicationStatus;
 use App\Publishing\PublicationWorkflow;
+use App\Publishing\Publishable;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Illuminate\Database\Eloquent\Model;
 use Throwable;
 
 #[Signature('stvc:publish-scheduled')]
@@ -20,7 +22,7 @@ class PublishScheduled extends Command
     /**
      * Publishable models.
      *
-     * @var list<class-string>
+     * @var list<class-string<Model&Publishable>>
      */
     private const MODELS = [Article::class, Episode::class, Character::class, ArchivePage::class];
 

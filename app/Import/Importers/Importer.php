@@ -7,9 +7,9 @@ use App\Import\Legacy\LegacyText;
 use App\Import\SkipRecord;
 use App\Import\UpsertResult;
 use App\Import\UpsertStatus;
+use App\Support\LegacyMapped;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
@@ -77,9 +77,11 @@ abstract class Importer
      * E-mail addresses removed by LegacyText for this record (also while preparing its
      * values before this call) are reported as one warning per record.
      *
-     * @param  class-string<Model>  $modelClass
-     * @param  callable(Model): mixed  $fill
-     * @param  (callable(Model): bool)|null  $after
+     * @template TModel of Model&LegacyMapped
+     *
+     * @param  class-string<TModel>  $modelClass
+     * @param  callable(TModel): mixed  $fill
+     * @param  (callable(TModel): bool)|null  $after
      */
     protected function upsertByLegacy(string $modelClass, string $source, string|int $legacyId, callable $fill, ?callable $after = null): UpsertResult
     {
@@ -95,17 +97,21 @@ abstract class Importer
     }
 
     /**
-     * @param  class-string<Model>  $modelClass
+     * @template TModel of Model&LegacyMapped
+     *
+     * @param  class-string<TModel>  $modelClass
+     * @param  callable(TModel): mixed  $fill
+     * @param  (callable(TModel): bool)|null  $after
      */
     private function upsert(ImportReport $report, string $modelClass, string $source, string|int $legacyId, callable $fill, ?callable $after): UpsertResult
     {
         $type = $this->key();
 
         try {
-            /** @var Model|null $model */
             $model = $modelClass::findByLegacy($source, $legacyId);
 
-            if ($model !== null && in_array(SoftDeletes::class, class_uses_recursive($model), true) && $model->trashed()) {
+            // trashed() exists exactly on models using SoftDeletes.
+            if ($model !== null && method_exists($model, 'trashed') && $model->trashed()) {
                 $report->skipped($type, 'deleted');
 
                 return new UpsertResult(UpsertStatus::Deleted, $model);

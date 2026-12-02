@@ -37,6 +37,8 @@ trait HasPublication
 
     /**
      * Live items only: published and not in the future.
+     *
+     * @param  Builder<static>  $query
      */
     public function scopePublished(Builder $query): void
     {
@@ -44,11 +46,13 @@ trait HasPublication
             ->where($query->qualifyColumn('published_at'), '<=', now());
     }
 
+    /** @return BelongsTo<User, $this> */
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
     }
 
+    /** @return BelongsTo<User, $this> */
     public function reviewer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'reviewed_by');

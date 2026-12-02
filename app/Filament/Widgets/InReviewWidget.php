@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets;
 
 use App\Publishing\PublicationStatus;
+use Carbon\CarbonInterface;
 use Filament\Widgets\Widget;
 use Illuminate\Support\Collection;
 
@@ -33,7 +34,7 @@ class InReviewWidget extends Widget
         ];
     }
 
-    /** @return Collection<int, array<string, mixed>> */
+    /** @return Collection<int, array{type: string, title: string, date: ?CarbonInterface, url: string}> */
     private function rows(): Collection
     {
         return $this->contentWithStatus(PublicationStatus::InReview, 'submitted_at');

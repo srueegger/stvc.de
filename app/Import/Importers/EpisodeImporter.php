@@ -61,7 +61,9 @@ class EpisodeImporter extends Importer
 
             if ($row->serien_id !== null && $row->episodennummer !== null) {
                 $reviewId = $this->reviewIds[(int) $row->serien_id][(int) $row->episodennummer] ?? null;
-                $review = $reviewId === null ? null : $this->legacy()->table('struktur_3')->find($reviewId);
+                $found = $reviewId === null ? null : $this->legacy()->table('struktur_3')->find($reviewId);
+                // Rows come back as stdClass (default fetch mode), never as arrays.
+                $review = is_object($found) ? $found : null;
             }
 
             $this->upsertByLegacy(

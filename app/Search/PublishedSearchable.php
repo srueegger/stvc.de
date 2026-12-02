@@ -21,10 +21,14 @@ trait PublishedSearchable
 
     abstract public function searchTitle(): string;
 
-    /** Rich-text / plain-text parts of the searchable body. */
+    /**
+     * Rich-text / plain-text parts of the searchable body.
+     *
+     * @return list<string|null>
+     */
     abstract protected function searchTextParts(): array;
 
-    /** @return list<string> */
+    /** @return array<int, string> */
     public function searchSeriesSlugs(): array
     {
         return [];
@@ -32,6 +36,9 @@ trait PublishedSearchable
 
     /**
      * Eager-loads series for scout:import (avoids N+1 in searchSeriesSlugs()).
+     *
+     * @param  Builder<static>  $query
+     * @return Builder<static>
      */
     protected function makeAllSearchableUsing(Builder $query): Builder
     {

@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\LegacyId;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Database\UniqueConstraintViolationException;
 
 /**
@@ -21,12 +22,14 @@ trait HasLegacyId
         $softDeletes = in_array(SoftDeletes::class, class_uses_recursive(static::class), true);
 
         if ($softDeletes) {
-            static::forceDeleted(fn ($model) => $model->legacyIds()->delete());
+            // Same as SoftDeletes::forceDeleted(), which only exists on soft-deleting models.
+            static::registerModelEvent('forceDeleted', fn ($model) => $model->legacyIds()->delete());
         } else {
             static::deleted(fn ($model) => $model->legacyIds()->delete());
         }
     }
 
+    /** @return MorphMany<LegacyId, $this> */
     public function legacyIds(): MorphMany
     {
         return $this->morphMany(LegacyId::class, 'model');
@@ -34,23 +37,20 @@ trait HasLegacyId
 
     public static function findByLegacy(string $source, string|int $id): ?static
     {
+        $query = static::query();
+
         $mapping = LegacyId::query()
             ->where('source', $source)
             ->where('legacy_id', (string) $id)
-            ->where('model_type', (new static)->getMorphClass())
+            ->where('model_type', $query->getModel()->getMorphClass())
             ->first();
 
         if ($mapping === null) {
             return null;
         }
 
-        $query = static::query();
-
-        if (in_array(SoftDeletes::class, class_uses_recursive(static::class), true)) {
-            $query->withTrashed();
-        }
-
-        return $query->find($mapping->model_id);
+        // Same as withTrashed() on soft-deleting models; a no-op otherwise.
+        return $query->withoutGlobalScope(SoftDeletingScope::class)->find($mapping->model_id);
     }
 
     /**

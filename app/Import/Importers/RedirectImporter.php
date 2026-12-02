@@ -45,7 +45,11 @@ class RedirectImporter extends Importer
     /** The old .htaccess rules for the former episode folders accepted any extension; .html is used in old content. */
     private const ALIAS_EXTENSIONS = ['php', 'stvc', 'html'];
 
-    /** [table, source, default rubric, has rubriken_id column, index column] */
+    /**
+     * [table, source, default rubric, has rubriken_id column, index column]
+     *
+     * @var list<array{string, string, int|null, bool, string}>
+     */
     private const ITEM_TABLES = [
         ['struktur_17', ArticleImporter::NEWS_SOURCE, 9, true, 'erstellungsdatum'],
         ['struktur_5', ArticleImporter::FOCUS_SOURCE, null, true, 'id'],
@@ -125,7 +129,8 @@ class RedirectImporter extends Importer
 
     private function itemRedirects(): void
     {
-        foreach (self::ITEM_TABLES as [$table, $source, $defaultRubric, $hasRubric, $indexColumn]) {
+        foreach (self::ITEM_TABLES as $item) {
+            [$table, $source, $defaultRubric, $hasRubric, $indexColumn] = $item;
             $columns = array_values(array_unique(array_filter(['id', $hasRubric ? 'rubriken_id' : null, $indexColumn])));
 
             foreach ($this->legacy()->table($table)->select($columns)->lazyById() as $row) {

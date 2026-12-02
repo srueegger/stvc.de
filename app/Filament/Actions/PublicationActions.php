@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Publishing\InvalidTransition;
 use App\Publishing\PublicationStatus;
 use App\Publishing\PublicationWorkflow;
+use App\Publishing\Publishable;
 use Carbon\CarbonImmutable;
 use Closure;
 use Filament\Actions\Action;
@@ -36,7 +37,7 @@ class PublicationActions
             self::transition('reject', 'Zurückweisen', 'warning', Heroicon::OutlinedArrowUturnLeft),
 
             self::transition('publish', 'Veröffentlichen', 'success', Heroicon::OutlinedGlobeAlt,
-                fn (PublicationWorkflow $workflow, Model $record, User $user, array $data) => $workflow->publish(
+                fn (PublicationWorkflow $workflow, Model&Publishable $record, User $user, array $data) => $workflow->publish(
                     $record,
                     $user,
                     filled($data['published_at'] ?? null) ? CarbonImmutable::parse($data['published_at']) : null,
@@ -86,21 +87,21 @@ class PublicationActions
     }
 
     /**
-     * @param  (Closure(PublicationWorkflow, Model, User, array<string, mixed>): void)|null  $run
+     * @param  (Closure(PublicationWorkflow, Model&Publishable, User, array<string, mixed>): void)|null  $run
      */
     private static function transition(string $name, string $label, string $color, Heroicon $icon, ?Closure $run = null): Action
     {
-        $run ??= fn (PublicationWorkflow $workflow, Model $record, User $user) => $workflow->{$name}($record, $user);
+        $run ??= fn (PublicationWorkflow $workflow, Model&Publishable $record, User $user) => $workflow->{$name}($record, $user);
 
         return Action::make($name)
             ->label($label)
             ->color($color)
             ->icon($icon)
             ->requiresConfirmation()
-            ->visible(fn (?Model $record): bool => $record !== null
+            ->visible(fn ((Model&Publishable)|null $record): bool => $record !== null
                 && ($user = auth()->user()) instanceof User
                 && app(PublicationWorkflow::class)->allows($name, $record, $user))
-            ->action(function (Action $action, Model $record, array $data, mixed $livewire) use ($run): void {
+            ->action(function (Action $action, Model&Publishable $record, array $data, mixed $livewire) use ($run): void {
                 try {
                     $run(app(PublicationWorkflow::class), $record, auth()->user(), $data);
                 } catch (InvalidTransition $e) {

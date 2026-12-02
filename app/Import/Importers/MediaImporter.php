@@ -11,6 +11,7 @@ use App\Models\Article;
 use App\Models\Character;
 use App\Models\Episode;
 use App\Models\LegacyId;
+use App\Support\LegacyMapped;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
 use Spatie\MediaLibrary\HasMedia;
@@ -316,7 +317,7 @@ class MediaImporter extends Importer
     /**
      * Cover and numbered images of one legacy record.
      *
-     * @param  class-string<Model&HasMedia>  $modelClass
+     * @param  class-string<Model&HasMedia&LegacyMapped>  $modelClass
      * @param  string|null  $bodyFolder  disk folder for numbered images embedded in the body; null = gallery
      */
     private function recordMedia(string $modelClass, string $source, string $ref, int|string $legacyId, int $rubric, int|string|null $index, ?string $bodyFolder): void
