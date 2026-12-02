@@ -60,7 +60,7 @@ return [
     // Schluessel => Slug der ArchiveSection (fehlende Sections legt der Import per firstOrCreate an)
     'archive_sections' => [
         'technikcenter' => 'technikcenter',
-        'jahresrueckblicke' => 'jahresrueckblicke',
+        'jahresrueckblicke' => 'jahresruckblicke', // wie StructureSeeder (Str::slug)
         'kochrezepte' => 'kochrezepte',
         'stvc-geschichte' => 'stvc-geschichte',
         'newsletter-archiv' => 'newsletter-archiv',

@@ -7,6 +7,7 @@ use App\Import\Importers\ArticleImporter;
 use App\Import\Importers\AuthorImporter;
 use App\Import\Importers\CharacterImporter;
 use App\Import\Importers\EpisodeImporter;
+use App\Import\Importers\FileArchiveImporter;
 use App\Import\Importers\Importer;
 use App\Import\Importers\ReviewImporter;
 use App\Import\Importers\SeriesImporter;
@@ -34,6 +35,7 @@ class ImporterRegistry
         'articles' => ArticleImporter::class,
         'reviews' => ReviewImporter::class,
         'archive' => ArchiveImporter::class,
+        'files' => FileArchiveImporter::class,
     ];
 
     /** @var array<string, class-string<Importer>> */
