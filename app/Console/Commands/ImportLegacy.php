@@ -9,6 +9,7 @@ use App\Models\ArchivePage;
 use App\Models\Article;
 use App\Models\Character;
 use App\Models\Episode;
+use App\Support\SiteCache;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -139,7 +140,8 @@ class ImportLegacy extends Command
             $run = fn () => $model::withoutSyncingToSearch($inner);
         }
 
-        $run();
+        // Seiten-Cache: eine Versionserhoehung am Ende des Laufs statt einer pro Datensatz.
+        SiteCache::deferred($run);
     }
 
     /**

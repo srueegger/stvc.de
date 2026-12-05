@@ -19,6 +19,16 @@ enum ArticleType: string
         };
     }
 
+    public function pluralLabel(): string
+    {
+        return match ($this) {
+            self::News => 'News',
+            self::Focus => 'Kolumnen',
+            self::Review => 'Rezensionen',
+            self::Special => 'Specials',
+        };
+    }
+
     /**
      * @return array<string, string>
      */

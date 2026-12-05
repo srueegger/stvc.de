@@ -1,0 +1,4 @@
+# Systemabhaengigkeiten fuer Chromium (Pest-Browser-Tests ueber Playwright).
+# Der Browser selbst wird per "ddev exec npx playwright install chromium" nach
+# PLAYWRIGHT_BROWSERS_PATH (node_modules/.playwright, siehe config.yaml) installiert.
+RUN npx -y playwright@1.65.2 install-deps chromium

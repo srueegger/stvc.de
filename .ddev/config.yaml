@@ -18,7 +18,9 @@ hooks:
 use_dns_when_possible: true
 timezone: Europe/Berlin
 composer_version: "2"
-web_environment: []
+web_environment:
+    # Chromium fuer die Browser-Tests liegt im ignorierten node_modules und uebersteht Neustarts.
+    - PLAYWRIGHT_BROWSERS_PATH=/var/www/html/node_modules/.playwright
 nodejs_version: "24"
 corepack_enable: false
 disable_upload_dirs_warning: true

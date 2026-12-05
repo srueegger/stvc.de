@@ -12,6 +12,12 @@ class Redirect extends Model
     /** @use HasFactory<RedirectFactory> */
     use HasFactory;
 
+    /**
+     * Allowed targets: http(s) URLs or site-absolute paths, never protocol-relative
+     * ("//host") or backslash variants ("/\host") that browsers treat as another host.
+     */
+    public const TARGET_PATTERN = '#^(https?://\S+|/(?![/\\\\])\S*)$#iD';
+
     protected $fillable = ['from_path', 'to_url', 'status_code', 'hits', 'last_hit_at'];
 
     protected $attributes = [
@@ -51,5 +57,10 @@ class Redirect extends Model
         usort($pairs, fn (string $a, string $b) => strcmp(explode('=', $a, 2)[0], explode('=', $b, 2)[0]) ?: strcmp($a, $b));
 
         return $pairs === [] ? $path : $path.'?'.implode('&', $pairs);
+    }
+
+    public static function isSafeTarget(string $url): bool
+    {
+        return preg_match(self::TARGET_PATTERN, $url) === 1;
     }
 }
