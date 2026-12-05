@@ -74,6 +74,33 @@ Werden CI-Jobs umbenannt, müssen die Namen in `required_status_checks` mitgeän
 
 Der Job `audit` kann ohne Codeänderung rot werden, sobald eine neue Sicherheitsmeldung oder ein aufgegebenes Paket bekannt wird. Dann im selben Pull Request das Paket aktualisieren oder ersetzen. Gibt es noch keine Lösung, die Meldung bewusst und mit Begründung in `composer.json` unter `config.audit.ignore` eintragen (bei npm über `overrides` auf eine sichere Version zwingen); der Audit prüft den Stand des Pull Requests, eine Ausnahme dort macht den Weg also wieder frei.
 
+## Frontend
+
+Die öffentliche Seite wird serverseitig mit Blade gerendert (Controller unter `App\Http\Controllers\Site`, Livewire nur für Magazin-Filter und Suche). Alle Inhaltsadressen kommen aus `App\Routing\ContentUrl`; ob ein Inhalt öffentlich ist, entscheidet `App\Routing\ContentResolver::isPublic()`.
+
+| Seitentyp | Pfad |
+|-----------|------|
+| Startseite | `/` |
+| Serien, Serie, Staffel, Episode, Film | `/serien`, `/serien/{serie}`, `/serien/{serie}/staffel-{n}`, `/serien/{serie}/staffel-{n}/{episode}`, `/serien/{serie}/{film}` |
+| Charaktere, Galerie einer Serie | `/serien/{serie}/charaktere`, `/serien/{serie}/charaktere/{charakter}`, `/serien/{serie}/galerie` |
+| Magazin (Liste mit Filtern), Rubrik, Artikel | `/magazin`, `/magazin/{news\|kolumnen\|rezensionen\|specials}`, `/magazin/{rubrik}/{jahr}/{slug}` |
+| Archiv, Bereich, Archivseite | `/archiv`, `/archiv/{bereich}`, `/archiv/{bereich}/{seite}` |
+| Team, Autor | `/team`, `/autoren/{autor}` |
+| Suche | `/suche?q=…` |
+| Seiten der Redaktion (Impressum usw.) | `/{slug}` |
+| SEO | `/sitemap.xml`, `/robots.txt` |
+
+Unveröffentlichtes liefert 404. Alte Adressen werden beim 404 über die gespeicherten Weiterleitungen (`redirects`) und die Rückfallkette in `App\Routing\RedirectResolver` aufgelöst; Altpfade ausserhalb der neuen Seite enden nie auf 404 (Ordner-Zuordnung in `config/stvc.php` unter `redirects.legacy_folders`, sonst Startseite).
+
+**Linkprüfung:** `stvc:check-redirects` schickt jede gespeicherte Weiterleitung als GET durch den HTTP-Kernel, folgt bis zu fünf internen Weiterleitungen und zählt die Endstatus (`200`, `3xx extern`, `404`, `5xx`, `andere`). Treffer werden dabei nicht gezählt. Der Bericht (Zählung und alle Pfade, die nicht auf 200 enden, mit Kette) landet als JSON in `storage/app/redirect-check.json`; Exit-Code 1 bei mindestens einem 404 oder 5xx. Nach jedem Import und vor dem Livegang ausführen:
+
+```sh
+ddev artisan stvc:check-redirects               # alle Weiterleitungen (rund 16'750, einige Minuten)
+ddev artisan stvc:check-redirects --limit=200 --report=storage/app/stichprobe.json
+```
+
+**Browser-Tests:** Jeder Seitentyp hat einen Test unter `tests/Browser` mit `assertAccessible()` (hell und dunkel, axe, JavaScript-Fehler); `ddev composer test:browser` baut dafür die Assets. Im Deploy muss `npm ci && npm run build` laufen, sonst fehlen CSS und JavaScript.
+
 ## Daten aus dem Altsystem
 
 Das Verzeichnis `DATEN/` (Altdaten) darf **niemals** committet werden.
