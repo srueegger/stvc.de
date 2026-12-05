@@ -13,17 +13,19 @@ use App\Models\Page;
 use App\Models\Season;
 use App\Models\Series;
 use App\Routing\ContentUrl;
+use App\Support\SiteCache;
 use Carbon\CarbonInterface;
 use Generator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * The URLs of sitemap.xml, built in one place (wrapped by the cache in a later task).
+ * The URLs of sitemap.xml, built in one place and kept in the site cache (SiteCache).
  *
  * Only what is public: published content, visible series, published pages, authors with a
  * public page. noindex pages (search, previews, list pages from page 2 on) never appear.
- * Large tables are read in chunks (lazyById), never all at once.
+ * Large tables are read from the database in chunks (lazyById); the finished list of entries
+ * is held in memory and stored as one cache value (a few thousand entries).
  */
 class Sitemap
 {
@@ -33,6 +35,17 @@ class Sitemap
      * @return Generator<int, array{loc: string, lastmod: string|null}>
      */
     public function entries(): Generator
+    {
+        /** @var list<array{loc: string, lastmod: string|null}> $entries */
+        $entries = SiteCache::remember('sitemap', fn (): array => iterator_to_array($this->build(), false));
+
+        yield from $entries;
+    }
+
+    /**
+     * @return Generator<int, array{loc: string, lastmod: string|null}>
+     */
+    private function build(): Generator
     {
         foreach (['home', 'series', 'magazine', 'archive', 'team'] as $key) {
             yield $this->entry(ContentUrl::overview($key));

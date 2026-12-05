@@ -4,6 +4,7 @@
 @php
     use App\Models\Page;
     use App\Routing\ContentUrl;
+    use App\Support\SiteCache;
 @endphp
 <footer class="surface-dark site-footer border-t border-[#1f2b38] bg-band2 text-muted2">
     <div class="container-site grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-8 py-12">
@@ -26,7 +27,7 @@
             <nav aria-label="Intern" class="flex flex-col gap-2">
                 <h2 class="m-0 text-xl font-semibold">Intern</h2>
                 <ul class="m-0 flex list-none flex-col gap-2 p-0">
-                    @foreach (Page::footer()->get(['id', 'title', 'slug']) as $footerPage)
+                    @foreach (SiteCache::remember('footer.pages', fn () => Page::footer()->get(['id', 'title', 'slug'])) as $footerPage)
                         <li><a href="{{ ContentUrl::for($footerPage) }}" class="text-text3 hover:text-link-hover">{{ $footerPage->title }}</a></li>
                     @endforeach
                     <li><a href="{{ ContentUrl::overview('team') }}" class="text-text3 hover:text-link-hover">Team</a></li>

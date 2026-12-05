@@ -73,7 +73,9 @@ return [
     |
     */
 
-    'connection' => env('SESSION_CONNECTION'),
+    // Mit SESSION_DRIVER=redis ohne Angabe die eigene Redis-Verbindung "session" (DB 2),
+    // nie die Queue-DB 0.
+    'connection' => env('SESSION_CONNECTION', env('SESSION_DRIVER') === 'redis' ? 'session' : null),
 
     /*
     |--------------------------------------------------------------------------

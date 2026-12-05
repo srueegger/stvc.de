@@ -9,6 +9,7 @@ use App\Models\Episode;
 use App\Publishing\PublicationStatus;
 use App\Publishing\PublicationWorkflow;
 use App\Publishing\Publishable;
+use App\Support\SiteCache;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -31,6 +32,12 @@ class PublishScheduled extends Command
      * remaining items are still processed and each failure is reported.
      */
     public function handle(PublicationWorkflow $workflow): int
+    {
+        // Seiten-Cache: eine Versionserhoehung fuer den ganzen Lauf statt einer pro Inhalt.
+        return SiteCache::deferred(fn (): int => $this->releaseDue($workflow));
+    }
+
+    private function releaseDue(PublicationWorkflow $workflow): int
     {
         $count = 0;
         $failed = 0;

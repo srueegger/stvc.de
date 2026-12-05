@@ -113,7 +113,7 @@ Der Bericht (JSON) enthält Zähler, Skip-Gründe, Kennzahlen (z. B. umgeschrieb
 
 **Achtung, Migrationssemantik:** `stvc:import` überschreibt Inhalte und Status der importierten Datensätze mit dem Stand der Altdaten (Texte, Titel, Veröffentlichungsstatus, Bodys samt eingebetteten Bildern und umgeschriebenen Links). Sobald die Redaktion im Backend arbeitet, darf der Import **nicht mehr vollständig** laufen, sonst gehen Änderungen verloren. Danach höchstens gezielt einzelne Typen (`stvc:import <typ>`, bei Body-Typen samt `media` und `redirects`, s. o.), und nur bewusst, wenn klar ist, welche Datensätze dabei überschrieben werden. Ein zweiter Volllauf direkt nach dem ersten legt nichts neu an, setzt aber Bodys zurück und bettet Bilder und Links erneut ein (Zähler „aktualisiert“, Endstand identisch).
 
-Dienste: MariaDB 11.4, Redis (Cache/Queue), Meilisearch (`http://meilisearch:7700`).
+Dienste: MariaDB 11.4, Redis (Queue/Cache/Sessions, siehe „Redis“), Meilisearch (`http://meilisearch:7700`).
 
 ## Suche (Meilisearch / Scout)
 
@@ -127,3 +127,19 @@ ddev artisan scout:import "App\Models\Article"   # je Modell: Episode, Article, 
 Die öffentliche Suche (`/suche`, Livewire-Komponente `SiteSearch`) fragt Episoden, Magazin, Charaktere und Archiv ab und gruppiert die Treffer nach Typ. Sie sucht nur nach dem Begriff (Mindestlänge und Treffer je Gruppe in `config/stvc.php` unter `search`) und prüft jeden Treffer erneut gegen die Datenbank: Unveröffentlichtes erscheint auch bei veraltetem Index nie. **Nach jedem Deploy, der `config/scout.php` ändert, `scout:sync-index-settings` ausführen**, bei einem leeren oder neuen Index zusätzlich `scout:import` je Modell.
 
 Statuswechsel über den Workflow (inkl. `stvc:publish-scheduled`) aktualisieren den Index automatisch, nach dem Commit der Transaktion. In Produktion läuft das über die Queue (`SCOUT_QUEUE=true`, Redis): dort muss ein Queue-Worker laufen, sonst werden Änderungen nicht indexiert.
+
+## Redis
+
+Nur Redis, kein Memcached. Eine Redis-Instanz, getrennte Datenbanken:
+
+| DB | Verbindung (`config/database.php`) | Inhalt | Env |
+|----|------------------------------------|--------|-----|
+| 0 | `default` | Queue (Bildvarianten, Suchindex) | `REDIS_DB` |
+| 1 | `cache` | Cache (`CACHE_STORE=redis`), u. a. Seiten-Cache | `REDIS_CACHE_DB` |
+| 2 | `session` | Sessions (`SESSION_DRIVER=redis`, `SESSION_CONNECTION=session`) | `REDIS_SESSION_DB` |
+
+`php artisan cache:clear` leert nur DB 1: Queue-Aufträge und Sessions bleiben erhalten (niemand wird abgemeldet).
+
+**Seiten-Cache** (`App\Support\SiteCache`): Daten, die für alle Besucher gleich sind (Startseiten-Blöcke, Serienübersicht, Footer-Seiten, Magazin-Filter, `sitemap.xml`), liegen unter `site:v{Version}:…` mit einer Lebensdauer von `STVC_CACHE_TTL` Sekunden (Standard 600, `config('stvc.cache.ttl')`). Jedes Speichern, Löschen oder Wiederherstellen von Inhalten (Artikel, Episoden, Staffeln, Serien, Charaktere, Archiv, Seiten, Autoren, Tags, Universen, Fokus-Reihen) und ihrer Medien erhöht die Inhaltsversion `site:version`: Änderungen sind sofort sichtbar. `stvc:import` und `stvc:publish-scheduled` erhöhen sie einmal am Ende des Laufs. Direkte Datenbank-Änderungen ohne Eloquent-Ereignisse (SQL, Massen-`update()`) werden nicht erkannt: danach `ddev artisan cache:clear` oder `ddev artisan tinker --execute 'App\Support\SiteCache::flush();'`.
+
+Hosting-Anforderungen (Version, Persistenz, Speicherverhalten): `docs/superpowers/notes/2026-12-02-hosting-redis.md`.

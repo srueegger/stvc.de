@@ -79,7 +79,7 @@ it('shows the community box only when its page is published', function () {
     Page::factory()->create(['slug' => 'community', 'body' => '<p>Geheimer Entwurfstext</p>']);
     $this->get('/')->assertOk()->assertDontSee('Geheimer Entwurfstext');
 
-    Page::query()->where('slug', 'community')->update(['is_published' => true]);
+    Page::query()->where('slug', 'community')->firstOrFail()->forceFill(['is_published' => true])->save();
 
     config(['stvc.legacy_site_url' => null]);
     $this->get('/')->assertOk()->assertSee('Geheimer Entwurfstext')->assertDontSee('data-test="legacy-link"', false);

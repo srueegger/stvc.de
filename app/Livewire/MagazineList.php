@@ -7,6 +7,7 @@ use App\Models\Article;
 use App\Models\Series;
 use App\Models\Tag;
 use App\Routing\ContentUrl;
+use App\Support\SiteCache;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Livewire\Attributes\Locked;
@@ -93,14 +94,15 @@ class MagazineList extends Component
         return view('livewire.magazine-list', [
             'articles' => $articles,
             'types' => ArticleType::cases(),
-            'seriesOptions' => Series::query()->visible()
+            // Filter-Optionen sind fuer alle Besucher gleich: im Seiten-Cache.
+            'seriesOptions' => SiteCache::remember('magazine.series-options', fn () => Series::query()->visible()
                 ->whereHas('articles', fn (Builder $q) => $q->published())
                 ->reorder()->orderBy('title')->orderBy('id')
-                ->get(['series.id', 'series.title', 'series.slug']),
-            'tagOptions' => Tag::query()
+                ->get(['series.id', 'series.title', 'series.slug'])),
+            'tagOptions' => SiteCache::remember('magazine.tag-options', fn () => Tag::query()
                 ->whereHas('articles', fn (Builder $q) => $q->published())
                 ->orderBy('name')->orderBy('id')
-                ->get(['tags.id', 'tags.name', 'tags.slug']),
+                ->get(['tags.id', 'tags.name', 'tags.slug'])),
             'activeType' => $type,
             'activeSeries' => $series,
             'activeTag' => $tag,

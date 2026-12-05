@@ -2,6 +2,7 @@
 
 use App\Import\ImporterRegistry;
 use App\Import\ImportReport;
+use App\Support\SiteCache;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\PendingCommand;
@@ -46,6 +47,8 @@ function assertQueryCountStable(string $path, Closure $addMore): void
     });
 
     $count = function () use ($path, &$queries): int {
+        // Beide Messungen mit leerem Seiten-Cache, sonst zaehlt nur eine die gecachten Fragmente.
+        SiteCache::flush();
         $queries = 0;
         test()->get($path)->assertOk();
 

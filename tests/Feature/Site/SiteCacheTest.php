@@ -1,0 +1,250 @@
+<?php
+
+use App\Import\ImporterRegistry;
+use App\Import\Importers\Importer;
+use App\Import\ImportReport;
+use App\Models\Article;
+use App\Models\Author;
+use App\Models\Page;
+use App\Models\Series;
+use App\Models\Universe;
+use App\Models\User;
+use App\Publishing\PublicationStatus;
+use App\Publishing\PublicationWorkflow;
+use App\Support\SiteCache;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+
+/** Anzahl der DB-Abfragen eines GET. */
+function siteCacheQueryCount(string $path): int
+{
+    $queries = 0;
+    DB::listen(function () use (&$queries) {
+        $queries++;
+    });
+    test()->get($path)->assertOk();
+
+    return $queries;
+}
+
+/**
+ * Laedt eine Konfigurationsdatei mit gezielt gesetzten Umgebungsvariablen neu, unabhaengig
+ * von der .env. Wert null entfernt die Variable (aus $_ENV, $_SERVER und putenv).
+ *
+ * @param  array<string, string|null>  $env
+ */
+function siteCacheConfigWithEnv(string $file, array $env): array
+{
+    $previous = [];
+    foreach ($env as $name => $value) {
+        $previous[$name] = [$_ENV[$name] ?? null, $_SERVER[$name] ?? null, getenv($name)];
+        if ($value === null) {
+            unset($_ENV[$name], $_SERVER[$name]);
+            putenv($name);
+        } else {
+            $_ENV[$name] = $_SERVER[$name] = $value;
+            putenv("{$name}={$value}");
+        }
+    }
+
+    try {
+        return require config_path($file);
+    } finally {
+        foreach ($previous as $name => [$env_, $server, $put]) {
+            if ($env_ === null) {
+                unset($_ENV[$name]);
+            } else {
+                $_ENV[$name] = $env_;
+            }
+            if ($server === null) {
+                unset($_SERVER[$name]);
+            } else {
+                $_SERVER[$name] = $server;
+            }
+            putenv($put === false ? $name : "{$name}={$put}");
+        }
+    }
+}
+
+it('serves navigation from cache on the second request', function () {
+    $universe = Universe::factory()->create();
+    Series::factory()->for($universe)->create();
+    Page::factory()->published()->inFooter()->create(['title' => 'Impressum-Seite']);
+    Article::factory()->published()->count(3)->create();
+
+    $first = siteCacheQueryCount('/');
+    $second = siteCacheQueryCount('/');
+
+    expect($second)->toBeLessThan($first);
+    $this->get('/')->assertSee('Impressum-Seite');
+});
+
+it('caches only under the current content version', function () {
+    $calls = 0;
+    $compute = function () use (&$calls) {
+        return ++$calls;
+    };
+
+    expect(SiteCache::remember('probe', $compute))->toBe(1)
+        ->and(SiteCache::remember('probe', $compute))->toBe(1);
+
+    SiteCache::flush();
+
+    expect(SiteCache::remember('probe', $compute))->toBe(2);
+});
+
+it('shows a newly published article immediately', function () {
+    $article = Article::factory()->inReview()->create(['title' => 'Frisch-Veroeffentlicht']);
+    $this->get('/')->assertOk()->assertDontSee('Frisch-Veroeffentlicht');
+    $this->get('/sitemap.xml')->assertOk()->assertDontSee($article->slug);
+
+    app(PublicationWorkflow::class)->publish($article, User::factory()->withRole('chefredaktion')->create());
+
+    $this->get('/')->assertOk()->assertSee('Frisch-Veroeffentlicht');
+    $this->get('/sitemap.xml')->assertOk()->assertSee($article->slug);
+});
+
+it('drops an unpublished or deleted article immediately', function () {
+    $archived = Article::factory()->published()->create(['title' => 'Bald-Archiviert']);
+    $deleted = Article::factory()->published()->create(['title' => 'Bald-Geloescht']);
+
+    $this->get('/')->assertOk()->assertSee('Bald-Archiviert')->assertSee('Bald-Geloescht');
+    $this->get('/sitemap.xml')->assertOk()->assertSee($archived->slug)->assertSee($deleted->slug);
+
+    app(PublicationWorkflow::class)->archive($archived, User::factory()->withRole('chefredaktion')->create());
+    $deleted->delete();
+
+    $this->get('/')->assertOk()->assertDontSee('Bald-Archiviert')->assertDontSee('Bald-Geloescht');
+    $this->get('/sitemap.xml')->assertOk()->assertDontSee($archived->slug)->assertDontSee($deleted->slug);
+});
+
+it('reflects a renamed series in the navigation', function () {
+    $series = Series::factory()->for(Universe::factory())->create(['title' => 'Alter Serientitel']);
+
+    $this->get('/')->assertOk()->assertSee('Alter Serientitel');
+    $this->get('/serien')->assertOk()->assertSee('Alter Serientitel');
+
+    $series->update(['title' => 'Neuer Serientitel']);
+
+    $this->get('/')->assertOk()->assertSee('Neuer Serientitel')->assertDontSee('Alter Serientitel');
+    $this->get('/serien')->assertOk()->assertSee('Neuer Serientitel')->assertDontSee('Alter Serientitel');
+});
+
+it('reflects footer pages and magazine filter options immediately', function () {
+    $page = Page::factory()->published()->inFooter()->create(['title' => 'Fusszeilen-Alt']);
+    $series = Series::factory()->for(Universe::factory())->create(['title' => 'Filter-Serie']);
+    $article = Article::factory()->published()->create();
+
+    $this->get('/magazin')->assertOk()->assertSee('Fusszeilen-Alt')->assertDontSee('Filter-Serie');
+
+    $page->update(['title' => 'Fusszeilen-Neu']);
+    $article->series()->attach($series);
+    $article->save();
+
+    $this->get('/magazin')->assertOk()->assertSee('Fusszeilen-Neu')->assertSee('Filter-Serie');
+});
+
+it('releases scheduled content through the command', function () {
+    $article = Article::factory()->create([
+        'title' => 'Geplant-Erschienen',
+        'status' => PublicationStatus::Scheduled,
+        'published_at' => now()->addMinutes(5),
+    ]);
+    $this->get('/')->assertOk()->assertDontSee('Geplant-Erschienen');
+    $before = Cache::get(SiteCache::VERSION_KEY);
+
+    $this->travel(6)->minutes();
+    $this->artisan('stvc:publish-scheduled')->assertSuccessful();
+
+    expect(Cache::get(SiteCache::VERSION_KEY))->toBe($before + 1);
+    $this->get('/')->assertOk()->assertSee('Geplant-Erschienen');
+    expect($article->fresh()->status)->toBe(PublicationStatus::Published);
+});
+
+it('bounds the delay of a published article with a future date by the ttl', function () {
+    config(['stvc.cache.ttl' => 600]);
+    Article::factory()->create([
+        'title' => 'Zukunfts-Datum',
+        'status' => PublicationStatus::Published,
+        'published_at' => now()->addMinutes(5),
+    ]);
+    $this->get('/')->assertOk()->assertDontSee('Zukunfts-Datum');
+
+    $this->travel(6)->minutes();
+    $this->get('/')->assertOk()->assertDontSee('Zukunfts-Datum');
+
+    $this->travel(5)->minutes();
+    $this->get('/')->assertOk()->assertSee('Zukunfts-Datum');
+});
+
+it('bumps the version when media of a content model changes', function () {
+    $article = Article::factory()->published()->create();
+    $this->get('/')->assertOk();
+    $before = Cache::get(SiteCache::VERSION_KEY);
+
+    $media = $article->addMedia(UploadedFile::fake()->image('cover.jpg', 800, 400))->toMediaCollection('cover');
+    expect(Cache::get(SiteCache::VERSION_KEY))->toBeGreaterThan($before);
+
+    $afterAdd = Cache::get(SiteCache::VERSION_KEY);
+    $media->markAsConversionGenerated('card');
+    $media->save();
+    expect(Cache::get(SiteCache::VERSION_KEY))->toBeGreaterThan($afterAdd);
+});
+
+it('bumps the version once per import run', function () {
+    $importer = new class extends Importer
+    {
+        public function key(): string
+        {
+            return 'authors';
+        }
+
+        public function run(ImportReport $report): void
+        {
+            foreach (['Anna', 'Bert', 'Cora'] as $i => $name) {
+                $this->upsertByLegacy(Author::class, 'cache-test', $i + 1, fn (Author $author) => $author->fill(['name' => $name]));
+            }
+        }
+    };
+    $registry = new ImporterRegistry;
+    $registry->register('authors', $importer::class);
+    app()->instance(ImporterRegistry::class, $registry);
+    app()->instance($importer::class, $importer);
+
+    SiteCache::flush();
+    $before = Cache::get(SiteCache::VERSION_KEY);
+
+    $this->artisan('stvc:import', ['types' => ['authors'], '--report' => storage_path('framework/testing/report-cache.json'), '--no-reindex' => true])
+        ->assertSuccessful();
+    @unlink(storage_path('framework/testing/report-cache.json'));
+
+    expect(Author::count())->toBe(3)
+        ->and(Cache::get(SiteCache::VERSION_KEY))->toBe($before + 1);
+});
+
+it('uses the redis session connection when configured', function () {
+    // Fallback: SESSION_CONNECTION nicht gesetzt -> eigene Verbindung "session".
+    $fallback = siteCacheConfigWithEnv('session.php', ['SESSION_DRIVER' => 'redis', 'SESSION_CONNECTION' => null]);
+    expect($fallback['driver'])->toBe('redis')
+        ->and($fallback['connection'])->toBe('session');
+
+    // Gesetzt: der Env-Wert gilt.
+    $explicit = siteCacheConfigWithEnv('session.php', ['SESSION_DRIVER' => 'redis', 'SESSION_CONNECTION' => 'session']);
+    expect($explicit['connection'])->toBe('session');
+    $custom = siteCacheConfigWithEnv('session.php', ['SESSION_DRIVER' => 'redis', 'SESSION_CONNECTION' => 'eigene']);
+    expect($custom['connection'])->toBe('eigene');
+
+    // Anderer Treiber ohne SESSION_CONNECTION: keine Verbindung.
+    $databaseDriver = siteCacheConfigWithEnv('session.php', ['SESSION_DRIVER' => 'database', 'SESSION_CONNECTION' => null]);
+    expect($databaseDriver['connection'])->toBeNull();
+
+    // Standard-DBs ohne REDIS_*-Angaben: 0 Queue, 1 Cache, 2 Sessions.
+    $redisDefaults = siteCacheConfigWithEnv('database.php', ['REDIS_DB' => null, 'REDIS_CACHE_DB' => null, 'REDIS_SESSION_DB' => null]);
+    expect((int) $redisDefaults['redis']['session']['database'])->toBe(2)
+        ->and((int) $redisDefaults['redis']['cache']['database'])->toBe(1)
+        ->and((int) $redisDefaults['redis']['default']['database'])->toBe(0);
+
+    $redisSession = siteCacheConfigWithEnv('database.php', ['REDIS_SESSION_DB' => '5']);
+    expect((int) $redisSession['redis']['session']['database'])->toBe(5);
+});

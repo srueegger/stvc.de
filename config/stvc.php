@@ -56,6 +56,12 @@ return [
         'gallery' => 48,
     ],
 
+    'cache' => [
+        // Lebensdauer der Seiten-Fragmente (App\Support\SiteCache) in Sekunden. Aenderungen an
+        // Inhalten wirken sofort (Inhaltsversion); die TTL begrenzt nur zeitgesteuerte Faelle.
+        'ttl' => (int) env('STVC_CACHE_TTL', 600),
+    ],
+
     'search' => [
         // Treffer je Gruppe (Episoden, Artikel, Charaktere, Archiv).
         'per_type' => 10,
