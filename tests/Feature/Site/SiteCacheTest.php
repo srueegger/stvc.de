@@ -1,16 +1,21 @@
 <?php
 
+use App\Enums\ArticleType;
 use App\Import\ImporterRegistry;
 use App\Import\Importers\Importer;
 use App\Import\ImportReport;
+use App\Models\ArchivePage;
+use App\Models\ArchiveSection;
 use App\Models\Article;
 use App\Models\Author;
 use App\Models\Page;
 use App\Models\Series;
+use App\Models\Tag;
 use App\Models\Universe;
 use App\Models\User;
 use App\Publishing\PublicationStatus;
 use App\Publishing\PublicationWorkflow;
+use App\Routing\ContentUrl;
 use App\Support\SiteCache;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
@@ -66,6 +71,64 @@ function siteCacheConfigWithEnv(string $file, array $env): array
         }
     }
 }
+
+// Wie in Produktion (Redis): Werte werden serialisiert, unserialize nur mit den
+// serializable_classes aus config/cache.php (false = keine Klassen).
+beforeEach(function () {
+    config(['cache.stores.array.serialize' => true]);
+    Cache::forgetDriver('array');
+});
+
+it('renders cached pages from a serializing store with production serializable classes', function () {
+    expect(config('cache.serializable_classes'))->toBeFalse();
+
+    $universe = Universe::factory()->create(['name' => 'Cache-Universum']);
+    $series = Series::factory()->for($universe)->create(['title' => 'Cache-Serie']);
+    $series->addMedia(UploadedFile::fake()->image('s.jpg', 400, 300))->toMediaCollection('cover');
+    $tag = Tag::factory()->create(['name' => 'Cache-Tag']);
+    $lead = Article::factory()->published(now()->subHour()->toDateTimeString())->create(['title' => 'Cache-Aufmacher']);
+    $lead->addMedia(UploadedFile::fake()->image('a.jpg', 1200, 600))->toMediaCollection('cover');
+    $lead->series()->attach($series);
+    $lead->tags()->attach($tag);
+    Article::factory()->published()->review()->create(['title' => 'Cache-Rezension']);
+    Article::factory()->published()->create(['type' => ArticleType::Focus, 'title' => 'Cache-Fokus']);
+    Article::factory()->published()->news()->create(['title' => 'Cache-News']);
+    $section = ArchiveSection::factory()->create(['title' => 'Cache-Archiv']);
+    ArchivePage::factory()->for($section, 'section')->published()->create();
+    Page::factory()->published()->inFooter()->create(['title' => 'Cache-Fusszeile']);
+    Page::factory()->published()->create(['slug' => 'community', 'body' => '<p>Cache-Community</p>']);
+    SiteCache::flush();
+
+    foreach ([1, 2] as $round) {
+        $this->get('/')->assertOk()
+            ->assertSee('Cache-Aufmacher')->assertSee('Cache-Rezension')->assertSee('Cache-Fokus')
+            ->assertSee('Cache-News')->assertSee('Cache-Serie')->assertSee('Cache-Archiv')
+            ->assertSee('Cache-Community')->assertSee('Cache-Fusszeile');
+        $this->get('/serien')->assertOk()->assertSee('Cache-Serie')->assertSee('Cache-Universum');
+        $this->get('/magazin')->assertOk()->assertSee('Cache-Serie')->assertSee('Cache-Tag');
+        $this->get('/sitemap.xml')->assertOk()->assertSee(url(ContentUrl::for($series)));
+    }
+});
+
+it('keeps the relations of cached models without extra queries', function () {
+    $universe = Universe::factory()->create();
+    Series::factory()->for($universe)->count(3)->create()
+        ->each(fn (Series $s) => $s->addMedia(UploadedFile::fake()->image('c.jpg', 40, 40))->toMediaCollection('cover'));
+    Article::factory()->published()->count(4)->create()
+        ->each(fn (Article $a) => $a->addMedia(UploadedFile::fake()->image('c.jpg', 40, 40))->toMediaCollection('cover'));
+
+    $this->get('/')->assertOk();
+    $this->get('/serien')->assertOk();
+
+    $queries = 0;
+    DB::listen(function () use (&$queries) {
+        $queries++;
+    });
+    $this->get('/')->assertOk();
+    $this->get('/serien')->assertOk();
+
+    expect($queries)->toBe(0);
+});
 
 it('serves navigation from cache on the second request', function () {
     $universe = Universe::factory()->create();

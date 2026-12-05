@@ -3,7 +3,10 @@
 namespace App\Support;
 
 use Closure;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
+use LogicException;
 
 /**
  * Cache for data that is the same for every visitor (navigation, home blocks, series
@@ -13,6 +16,11 @@ use Illuminate\Support\Facades\Cache;
  * Every key carries the current content version (site:v{version}:{key}); flush() raises the
  * version, so all fragments become invalid at once without tags or Cache::flush() (which
  * would also hit other data in the same store). Old fragments expire through the TTL.
+ *
+ * The store only ever receives scalars and arrays: config/cache.php forbids unserializing
+ * classes (serializable_classes = false). Eloquent models and collections are stored as a
+ * snapshot (class name, raw database attributes, loaded relations) and rebuilt without a
+ * query via newFromBuilder(); casts and enums apply on access as after a database read.
  */
 class SiteCache
 {
@@ -29,11 +37,14 @@ class SiteCache
      */
     public static function remember(string $key, Closure $callback): mixed
     {
-        return Cache::remember(
+        $payload = Cache::remember(
             'site:v'.self::version().':'.$key,
             max(1, (int) config('stvc.cache.ttl', 600)),
-            $callback,
+            fn (): mixed => self::encode($callback()),
         );
+
+        /** @var T */
+        return self::decode($payload);
     }
 
     /**
@@ -93,5 +104,69 @@ class SiteCache
         }
 
         return (int) $version;
+    }
+
+    private const MODEL = "\0model";
+
+    private const COLLECTION = "\0collection";
+
+    /** Turns models and collections into plain arrays; anything else must be scalar/array. */
+    private static function encode(mixed $value): mixed
+    {
+        if ($value instanceof Model) {
+            $relations = [];
+            foreach ($value->getRelations() as $name => $related) {
+                $relations[$name] = self::encode($related);
+            }
+
+            return [
+                self::MODEL => $value::class,
+                'connection' => $value->getConnectionName(),
+                'attributes' => array_map(self::scalar(...), $value->getAttributes()),
+                'relations' => $relations,
+            ];
+        }
+
+        if ($value instanceof EloquentCollection) {
+            return [self::COLLECTION => $value::class, 'items' => array_map(self::encode(...), $value->all())];
+        }
+
+        if (is_array($value)) {
+            return array_map(self::encode(...), $value);
+        }
+
+        return self::scalar($value);
+    }
+
+    private static function scalar(mixed $value): mixed
+    {
+        if ($value === null || is_scalar($value)) {
+            return $value;
+        }
+
+        throw new LogicException('SiteCache speichert nur Skalare, Arrays, Modelle und Eloquent-Collections, nicht '.get_debug_type($value).'.');
+    }
+
+    private static function decode(mixed $value): mixed
+    {
+        if (! is_array($value)) {
+            return $value;
+        }
+
+        if (isset($value[self::MODEL]) && is_string($value[self::MODEL]) && is_subclass_of($value[self::MODEL], Model::class)) {
+            /** @var Model $model */
+            $model = (new $value[self::MODEL])->newFromBuilder($value['attributes'], $value['connection']);
+            foreach ($value['relations'] as $name => $related) {
+                $model->setRelation($name, self::decode($related));
+            }
+
+            return $model;
+        }
+
+        if (isset($value[self::COLLECTION]) && is_string($value[self::COLLECTION]) && is_a($value[self::COLLECTION], EloquentCollection::class, true)) {
+            return new $value[self::COLLECTION](array_map(self::decode(...), $value['items']));
+        }
+
+        return array_map(self::decode(...), $value);
     }
 }
