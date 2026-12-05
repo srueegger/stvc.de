@@ -216,3 +216,13 @@ it('marks out-of-range pages as noindex', function () {
     $this->get('/magazin?page=2')->assertOk()->assertDontSee('noindex', false);
     $this->get('/magazin')->assertOk()->assertDontSee('noindex', false);
 });
+
+it('ignores filter values with invalid utf-8 instead of failing', function () {
+    Article::factory()->published()->create(['title' => 'Bleibt sichtbar']);
+
+    foreach (['tag', 'serie', 'typ'] as $param) {
+        $this->get('/magazin?'.$param.'=%FF')->assertOk()->assertSee('Bleibt sichtbar');
+    }
+    $this->get('/magazin/news?tag=%C3%BC%FF')->assertOk();
+    $this->get('/magazin?tag[]=%FF')->assertOk();
+});

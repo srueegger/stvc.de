@@ -52,6 +52,17 @@ class MagazineList extends Component
         }
     }
 
+    /**
+     * The snapshot must stay valid JSON: raw URL input may hold invalid UTF-8
+     * (Latin-1 legacy links, scanners). Such values are dropped like unknown ones.
+     */
+    public function dehydrate(): void
+    {
+        $this->type = $this->clean($this->type);
+        $this->series = $this->clean($this->series);
+        $this->tag = $this->clean($this->tag);
+    }
+
     public function resetFilters(): void
     {
         $this->type = $this->series = $this->tag = null;
@@ -116,7 +127,11 @@ class MagazineList extends Component
 
     private function clean(mixed $value): ?string
     {
-        return is_string($value) && trim($value) !== '' ? trim($value) : null;
+        if (! is_string($value) || ! mb_check_encoding($value, 'UTF-8')) {
+            return null;
+        }
+
+        return trim($value) !== '' ? trim($value) : null;
     }
 
     private function activeType(): ?ArticleType
