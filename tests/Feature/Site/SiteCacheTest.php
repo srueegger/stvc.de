@@ -225,6 +225,38 @@ it('releases scheduled content through the command', function () {
     expect($article->fresh()->status)->toBe(PublicationStatus::Published);
 });
 
+it('keeps the version when the scheduler finds nothing due', function () {
+    Article::factory()->create([
+        'status' => PublicationStatus::Scheduled,
+        'published_at' => now()->addHour(),
+    ]);
+    SiteCache::flush();
+    $before = Cache::get(SiteCache::VERSION_KEY);
+
+    $this->artisan('stvc:publish-scheduled')->assertSuccessful();
+    $this->artisan('stvc:publish-scheduled')->assertSuccessful();
+
+    expect(Cache::get(SiteCache::VERSION_KEY))->toBe($before);
+});
+
+it('bumps once at the end of a deferred block only when something changed', function () {
+    SiteCache::flush();
+    $before = SiteCache::version();
+
+    SiteCache::deferred(fn () => null);
+    expect(SiteCache::version())->toBe($before);
+
+    SiteCache::deferred(function () {
+        SiteCache::flush();
+        SiteCache::deferred(fn () => SiteCache::flush());
+        SiteCache::flush();
+    });
+    expect(SiteCache::version())->toBe($before + 1);
+
+    SiteCache::deferred(fn () => null);
+    expect(SiteCache::version())->toBe($before + 1);
+});
+
 it('bounds the delay of a published article with a future date by the ttl', function () {
     config(['stvc.cache.ttl' => 600]);
     Article::factory()->create([

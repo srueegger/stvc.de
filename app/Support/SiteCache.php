@@ -29,6 +29,9 @@ class SiteCache
     /** Nesting depth of deferred() blocks; bumps inside are replaced by one at the end. */
     private static int $deferDepth = 0;
 
+    /** Set when flush() was called inside deferred(); only then the block ends with a bump. */
+    private static bool $pending = false;
+
     /**
      * @template T
      *
@@ -54,6 +57,8 @@ class SiteCache
     public static function flush(): void
     {
         if (self::$deferDepth > 0) {
+            self::$pending = true;
+
             return;
         }
 
@@ -62,8 +67,9 @@ class SiteCache
     }
 
     /**
-     * Runs $callback without single bumps and raises the version exactly once at the end
-     * (also when the callback fails), e.g. for imports and the scheduler.
+     * Runs $callback without single bumps and raises the version once at the end (also when
+     * the callback fails), e.g. for imports and the scheduler. Without any flush() inside the
+     * block the version stays unchanged, so a scheduler run without due content keeps the cache.
      *
      * @template T
      *
@@ -78,7 +84,8 @@ class SiteCache
             return $callback();
         } finally {
             self::$deferDepth--;
-            if (self::$deferDepth === 0) {
+            if (self::$deferDepth === 0 && self::$pending) {
+                self::$pending = false;
                 self::flush();
             }
         }
