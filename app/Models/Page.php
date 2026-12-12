@@ -18,7 +18,7 @@ class Page extends Model
     use HasFactory, HasScopedSlug;
 
     /** Slugs taken by routes of the site; the catch-all route and the form exclude them. */
-    public const RESERVED_SLUGS = ['serien', 'magazin', 'archiv', 'autoren', 'team', 'suche', 'vorschau', 'admin', 'livewire', 'build', 'storage', 'sitemap', 'up'];
+    public const RESERVED_SLUGS = ['serien', 'magazin', 'archiv', 'autoren', 'team', 'suche', 'vorschau', 'admin', 'livewire', 'build', 'storage', 'sitemap', 'up', 'mitglieder', 'konto', 'anmelden', 'abmelden', 'registrieren', 'konto-zurueckholen', 'passwort-zuruecksetzen', 'email-bestaetigen'];
 
     /**
      * Pages created by the StructureSeeder that the site relies on (footer, home

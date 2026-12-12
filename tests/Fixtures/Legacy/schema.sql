@@ -448,3 +448,60 @@ CREATE TABLE IF NOT EXISTS `newsquellen` (
   `quellenurl` varchar(255) DEFAULT NULL,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Alte Community-Datenbank (Verbindung legacy_community). In Tests liegen die Tabellen
+-- mit dem Praefix legacy_stvc_ in der Test-Datenbank, weil `users` sonst mit der
+-- eigenen Tabelle kollidiert. Hier fehlen personenbezogene Spalten nicht: der
+-- MemberImporter muss beweisen, dass er passwort, ip, groesse usw. nicht uebernimmt.
+-- alter_angabe ist im Original NOT NULL DEFAULT '0000-00-00' (im Strict-Modus nicht anlegbar).
+CREATE TABLE IF NOT EXISTS `legacy_stvc_users` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `nickname` varchar(20) DEFAULT NULL,
+  `passwort` varchar(255) NOT NULL DEFAULT '',
+  `original_passwort` varchar(255) DEFAULT NULL,
+  `geschlecht` varchar(15) NOT NULL DEFAULT 'keingeschlecht',
+  `alter_angabe` date DEFAULT NULL,
+  `wohnort` varchar(50) DEFAULT NULL,
+  `email` varchar(100) DEFAULT NULL,
+  `hobbies` varchar(255) DEFAULT NULL,
+  `serie` varchar(40) DEFAULT NULL,
+  `film` varchar(50) DEFAULT NULL,
+  `charakter` varchar(50) DEFAULT NULL,
+  `bild` varchar(30) DEFAULT NULL,
+  `musik` varchar(30) DEFAULT NULL,
+  `musikangabe` varchar(255) DEFAULT NULL,
+  `homepage` varchar(200) DEFAULT 'http%3A%2F%2Fwww.voyager-center.de%2Findex.stvc',
+  `homepagename` varchar(100) DEFAULT 'STVC',
+  `motto` text DEFAULT NULL,
+  `punkte` int(11) NOT NULL DEFAULT 0,
+  `familiepunkte` int(11) NOT NULL DEFAULT 0,
+  `leistungspunkte` smallint(6) NOT NULL DEFAULT 0,
+  `charakterpunkte` int(11) NOT NULL DEFAULT 0,
+  `rang` varchar(20) DEFAULT NULL,
+  `zeit` int(11) NOT NULL DEFAULT 0,
+  `ip` varchar(16) DEFAULT NULL,
+  `administration` char(1) NOT NULL DEFAULT '0',
+  `chatmoderation` char(1) NOT NULL DEFAULT '0',
+  `forummoderation` char(1) NOT NULL DEFAULT '0',
+  `lottozahlen` varchar(30) DEFAULT NULL,
+  `letzterlogin` int(11) NOT NULL DEFAULT 0,
+  `aktivitaetsquote` float DEFAULT NULL,
+  `trekcards` varchar(100) DEFAULT NULL,
+  `groesse` mediumint(9) NOT NULL DEFAULT 0,
+  `gewicht` mediumint(9) NOT NULL DEFAULT 0,
+  `bmi` float NOT NULL DEFAULT 0,
+  `bonuspunkte` int(11) NOT NULL DEFAULT 0,
+  `awards` varchar(200) DEFAULT NULL,
+  `reset_token` varchar(64) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `nickname` (`nickname`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `legacy_stvc_users_geloescht` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `nickname` varchar(20) DEFAULT NULL,
+  `grund` varchar(255) DEFAULT NULL,
+  `zusatzangaben` varchar(255) DEFAULT NULL,
+  `zeit` int(11) DEFAULT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

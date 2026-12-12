@@ -3,6 +3,7 @@
 namespace App\Import\Importers;
 
 use App\Import\ImportReport;
+use App\Import\Legacy\LegacyNickname;
 use App\Import\Legacy\LegacyText;
 use App\Import\SkipRecord;
 use App\Import\UpsertResult;
@@ -45,6 +46,7 @@ abstract class Importer
     {
         $this->report = $report;
         LegacyText::takeRemovedEmails();
+        LegacyNickname::flush();
         $this->run($report);
     }
 

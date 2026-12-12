@@ -203,7 +203,10 @@ class LegacyText
         return (bool) preg_match('/%[0-9A-F]{2}|&[a-zA-Z]+;|&#\d+;/', $text);
     }
 
-    private static function decode(?string $raw): ?string
+    /**
+     * Only decodes (rawurldecode, Windows-1252, entities): no tag or e-mail removal.
+     */
+    public static function decode(?string $raw): ?string
     {
         if ($raw === null || trim($raw) === '') {
             return null;

@@ -1,5 +1,8 @@
 <?php
 
+use App\Http\Controllers\Account\AccountController;
+use App\Http\Controllers\Auth\LogoutController;
+use App\Http\Controllers\Auth\VerifyEmailController;
 use App\Http\Controllers\Preview\ArticlePreviewController;
 use App\Http\Controllers\Site\ArchiveIndexController;
 use App\Http\Controllers\Site\ArchivePageController;
@@ -11,6 +14,8 @@ use App\Http\Controllers\Site\CharacterIndexController;
 use App\Http\Controllers\Site\EpisodeController;
 use App\Http\Controllers\Site\HomeController;
 use App\Http\Controllers\Site\MagazineController;
+use App\Http\Controllers\Site\MemberIndexController;
+use App\Http\Controllers\Site\MemberProfileController;
 use App\Http\Controllers\Site\PageController;
 use App\Http\Controllers\Site\SearchController;
 use App\Http\Controllers\Site\SeasonController;
@@ -19,6 +24,12 @@ use App\Http\Controllers\Site\SeriesGalleryController;
 use App\Http\Controllers\Site\SeriesIndexController;
 use App\Http\Controllers\Site\SitemapController;
 use App\Http\Controllers\Site\TeamController;
+use App\Livewire\Account\AccountSettings;
+use App\Livewire\Account\ProfileSettings;
+use App\Livewire\Auth\Login;
+use App\Livewire\Auth\Register;
+use App\Livewire\Auth\RequestReset;
+use App\Livewire\Auth\ResetPassword;
 use App\Models\Page;
 use Illuminate\Support\Facades\Route;
 
@@ -74,6 +85,46 @@ Route::get('/autoren/{author}', AuthorController::class)
 Route::get('/team', TeamController::class)->name('team');
 
 Route::get('/suche', SearchController::class)->name('search');
+
+// Mitglieder: Anmelden, Registrieren, Konto zurueckholen, E-Mail bestaetigen (Gruppe "member" = auth + verified, bootstrap/app.php).
+// Bestaetigen und erneut senden gehen ohne Anmeldung (Ruling P7); die Signatur prueft der Controller.
+Route::middleware('guest')->group(function () {
+    Route::get('/anmelden', Login::class)->name('login');
+    Route::get('/registrieren', Register::class)->name('register');
+    // Eine Seite fuer "Konto zurueckholen" und "Passwort vergessen" (Task 4).
+    Route::get('/konto-zurueckholen', RequestReset::class)->name('password.request');
+    Route::get('/passwort-zuruecksetzen/{token}', ResetPassword::class)
+        ->where('token', '[A-Za-z0-9]+')
+        ->middleware('throttle:10,1')
+        ->name('password.reset');
+});
+Route::post('/abmelden', LogoutController::class)->name('logout');
+Route::get('/email-bestaetigen', [VerifyEmailController::class, 'notice'])->name('verification.notice');
+Route::get('/email-bestaetigen/{id}/{hash}', [VerifyEmailController::class, 'verify'])
+    ->middleware('throttle:6,1')
+    ->where(['id' => '[0-9]+', 'hash' => '[0-9a-f]+'])
+    ->name('verification.verify');
+Route::post('/email-bestaetigen/senden', [VerifyEmailController::class, 'send'])
+    ->middleware('throttle:6,1')
+    ->name('verification.send');
+
+// Eigenes Konto: Uebersicht, Profil bearbeiten, Einstellungen (E-Mail, Passwort, Konto loeschen).
+Route::middleware('member')->prefix('konto')->group(function () {
+    Route::get('/', [AccountController::class, 'show'])->name('account.show');
+    Route::get('/profil', ProfileSettings::class)->name('account.profile');
+    Route::get('/einstellungen', AccountSettings::class)->name('account.settings');
+    Route::get('/email-bestaetigen', [AccountController::class, 'confirmEmail'])
+        ->middleware('throttle:6,1')
+        ->name('account.email.confirm');
+});
+
+// Mitgliederliste und Profile (oeffentlich). Der Nickname steht rawurlencoded im Pfad und darf
+// jedes Zeichen enthalten (auch "/" aus Altdaten); spaetere Unterseiten eines Profils muessen
+// deshalb vor members.show registriert werden.
+Route::get('/mitglieder', MemberIndexController::class)->name('members.index');
+Route::get('/mitglieder/{nickname}', MemberProfileController::class)
+    ->where('nickname', '.+')
+    ->name('members.show');
 
 Route::get('/sitemap.xml', [SitemapController::class, 'sitemap'])->name('sitemap');
 Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('robots');

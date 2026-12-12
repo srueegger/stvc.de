@@ -1,11 +1,13 @@
 <?php
 
+use App\Http\Middleware\TouchLastSeen;
 use App\Routing\RedirectResolver;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Exceptions\MalformedUrlException;
 use Illuminate\Http\Request;
+use Illuminate\Session\Middleware\AuthenticateSession;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -15,7 +17,19 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        // Oeffentliches Frontend: Gaeste zur Mitglieder-Anmeldung, Angemeldete von Gastseiten zur Startseite.
+        // Das Filament-Panel leitet mit eigener Middleware weiter auf /admin/login.
+        $middleware->redirectGuestsTo('/anmelden');
+        $middleware->redirectUsersTo('/');
+
+        // Alle Mitgliederseiten: angemeldet und E-Mail-Adresse bestaetigt.
+        $middleware->group('member', ['auth', 'verified']);
+
+        // Neues Passwort (Zuruecksetzen, Zurueckholen) meldet alle anderen Sessions ab.
+        $middleware->appendToGroup('web', AuthenticateSession::class);
+
+        // Zuletzt gesehen: hoechstens alle 5 Minuten, ohne Model-Events und ohne Seiten-Cache.
+        $middleware->appendToGroup('web', TouchLastSeen::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

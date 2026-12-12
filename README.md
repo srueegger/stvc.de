@@ -107,16 +107,21 @@ Das Verzeichnis `DATEN/` (Altdaten) darf **niemals** committet werden.
 
 ### Altdaten laden
 
-Der Import (`stvc:import`) liest die alte Datenbank über die Verbindung `legacy` und die alten Dateien aus einem `public_html`-Verzeichnis.
+Der Import (`stvc:import`) liest die alte Website-Datenbank über die Verbindung `legacy`, die alte Community-Datenbank (Mitglieder) über die Verbindung `legacy_community` und die alten Dateien aus einem `public_html`-Verzeichnis.
 
 1. Das Backup ausserhalb von Git entpacken, z. B. unter `DATEN/legacy/` (von Git ignoriert, im ddev-Container als `/var/www/html/DATEN/legacy/...` erreichbar).
-2. Die alte Datenbank laden:
+2. Die alten Datenbanken laden:
 
    ```sh
    ddev import-db --database=legacy_stvcwebsite --file=<pfad>/mysql/stvcwebsite.sql
+   ddev import-db --database=legacy_stvc --file=<pfad>/mysql/stvc.sql
    ```
 
-3. In `.env` setzen: `LEGACY_DB_DATABASE=legacy_stvcwebsite` (Standard) und `STVC_LEGACY_PUBLIC_HTML` auf das entpackte `homedir/public_html` (absoluter Pfad, im Container erreichbar, z. B. `/var/www/html/DATEN/legacy/homedir/public_html`).
+3. In `.env` setzen: `LEGACY_DB_DATABASE=legacy_stvcwebsite` (Standard), `LEGACY_COMMUNITY_DB_DATABASE=legacy_stvc` (Standard, `LEGACY_COMMUNITY_DB_PREFIX` leer lassen) und `STVC_LEGACY_PUBLIC_HTML` auf das entpackte `homedir/public_html` (absoluter Pfad, im Container erreichbar, z. B. `/var/www/html/DATEN/legacy/homedir/public_html`).
+
+   In den Tests liegen die Community-Alttabellen mit dem Präfix `legacy_stvc_` in der Test-Datenbank (`phpunit.xml`), weil `users` sonst mit der eigenen Tabelle kollidiert.
+
+Der Mitglieder-Import (`members`) legt Altkonten ohne Passwort und ohne bestätigte E-Mail-Adresse an (`is_legacy`, nicht zurückgeholt). Avatare kommen aus `community/graphics/usergraphics/` unter `STVC_LEGACY_PUBLIC_HTML`. Gelöschte Mitglieder (`users_geloescht`) werden übersprungen. Gehört ein Altnickname einem bestehenden Team-Konto mit derselben E-Mail-Adresse, wird das Altkonto mit dem Team-Konto zusammengeführt (Profil, Altwerte, Avatar; Passwort und Rollen bleiben), sonst wird es übersprungen. `stvc:team-member` lehnt den Nickname eines nicht zurückgeholten Altkontos ab: Konto zurückholen und Rolle im Backend vergeben; zurückgeholte Konten überschreibt der Import nie. Altrollen (Administration, Forenmoderation) landen nur in `pending_roles`.
 
 ### Import ausführen
 
@@ -141,6 +146,41 @@ Der Bericht (JSON) enthält Zähler, Skip-Gründe, Kennzahlen (z. B. umgeschrieb
 **Achtung, Migrationssemantik:** `stvc:import` überschreibt Inhalte und Status der importierten Datensätze mit dem Stand der Altdaten (Texte, Titel, Veröffentlichungsstatus, Bodys samt eingebetteten Bildern und umgeschriebenen Links). Sobald die Redaktion im Backend arbeitet, darf der Import **nicht mehr vollständig** laufen, sonst gehen Änderungen verloren. Danach höchstens gezielt einzelne Typen (`stvc:import <typ>`, bei Body-Typen samt `media` und `redirects`, s. o.), und nur bewusst, wenn klar ist, welche Datensätze dabei überschrieben werden. Ein zweiter Volllauf direkt nach dem ersten legt nichts neu an, setzt aber Bodys zurück und bettet Bilder und Links erneut ein (Zähler „aktualisiert“, Endstand identisch).
 
 Dienste: MariaDB 11.4, Redis (Queue/Cache/Sessions, siehe „Redis“), Meilisearch (`http://meilisearch:7700`).
+
+## Community: Mitglieder
+
+Mitgliederliste und Profile unter `/mitglieder`, Konto unter `/konto` (Profil, Einstellungen, Konto löschen), Registrieren, Anmelden und Konto zurückholen unter `/registrieren`, `/anmelden` und `/konto-zurueckholen`. Mails (Bestätigung, Zurückholen, Einladung, E-Mail-Wechsel) und Avatar-Varianten laufen über die Queue: ohne Worker gehen sie nicht raus. Lokal landen alle Mails in Mailpit (`ddev mailpit`, `MAIL_HOST=127.0.0.1`, `MAIL_PORT=1025`).
+
+### Altdaten laden
+
+Die alte Community-Datenbank liegt in `legacy_stvc` (Verbindung `legacy_community`), siehe „Altdaten laden“ oben:
+
+```sh
+ddev import-db --database=legacy_stvc --file=DATEN/legacy/mysql/stvc.sql   # unkomprimiertes SQL, ohne USE-Anweisung
+# .env: LEGACY_COMMUNITY_DB_DATABASE=legacy_stvc, STVC_LEGACY_PUBLIC_HTML=/var/www/html/DATEN/legacy/homedir/public_html
+```
+
+### Import
+
+Auf einer bestehenden Datenbank (Inhalte und Konten bleiben, kein `migrate:fresh`):
+
+```sh
+ddev artisan migrate --force
+ddev artisan stvc:import members awards --report=storage/logs/import-members.json
+ddev artisan queue:work --stop-when-empty   # Avatar-Varianten
+```
+
+Ein zweiter Lauf ändert nichts (Stand Abnahme: 1'947 Altkonten, 56 Awards). Zurückgeholte und anonymisierte Konten überschreibt der Import nie. Die Regeln (Gelöschte, Kollisionen, Zusammenführen mit Team-Konten) stehen oben unter „Altdaten laden“; Zahlen der Abnahme in `docs/superpowers/notes/2026-12-12-phase2a-uebergaben.md`.
+
+### Einladungsversand
+
+`ddev artisan stvc:invite-legacy-members [--since-login-year=2010] [--limit=100] [--dry-run]` lädt nicht zurückgeholte, nicht anonymisierte Altkonten mit E-Mail-Adresse einmalig per Mail ein (Link zum Zurückholen, 7 Tage gültig; Text: `resources/views/mail/legacy-invitation.blade.php`). Der echte Versand ist gesperrt, bis in `.env` `STVC_INVITATIONS_ENABLED=true` steht (`config('stvc.community.invitations_enabled')`); ohne den Schalter bricht der Befehl mit Exit-Code 1 ab. `--dry-run` zählt nur. `--test=<adresse>` schickt eine Einladung mit Beispiel-Nickname und einem nicht einlösbaren Platzhalter-Link an diese Adresse, unabhängig vom Schalter, ohne Token und ohne Protokoll. Pro Lauf gehen höchstens `--limit` Mails über die Queue (Queue-Worker nötig); jede Einladung steht in `member_invitations`, ein weiterer Lauf schreibt niemanden doppelt an. Die Ausgabe nennt nur Zahlen.
+
+Ablauf vor dem Livegang: zuerst `--dry-run` (zählt nur), dann `--test=<eigene adresse>` und den Text lesen, dann `STVC_INVITATIONS_ENABLED=true` setzen und in Tranchen (`--limit`) mit laufendem Queue-Worker versenden.
+
+### Freigabe alter Rollen
+
+Altrollen (Administration, Forenmoderation) übernimmt der Import nur als Vormerkung (`pending_roles`), nie als Rolle. Hat das Mitglied sein Konto zurückgeholt, zeigt das Backend unter „Mitglieder“ die Aktion „Vorgemerkte Rollen bestätigen“ (nur Admins); erst dann bekommt das Konto die Rollen. Rollen lassen sich dort auch direkt vergeben; den letzten Admin und das eigene Konto schützt das Backend.
 
 ## Suche (Meilisearch / Scout)
 

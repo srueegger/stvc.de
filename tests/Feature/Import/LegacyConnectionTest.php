@@ -55,6 +55,36 @@ it('refuses to truncate when legacy does not point at the test database', functi
     expect(DB::connection('legacy')->table('serien')->count())->toBe(1);
 });
 
+it('refuses to truncate when legacy_community does not point at the test database', function () {
+    $this->loadLegacySchema();
+    $this->legacyCommunityRow('users', ['nickname' => 'raw:Testnick']);
+
+    config(['database.connections.legacy_community.database' => 'legacy_stvc']);
+
+    expect(fn () => $this->loadLegacySchema())->toThrow(RuntimeException::class, 'legacy_stvc');
+
+    config(['database.connections.legacy_community.database' => config('database.connections.mariadb.database')]);
+    DB::purge('legacy_community');
+    expect(DB::connection('legacy_community')->table('users')->count())->toBe(1);
+});
+
+it('refuses to work when legacy_community has no test prefix', function () {
+    config(['database.connections.legacy_community.prefix' => '']);
+
+    expect(fn () => $this->loadLegacySchema())->toThrow(RuntimeException::class, 'Praefix')
+        ->and(fn () => $this->legacyCommunityRow('users', ['nickname' => 'raw:Testnick']))->toThrow(RuntimeException::class);
+
+    config(['database.connections.legacy_community.prefix' => 'legacy_stvc_']);
+});
+
+it('keeps the community tables apart from the own users table', function () {
+    $this->loadLegacySchema();
+    $this->legacyCommunityRow('users', ['nickname' => 'raw:Testnick']);
+
+    expect(DB::connection('legacy_community')->table('users')->count())->toBe(1)
+        ->and(DB::table('users')->count())->toBe(0);
+});
+
 it('has the lookup tables bereiche and newsquellen', function () {
     $this->loadLegacySchema();
 

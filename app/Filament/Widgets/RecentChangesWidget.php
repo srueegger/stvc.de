@@ -2,7 +2,9 @@
 
 namespace App\Filament\Widgets;
 
+use App\Models\User;
 use Filament\Widgets\Widget;
+use Illuminate\Database\Eloquent\Builder;
 use Spatie\Activitylog\Models\Activity;
 
 class RecentChangesWidget extends Widget
@@ -35,7 +37,13 @@ class RecentChangesWidget extends Widget
             'deleted' => 'gelöscht',
         ];
 
+        // Member administration (log "members") is for admins only, like UserPolicy.
+        $seesMembers = auth()->user()?->can('viewAny', User::class) ?? false;
+
         $entries = Activity::query()
+            ->when(! $seesMembers, fn (Builder $query) => $query->where(
+                fn (Builder $q) => $q->whereNull('log_name')->orWhere('log_name', '!=', 'members'),
+            ))
             ->with(['subject', 'causer'])
             ->latest()
             ->latest('id')

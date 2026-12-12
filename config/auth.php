@@ -62,8 +62,10 @@ return [
     */
 
     'providers' => [
+        // Wie "eloquent", aber ohne anonymisierte Konten (AppServiceProvider): Ein geloeschtes
+        // Konto beendet so jede Session und jedes Remember-Cookie, unabhaengig vom Session-Treiber.
         'users' => [
-            'driver' => 'eloquent',
+            'driver' => 'members',
             'model' => env('AUTH_MODEL', User::class),
         ],
 
@@ -92,12 +94,22 @@ return [
     |
     */
 
+    // throttle: hoechstens ein neuer Link pro Konto alle 5 Minuten (RequestReset, still).
     'passwords' => [
         'users' => [
             'provider' => 'users',
             'table' => env('AUTH_PASSWORD_RESET_TOKEN_TABLE', 'password_reset_tokens'),
             'expire' => 60,
-            'throttle' => 60,
+            'throttle' => 300,
+        ],
+
+        // Konto zurueckholen: Altkonten (Anfrage, Backend-Link, Einladung), Link 7 Tage gueltig.
+        // Dieselbe Tabelle wie "users"; welcher Broker prueft, entscheidet der Kontostatus.
+        'reclaim' => [
+            'provider' => 'users',
+            'table' => env('AUTH_PASSWORD_RESET_TOKEN_TABLE', 'password_reset_tokens'),
+            'expire' => 10080,
+            'throttle' => 300,
         ],
     ],
 

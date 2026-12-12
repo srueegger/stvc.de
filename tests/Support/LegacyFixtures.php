@@ -8,7 +8,8 @@ use RuntimeException;
 /**
  * Hilfsfunktionen, um Alttabellen der alten STVC-Datenbank in Tests nachzubilden.
  *
- * In Tests zeigt die Verbindung "legacy" auf die Test-Datenbank. Die Alttabellen
+ * In Tests zeigen die Verbindungen "legacy" und "legacy_community" (Praefix legacy_stvc_)
+ * auf die Test-Datenbank. Die Alttabellen
  * werden einmal pro Testprozess angelegt (eigene Verbindung, damit das DDL die
  * Transaktion von RefreshDatabase nicht beruehrt) und vor jedem Test geleert.
  */
@@ -19,14 +20,29 @@ trait LegacyFixtures
     /** @var list<string> */
     private static array $legacyTables = [];
 
+    /** Praefix der Community-Alttabellen in schema.sql (phpunit.xml: LEGACY_COMMUNITY_DB_PREFIX). */
+    private const LEGACY_COMMUNITY_PREFIX = 'legacy_stvc_';
+
     public function loadLegacySchema(): void
     {
-        $legacyDatabase = config('database.connections.legacy.database');
         $testDatabase = config('database.connections.'.config('database.default').'.database');
 
-        if ($legacyDatabase !== $testDatabase) {
+        foreach (['legacy', 'legacy_community'] as $name) {
+            $legacyDatabase = config("database.connections.{$name}.database");
+
+            if ($legacyDatabase !== $testDatabase) {
+                throw new RuntimeException(
+                    "Die Verbindung '{$name}' zeigt auf '{$legacyDatabase}', erwartet wird die Test-Datenbank '{$testDatabase}'. Abbruch, damit keine echten Altdaten geleert werden."
+                );
+            }
+        }
+
+        // Ohne Praefix waere legacyCommunityRow('users') die eigene Tabelle users.
+        $prefix = config('database.connections.legacy_community.prefix');
+
+        if ($prefix !== self::LEGACY_COMMUNITY_PREFIX) {
             throw new RuntimeException(
-                "Die Verbindung 'legacy' zeigt auf '{$legacyDatabase}', erwartet wird die Test-Datenbank '{$testDatabase}'. Abbruch, damit keine echten Altdaten geleert werden."
+                "Die Verbindung 'legacy_community' hat das Praefix '{$prefix}', erwartet wird '".self::LEGACY_COMMUNITY_PREFIX."' (wie in tests/Fixtures/Legacy/schema.sql). Abbruch, damit keine eigenen Tabellen beschrieben werden."
             );
         }
 
@@ -63,7 +79,33 @@ trait LegacyFixtures
      */
     public function legacyRow(string $table, array $values): int
     {
-        $encoded = array_map(function (mixed $value): mixed {
+        $encoded = $this->legacyEncode($values);
+
+        return (int) DB::connection('legacy')->table($table)->insertGetId($encoded);
+    }
+
+    /**
+     * Wie legacyRow(), aber fuer eine Tabelle der alten Community-Datenbank
+     * (Verbindung legacy_community, Tabellenname ohne Praefix, z. B. "users").
+     *
+     * @param  array<string, mixed>  $values
+     */
+    public function legacyCommunityRow(string $table, array $values): int
+    {
+        if (config('database.connections.legacy_community.prefix') !== self::LEGACY_COMMUNITY_PREFIX) {
+            throw new RuntimeException("Die Verbindung 'legacy_community' hat nicht das Test-Praefix, Abbruch.");
+        }
+
+        return (int) DB::connection('legacy_community')->table($table)->insertGetId($this->legacyEncode($values));
+    }
+
+    /**
+     * @param  array<string, mixed>  $values
+     * @return array<string, mixed>
+     */
+    private function legacyEncode(array $values): array
+    {
+        return array_map(function (mixed $value): mixed {
             if (! is_string($value)) {
                 return $value;
             }
@@ -74,7 +116,5 @@ trait LegacyFixtures
 
             return rawurlencode(mb_convert_encoding($value, 'Windows-1252', 'UTF-8'));
         }, $values);
-
-        return (int) DB::connection('legacy')->table($table)->insertGetId($encoded);
     }
 }

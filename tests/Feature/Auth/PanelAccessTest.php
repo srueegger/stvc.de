@@ -1,10 +1,14 @@
 <?php
 
+use App\Filament\Auth\EditProfile;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Filament\Auth\Notifications\ResetPassword;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Spatie\Permission\Models\Role;
+
+use function Pest\Livewire\livewire;
 
 it('redirects guests from the panel to the login page', function () {
     $this->get('/admin')->assertRedirect('/admin/login');
@@ -17,6 +21,10 @@ it('forbids users without a role from the panel', function () {
 it('grants every team role access to the panel', function (string $role) {
     $this->actingAs(User::factory()->withRole($role)->create())->get('/admin')->assertOk();
 })->with(['admin', 'chefredaktion', 'redakteur']);
+
+it('forbids team roles on an unverified account (I1)', function () {
+    $this->actingAs(User::factory()->unverified()->withRole('redakteur')->create())->get('/admin')->assertForbidden();
+});
 
 it('forbids users with an unrelated role', function () {
     $user = User::factory()->create();
@@ -37,19 +45,19 @@ it('serves the password reset request page', function () {
     $this->get('/admin/password-reset/request')->assertOk();
 });
 
-it('seeds the three roles idempotently', function () {
+it('seeds the team and member roles idempotently', function () {
     $this->seed(RoleSeeder::class);
     $this->seed(RoleSeeder::class);
 
     expect(Role::pluck('name')->sort()->values()->all())
-        ->toBe(['admin', 'chefredaktion', 'redakteur']);
+        ->toBe(['admin', 'chefredaktion', 'mitglied', 'moderator', 'redakteur']);
 });
 
-it('keeps nickname and roles out of mass assignment', function () {
+it('keeps roles out of mass assignment', function () {
     $user = new User;
-    $user->fill(['name' => 'A', 'nickname' => 'nick', 'roles' => 'admin']);
+    $user->fill(['name' => 'A', 'roles' => 'admin']);
 
-    expect($user->nickname)->toBeNull();
+    expect($user->getAttributes())->not->toHaveKey('roles');
 });
 
 it('creates a team member and sends a Filament reset link', function () {
@@ -86,4 +94,44 @@ it('rejects invalid role, invalid email and duplicate email', function () {
 
     expect(User::count())->toBe(1);
     Notification::assertNothingSent();
+});
+
+it('keeps a team account in the panel after changing name and password in the profile (N1)', function () {
+    $user = User::factory()->withRole('redakteur')->create(['name' => 'Redaktion', 'email' => 'redaktion@example.test']);
+    $this->actingAs($user);
+
+    livewire(EditProfile::class)
+        ->fillForm([
+            'name' => 'Redaktion Neu',
+            'password' => 'neues-passwort-123',
+            'passwordConfirmation' => 'neues-passwort-123',
+            'currentPassword' => 'password',
+        ])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    $user = $user->fresh();
+    expect($user->name)->toBe('Redaktion Neu')
+        ->and(Hash::check('neues-passwort-123', $user->password))->toBeTrue()
+        ->and($user->hasVerifiedEmail())->toBeTrue();
+
+    $this->actingAs($user)->get('/admin')->assertOk();
+});
+
+it('does not change the email in the panel profile, but points to the account settings (N1)', function () {
+    $user = User::factory()->withRole('admin')->create(['email' => 'admin@example.test']);
+    $this->actingAs($user);
+
+    livewire(EditProfile::class)
+        ->assertFormFieldDisabled('email')
+        ->assertSee('/konto/einstellungen')
+        ->fillForm(['email' => 'tippfehler@example.test', 'currentPassword' => 'password'])
+        ->call('save');
+
+    $user = $user->fresh();
+    expect($user->email)->toBe('admin@example.test')
+        ->and($user->hasVerifiedEmail())->toBeTrue();
+
+    $this->actingAs($user)->get('/admin')->assertOk();
+    $this->get('/admin/profile')->assertOk();
 });

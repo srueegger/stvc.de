@@ -2,7 +2,10 @@
     <div class="site-topbar">
         <div class="container-site flex min-h-11 flex-wrap items-center justify-between gap-x-6 gap-y-2 py-1.5">
             <span>Willkommen im {{ config('stvc.site.name') }}</span>
-            <x-site.theme-toggle />
+            <div class="flex items-center gap-4">
+                <x-site.user-menu variant="bar" class="hidden nav:flex" />
+                <x-site.theme-toggle />
+            </div>
         </div>
     </div>
 
@@ -50,6 +53,7 @@
         <div class="container-site flex flex-col gap-4 py-4 nav:flex-row nav:items-center nav:justify-between nav:gap-6 nav:py-0">
             <x-site.nav class="nav:order-1" />
             <x-site.search-form id="site-search" class="nav:order-2 nav:w-80 nav:shrink-0 nav:py-2" />
+            <x-site.user-menu variant="menu" class="nav:hidden" />
         </div>
     </div>
 </header>
