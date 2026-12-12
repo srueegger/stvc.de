@@ -3,11 +3,8 @@
 use App\Models\Page;
 use App\Models\User;
 use App\Support\SiteCache;
-use App\View\PageMeta;
-use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Route;
 
 it('offers guests login and registration in the header', function () {
     $this->get('/')
@@ -116,12 +113,7 @@ it('shows status and success flash messages on every page', function (string $ke
 })->with(['status', 'success']);
 
 it('builds the community sub navigation from the configuration', function () {
-    Route::get('/_community-layout-probe', fn () => Blade::render(
-        '<x-layouts.community :meta="$meta"><p>Inhalt</p></x-layouts.community>',
-        ['meta' => new PageMeta(title: 'Probe')],
-    ));
-
-    $this->get('/_community-layout-probe')
+    $this->get('/mitglieder')
         ->assertOk()
         ->assertSee('aria-label="Community"', false)
         ->assertSee('href="/mitglieder"', false)
@@ -133,19 +125,14 @@ it('builds the community sub navigation from the configuration', function () {
         ['label' => 'Nachrichten', 'url' => '/nachrichten', 'auth' => true],
     ]]);
 
-    $this->get('/_community-layout-probe')->assertSeeText('Forum')->assertDontSeeText('Nachrichten');
+    $this->get('/mitglieder')->assertSeeText('Forum')->assertDontSeeText('Nachrichten');
 
     $user = User::factory()->create(['name' => 'Mitglied']);
-    $this->actingAs($user)->get('/_community-layout-probe')->assertSeeText('Forum')->assertSeeText('Nachrichten');
+    $this->actingAs($user)->get('/mitglieder')->assertSeeText('Forum')->assertSeeText('Nachrichten');
 });
 
 it('lists profile and account in the sub navigation of a member', function () {
-    Route::get('/_community-layout-probe', fn () => Blade::render(
-        '<x-layouts.community :meta="$meta"><p>Inhalt</p></x-layouts.community>',
-        ['meta' => new PageMeta(title: 'Probe')],
-    ));
-
-    $this->actingAs(User::factory()->create(['name' => 'Mitglied']))->get('/_community-layout-probe')
+    $this->actingAs(User::factory()->create(['name' => 'Mitglied']))->get('/mitglieder')
         ->assertSee('aria-label="Community"', false)
         ->assertSeeText('Mein Profil')
         ->assertSeeText('Konto')

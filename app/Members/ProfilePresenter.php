@@ -1,0 +1,154 @@
+<?php
+
+namespace App\Members;
+
+use App\Models\Profile;
+use App\Models\User;
+use Carbon\CarbonInterface;
+
+/**
+ * The data of a profile page, reduced to what the viewer may see. The view gets
+ * only this array, never the model, so private fields cannot leak by accident.
+ */
+final class ProfilePresenter
+{
+    /** Free-text fields in display order: key => label. */
+    public const TEXT_FIELDS = [
+        'hobbies' => 'Hobbies',
+        'favorite_series' => 'Lieblingsserie',
+        'favorite_film' => 'Lieblingsfilm',
+        'favorite_character' => 'Lieblingscharakter',
+        'favorite_music' => 'Lieblingsmusik',
+    ];
+
+    /**
+     * @return array{
+     *     name: string,
+     *     url: string,
+     *     initial: string,
+     *     avatar: string|null,
+     *     rank: string,
+     *     member_since: string,
+     *     last_seen: string|null,
+     *     unclaimed: bool,
+     *     fields: list<array{label: string, value: string}>,
+     *     homepage: array{url: string, label: string}|null,
+     *     motto: string|null,
+     *     birthday: array{label: string, value: string}|null,
+     *     location: string|null,
+     * }
+     */
+    public static function for(User $owner, ?User $viewer): array
+    {
+        $unclaimed = $owner->isLegacyUnclaimed();
+
+        $data = [
+            'name' => $owner->name,
+            'url' => (string) $owner->profileUrl(),
+            'initial' => self::initial($owner->name),
+            'avatar' => null,
+            'rank' => self::rank($owner),
+            'member_since' => self::memberSince($owner)->translatedFormat('j. F Y'),
+            'last_seen' => null,
+            'unclaimed' => $unclaimed,
+            'fields' => [],
+            'homepage' => null,
+            'motto' => null,
+            'birthday' => null,
+            'location' => null,
+        ];
+
+        // Unreclaimed legacy accounts show only nickname, rank and "member since".
+        if ($unclaimed) {
+            return $data;
+        }
+
+        $data['avatar'] = self::avatar($owner, 'profile');
+        $data['last_seen'] = $owner->last_seen_at?->translatedFormat('F Y');
+
+        $profile = $owner->profile;
+        if ($profile === null) {
+            return $data;
+        }
+
+        foreach (self::TEXT_FIELDS as $key => $label) {
+            $value = trim((string) $profile->getAttribute($key));
+            if ($value !== '') {
+                $data['fields'][] = ['label' => $label, 'value' => $value];
+            }
+        }
+
+        $data['homepage'] = self::homepage($profile);
+        $data['motto'] = filled($profile->motto) ? trim($profile->motto) : null;
+        $data['birthday'] = self::birthday($profile, $owner, $viewer);
+        $data['location'] = filled($profile->location) && $profile->location_visibility->isVisibleTo($viewer, $owner)
+            ? trim($profile->location)
+            : null;
+
+        return $data;
+    }
+
+    /** Rank shown until the rank system of plan 2c: imported rank, else "Kadett" (P2). */
+    public static function rank(User $user): string
+    {
+        return filled($user->legacy_rank) ? $user->legacy_rank : 'Kadett';
+    }
+
+    public static function initial(string $name): string
+    {
+        return mb_strtoupper(mb_substr($name, 0, 1));
+    }
+
+    /**
+     * Avatar URL of a conversion (animated GIFs as original), or null. Uses the loaded
+     * media relation, so lists can eager load it.
+     */
+    public static function avatar(User $user, string $conversion): ?string
+    {
+        if ($user->isLegacyUnclaimed()) {
+            return null;
+        }
+
+        $media = $user->getFirstMedia('avatar');
+
+        return match (true) {
+            $media === null => null,
+            $media->hasGeneratedConversion($conversion) => $media->getUrl($conversion),
+            $media->mime_type === 'image/gif' => $media->getUrl(),
+            default => null,
+        };
+    }
+
+    private static function memberSince(User $user): CarbonInterface
+    {
+        return $user->legacy_registered_at ?? $user->created_at ?? now();
+    }
+
+    /** @return array{url: string, label: string}|null */
+    private static function homepage(Profile $profile): ?array
+    {
+        $url = trim((string) $profile->homepage_url);
+        $scheme = mb_strtolower((string) parse_url($url, PHP_URL_SCHEME));
+        $host = parse_url($url, PHP_URL_HOST);
+
+        if (! in_array($scheme, ['http', 'https'], true) || ! is_string($host) || $host === '') {
+            return null;
+        }
+
+        $label = trim((string) $profile->homepage_name);
+
+        return ['url' => $url, 'label' => $label !== '' ? $label : $host];
+    }
+
+    /** @return array{label: string, value: string}|null */
+    private static function birthday(Profile $profile, User $owner, ?User $viewer): ?array
+    {
+        if ($profile->birthday === null || ! $profile->birthday_visibility->isVisibleTo($viewer, $owner)) {
+            return null;
+        }
+
+        return $profile->birthday_display === BirthdayDisplay::Full
+            ? ['label' => 'Geburtstag', 'value' => $profile->birthday->translatedFormat('j. F Y')]
+            : ['label' => 'Alter', 'value' => $profile->birthday->age.' Jahre'];
+    }
+}

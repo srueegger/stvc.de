@@ -12,11 +12,14 @@ use Filament\Panel;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Routing\EncodedParameter;
 use Spatie\Image\Enums\Fit;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
@@ -88,7 +91,32 @@ class User extends Authenticatable implements FilamentUser, HasMedia, LegacyMapp
             return null;
         }
 
-        return '/mitglieder/'.rawurlencode($this->name);
+        // Encoded here: route() would leave "/", "+" and similar characters of a nickname as they are.
+        return route('members.show', ['nickname' => new EncodedParameter(rawurlencode($this->name))], false);
+    }
+
+    /**
+     * Accounts with a public profile: not anonymized, and either imported or with a
+     * confirmed address (unconfirmed new registrations stay hidden).
+     *
+     * @param  Builder<User>  $query
+     */
+    #[Scope]
+    protected function withPublicProfile(Builder $query): void
+    {
+        $query->whereNull('anonymized_at')
+            ->where(fn (Builder $q) => $q->where('is_legacy', true)->orWhereNotNull('email_verified_at'));
+    }
+
+    /**
+     * The account with a public profile for a nickname, ignoring case (collation of
+     * users.name, ruling P4) – or null.
+     */
+    public static function findByNickname(string $nickname): ?self
+    {
+        $nickname = trim($nickname);
+
+        return $nickname === '' ? null : self::query()->withPublicProfile()->where('name', $nickname)->first();
     }
 
     /**

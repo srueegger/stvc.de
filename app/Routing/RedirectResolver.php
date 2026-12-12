@@ -3,6 +3,7 @@
 namespace App\Routing;
 
 use App\Models\Redirect;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Router;
@@ -15,6 +16,8 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
  *   1. stored redirect for the normalized path (incl. all parameters)
  *   2. stored redirect for path + known legacy parameters only (or a directory for index.php & co.)
  *   3. upper-case variant of an existing page => 301 to the lower-case path
+ *   3b. old member profiles (/community/profil.stvc?usernickname=…, frameset with
+ *      feature=benutzerprofil) => 301 to the profile, unknown members => 302 to the list
  *   4. a page of the new site that exists but is not published (ruling P26, e.g.
  *      /impressum before launch) => 302 to its fallback (home page)
  *   5. real legacy paths only – ending from LEGACY_EXTENSIONS or first segment from
@@ -35,6 +38,12 @@ class RedirectResolver
     /** First path segments that belong to the new site (unknown paths there stay 404). */
     public const SITE_PREFIXES = ['serien', 'magazin', 'archiv', 'autoren', 'team', 'suche', 'vorschau', 'admin', 'livewire', 'build', 'storage', 'mitglieder', 'konto', 'anmelden', 'abmelden', 'registrieren', 'konto-zurueckholen', 'passwort-zuruecksetzen', 'email-bestaetigen'];
 
+    /**
+     * Prefixes whose routes resolve upper/lower case themselves (profiles redirect to the
+     * stored nickname); step 3 would only send a 404 on to another 404 there.
+     */
+    public const CASE_AWARE_PREFIXES = ['mitglieder'];
+
     public function __construct(
         private readonly ContentResolver $content,
         private readonly Router $router,
@@ -51,7 +60,8 @@ class RedirectResolver
         [$path] = explode('?', $normalized, 2);
 
         $response = $this->stored($this->candidates($normalized))
-            ?? $this->lowercased($rawPath, $rawQuery);
+            ?? $this->lowercased($rawPath, $rawQuery)
+            ?? $this->legacyProfile($path, $rawQuery);
 
         if ($response !== null) {
             return $response;
@@ -202,7 +212,7 @@ class RedirectResolver
         $path = str_replace('%25', '%', $path);
         $lower = mb_strtolower($path);
 
-        if ($lower === $path) {
+        if ($lower === $path || in_array(explode('/', ltrim($lower, '/'))[0], self::CASE_AWARE_PREFIXES, true)) {
             return null;
         }
 
@@ -215,6 +225,46 @@ class RedirectResolver
         }
 
         return $this->redirectTo($target.($rawQuery === '' ? '' : '?'.$rawQuery), 301);
+    }
+
+    /**
+     * Old profile addresses of the community: profil.(php|stvc)?usernickname=… and the
+     * framesets with feature=benutzerprofil. Known members => 301 to the profile, unknown
+     * (or anonymized) => 302 to the member list. Other community pages fall through.
+     */
+    private function legacyProfile(string $path, string $rawQuery): ?RedirectResponse
+    {
+        if (preg_match('#^/community/(frameset|frameset_innen|profil)\.(?:php|stvc)$#', $path, $m) !== 1) {
+            return null;
+        }
+
+        $params = [];
+        foreach (explode('&', $rawQuery) as $pair) {
+            [$key, $value] = array_pad(explode('=', $pair, 2), 2, '');
+            // Old templates wrote "&amp;" into links; some crawlers kept it.
+            $key = mb_strtolower((string) preg_replace('/^(?:amp;)+/i', '', urldecode($key)));
+            $params[$key] ??= self::queryValue($value);
+        }
+
+        if ($m[1] !== 'profil' && mb_strtolower($params['feature'] ?? '') !== 'benutzerprofil') {
+            return null;
+        }
+
+        $user = User::findByNickname($params['usernickname'] ?? '');
+
+        return $user === null
+            ? $this->temporary(route('members.index', [], false))
+            : $this->redirectTo((string) $user->profileUrl(), 301);
+    }
+
+    /**
+     * A query value decoded like PHP's $_GET ("+" is a space); old links use Latin-1.
+     */
+    private static function queryValue(string $raw): string
+    {
+        $value = urldecode($raw);
+
+        return mb_check_encoding($value, 'UTF-8') ? $value : mb_convert_encoding($value, 'UTF-8', 'ISO-8859-1');
     }
 
     private function legacyFolder(string $first): ?string

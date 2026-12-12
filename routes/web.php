@@ -13,6 +13,8 @@ use App\Http\Controllers\Site\CharacterIndexController;
 use App\Http\Controllers\Site\EpisodeController;
 use App\Http\Controllers\Site\HomeController;
 use App\Http\Controllers\Site\MagazineController;
+use App\Http\Controllers\Site\MemberIndexController;
+use App\Http\Controllers\Site\MemberProfileController;
 use App\Http\Controllers\Site\PageController;
 use App\Http\Controllers\Site\SearchController;
 use App\Http\Controllers\Site\SeasonController;
@@ -102,6 +104,14 @@ Route::get('/email-bestaetigen/{id}/{hash}', [VerifyEmailController::class, 'ver
 Route::post('/email-bestaetigen/senden', [VerifyEmailController::class, 'send'])
     ->middleware('throttle:6,1')
     ->name('verification.send');
+
+// Mitgliederliste und Profile (oeffentlich). Der Nickname steht rawurlencoded im Pfad und darf
+// jedes Zeichen enthalten (auch "/" aus Altdaten); spaetere Unterseiten eines Profils muessen
+// deshalb vor members.show registriert werden.
+Route::get('/mitglieder', MemberIndexController::class)->name('members.index');
+Route::get('/mitglieder/{nickname}', MemberProfileController::class)
+    ->where('nickname', '.+')
+    ->name('members.show');
 
 Route::get('/sitemap.xml', [SitemapController::class, 'sitemap'])->name('sitemap');
 Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('robots');
