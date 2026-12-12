@@ -1,12 +1,84 @@
 <?php
 
 use App\Http\Controllers\Preview\ArticlePreviewController;
+use App\Http\Controllers\Site\ArchiveIndexController;
+use App\Http\Controllers\Site\ArchivePageController;
+use App\Http\Controllers\Site\ArchiveSectionController;
+use App\Http\Controllers\Site\ArticleController;
+use App\Http\Controllers\Site\AuthorController;
+use App\Http\Controllers\Site\CharacterController;
+use App\Http\Controllers\Site\CharacterIndexController;
+use App\Http\Controllers\Site\EpisodeController;
+use App\Http\Controllers\Site\HomeController;
+use App\Http\Controllers\Site\MagazineController;
+use App\Http\Controllers\Site\PageController;
+use App\Http\Controllers\Site\SearchController;
+use App\Http\Controllers\Site\SeasonController;
+use App\Http\Controllers\Site\SeriesController;
+use App\Http\Controllers\Site\SeriesGalleryController;
+use App\Http\Controllers\Site\SeriesIndexController;
+use App\Http\Controllers\Site\SitemapController;
+use App\Http\Controllers\Site\TeamController;
+use App\Models\Page;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
-});
+Route::get('/', HomeController::class)->name('home');
 
 Route::get('/vorschau/artikel/{article}', ArticlePreviewController::class)
     ->middleware('signed')
     ->name('preview.article');
+
+Route::get('/serien', SeriesIndexController::class)->name('series.index');
+Route::get('/serien/{series}', SeriesController::class)
+    ->where('series', '[a-z0-9-]+')
+    ->name('series.show');
+Route::get('/serien/{series}/galerie', SeriesGalleryController::class)
+    ->where('series', '[a-z0-9-]+')
+    ->name('series.gallery');
+Route::get('/serien/{series}/charaktere', CharacterIndexController::class)
+    ->where('series', '[a-z0-9-]+')
+    ->name('series.characters');
+Route::get('/serien/{series}/charaktere/{character}', CharacterController::class)
+    ->where(['series' => '[a-z0-9-]+', 'character' => '[^/]+'])
+    ->name('series.character');
+Route::get('/serien/{series}/staffel-{season}', SeasonController::class)
+    ->where(['series' => '[a-z0-9-]+', 'season' => '[0-9]+'])
+    ->name('series.season');
+Route::get('/serien/{series}/staffel-{season}/{episode}', [EpisodeController::class, 'season'])
+    ->where(['series' => '[a-z0-9-]+', 'season' => '[0-9]+', 'episode' => '[^/]+'])
+    ->name('series.episode');
+Route::get('/serien/{series}/{episode}', [EpisodeController::class, 'film'])
+    ->where(['series' => '[a-z0-9-]+', 'episode' => '(?!charaktere$|galerie$)[^/]+'])
+    ->name('series.film');
+
+Route::get('/magazin', MagazineController::class)->name('magazine.index');
+Route::get('/magazin/{type}', MagazineController::class)
+    ->where('type', 'news|kolumnen|rezensionen|specials')
+    ->name('magazine.type');
+Route::get('/magazin/{type}/{year}/{slug}', ArticleController::class)
+    ->where(['type' => 'news|kolumnen|rezensionen|specials', 'year' => '[0-9]{4}', 'slug' => '[^/]+'])
+    ->name('magazine.article');
+
+Route::get('/archiv', ArchiveIndexController::class)->name('archive.index');
+Route::get('/archiv/{section}', ArchiveSectionController::class)
+    ->where('section', '[a-z0-9-]+')
+    ->name('archive.section');
+Route::get('/archiv/{section}/{page}', ArchivePageController::class)
+    ->where(['section' => '[a-z0-9-]+', 'page' => '[^/]+'])
+    ->name('archive.page');
+
+Route::redirect('/autoren', '/team', 301);
+Route::get('/autoren/{author}', AuthorController::class)
+    ->where('author', '[^/]+')
+    ->name('author.show');
+Route::get('/team', TeamController::class)->name('team');
+
+Route::get('/suche', SearchController::class)->name('search');
+
+Route::get('/sitemap.xml', [SitemapController::class, 'sitemap'])->name('sitemap');
+Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('robots');
+
+// Muss die letzte Route bleiben: faengt alle Einzelsegment-Pfade ausser den reservierten ab.
+Route::get('/{page}', PageController::class)
+    ->where('page', '(?!(?:'.implode('|', Page::RESERVED_SLUGS).')$)[a-z0-9-]+')
+    ->name('pages.show');

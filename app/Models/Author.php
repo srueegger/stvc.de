@@ -52,6 +52,26 @@ class Author extends Model implements HasMedia, LegacyMapped
         return Attribute::get(fn () => $this->is_anonymized ? 'Ehemaliges Redaktionsmitglied' : $this->name);
     }
 
+    /**
+     * May the author page be shown and linked? The single place for this rule: anonymized
+     * authors never, otherwise with a public profile or at least one published article.
+     * Uses the preloaded `has_published_articles` attribute (withExists) when present.
+     */
+    public function hasPublicPage(): bool
+    {
+        if ($this->is_anonymized) {
+            return false;
+        }
+
+        if ($this->is_public_profile) {
+            return true;
+        }
+
+        return array_key_exists('has_published_articles', $this->attributes)
+            ? (bool) $this->attributes['has_published_articles']
+            : $this->articles()->published()->exists();
+    }
+
     /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {

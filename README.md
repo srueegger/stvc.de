@@ -12,8 +12,12 @@ ddev artisan migrate --seed     # Rollen + Strukturdaten; lokal zusätzlich Demo
 ddev artisan storage:link       # public/storage -> storage/app/public, sonst liefert der Server keine Bilder aus
 ddev artisan filament:assets    # Filament-Assets veröffentlichen (falls nötig)
 ddev npm install && ddev npm run build   # nur falls Frontend-Assets benötigt werden
-ddev exec ./vendor/bin/pest     # Tests laufen gegen MariaDB (Datenbank "test")
+ddev exec npx playwright install chromium  # Browser für die Browser-Tests, nach jedem npm install/npm ci erneut
+ddev composer test              # Unit- und Feature-Tests gegen MariaDB (Datenbank "test")
+ddev composer test:browser      # Browser-Tests (Playwright/Chromium) mit Barrierefreiheitsprüfung
 ```
+
+Die Systembibliotheken für Chromium bringt `.ddev/web-build/Dockerfile.playwright` mit (wirkt nach `ddev restart`). Chromium selbst liegt unter `node_modules/.playwright` (`PLAYWRIGHT_BROWSERS_PATH` in `.ddev/config.yaml`) und muss deshalb nach jedem `ddev npm install` bzw. `ddev npm ci` neu installiert werden.
 
 Der Admin-Bereich liegt unter `/admin`.
 
@@ -51,11 +55,14 @@ Bildvarianten (`thumb`, `card`, `hero` als WebP) entstehen nur über die Queue. 
 ```sh
 ddev composer lint      # Formatierung prüfen (Pint)
 ddev composer analyse   # statische Analyse (Larastan, Stufe 6, ohne Baseline)
-ddev composer test      # Tests (Pest)
+ddev composer test      # Unit- und Feature-Tests (Pest)
+ddev composer test:browser  # Browser-Tests: baut die Assets und prüft jede Seite hell und dunkel auf Barrierefreiheit (axe) und JavaScript-Fehler
 ddev composer check     # alles nacheinander, bricht beim ersten Fehler ab
 ```
 
-Die CI (GitHub Actions) führt dieselben Prüfungen bei jedem Pull Request aus, dazu `composer audit`, `npm audit` und den Frontend-Build. `main` nimmt nur Pull Requests mit grünen Prüfungen an.
+Browser-Tests liegen unter `tests/Browser`; der Helfer `assertAccessible('/pfad')` (in `tests/Pest.php`) besucht eine Seite im hellen und im dunklen Farbschema und schlägt bei JavaScript-Fehlern oder kritischen bzw. schwerwiegenden Barrierefreiheitsproblemen (inkl. Farbkontrast) fehl.
+
+Die CI (GitHub Actions) führt bei jedem Pull Request die Jobs `lint`, `analyse`, `test`, `audit` (`composer audit`, `npm audit`), `build` (Frontend-Build) und `browser` aus. Schlägt ein Browser-Test fehl, lädt der Job `browser` die Screenshots aus `tests/Browser/Screenshots` als Artefakt `browser-screenshots` hoch. `main` nimmt nur Pull Requests mit grünen Prüfungen an.
 
 Diese Regel ist ein GitHub-Ruleset, dessen Definition in `.github/rulesets/main.json` liegt. Nach Änderungen an der Datei neu anwenden (ID über `gh api repos/srueegger/stvc.de/rulesets`):
 
@@ -66,6 +73,33 @@ gh api -X PUT repos/srueegger/stvc.de/rulesets/<id> --input .github/rulesets/mai
 Werden CI-Jobs umbenannt, müssen die Namen in `required_status_checks` mitgeändert werden, sonst lässt sich kein Pull Request mehr mergen.
 
 Der Job `audit` kann ohne Codeänderung rot werden, sobald eine neue Sicherheitsmeldung oder ein aufgegebenes Paket bekannt wird. Dann im selben Pull Request das Paket aktualisieren oder ersetzen. Gibt es noch keine Lösung, die Meldung bewusst und mit Begründung in `composer.json` unter `config.audit.ignore` eintragen (bei npm über `overrides` auf eine sichere Version zwingen); der Audit prüft den Stand des Pull Requests, eine Ausnahme dort macht den Weg also wieder frei.
+
+## Frontend
+
+Die öffentliche Seite wird serverseitig mit Blade gerendert (Controller unter `App\Http\Controllers\Site`, Livewire nur für Magazin-Filter und Suche). Alle Inhaltsadressen kommen aus `App\Routing\ContentUrl`; ob ein Inhalt öffentlich ist, entscheidet `App\Routing\ContentResolver::isPublic()`.
+
+| Seitentyp | Pfad |
+|-----------|------|
+| Startseite | `/` |
+| Serien, Serie, Staffel, Episode, Film | `/serien`, `/serien/{serie}`, `/serien/{serie}/staffel-{n}`, `/serien/{serie}/staffel-{n}/{episode}`, `/serien/{serie}/{film}` |
+| Charaktere, Galerie einer Serie | `/serien/{serie}/charaktere`, `/serien/{serie}/charaktere/{charakter}`, `/serien/{serie}/galerie` |
+| Magazin (Liste mit Filtern), Rubrik, Artikel | `/magazin`, `/magazin/{news\|kolumnen\|rezensionen\|specials}`, `/magazin/{rubrik}/{jahr}/{slug}` |
+| Archiv, Bereich, Archivseite | `/archiv`, `/archiv/{bereich}`, `/archiv/{bereich}/{seite}` |
+| Team, Autor | `/team`, `/autoren/{autor}` |
+| Suche | `/suche?q=…` |
+| Seiten der Redaktion (Impressum usw.) | `/{slug}` |
+| SEO | `/sitemap.xml`, `/robots.txt` |
+
+Unveröffentlichtes liefert 404. Alte Adressen werden beim 404 über die gespeicherten Weiterleitungen (`redirects`) und die Rückfallkette in `App\Routing\RedirectResolver` aufgelöst; Altpfade ausserhalb der neuen Seite enden nie auf 404 (Ordner-Zuordnung in `config/stvc.php` unter `redirects.legacy_folders`, sonst Startseite).
+
+**Linkprüfung:** `stvc:check-redirects` schickt jede gespeicherte Weiterleitung als GET durch den HTTP-Kernel, folgt bis zu fünf internen Weiterleitungen und zählt die Endstatus (`200`, `3xx extern`, `404`, `5xx`, `andere`). Treffer werden dabei nicht gezählt. Der Bericht (Zählung und alle Pfade, die nicht auf 200 enden, mit Kette) landet als JSON in `storage/app/redirect-check.json`; Exit-Code 1 bei mindestens einem 404 oder 5xx. Nach jedem Import und vor dem Livegang ausführen:
+
+```sh
+ddev artisan stvc:check-redirects               # alle Weiterleitungen (rund 16'750, einige Minuten)
+ddev artisan stvc:check-redirects --limit=200 --report=storage/app/stichprobe.json
+```
+
+**Browser-Tests:** Jeder Seitentyp hat einen Test unter `tests/Browser` mit `assertAccessible()` (hell und dunkel, axe, JavaScript-Fehler); `ddev composer test:browser` baut dafür die Assets. Im Deploy muss `npm ci && npm run build` laufen, sonst fehlen CSS und JavaScript.
 
 ## Daten aus dem Altsystem
 
@@ -106,7 +140,7 @@ Der Bericht (JSON) enthält Zähler, Skip-Gründe, Kennzahlen (z. B. umgeschrieb
 
 **Achtung, Migrationssemantik:** `stvc:import` überschreibt Inhalte und Status der importierten Datensätze mit dem Stand der Altdaten (Texte, Titel, Veröffentlichungsstatus, Bodys samt eingebetteten Bildern und umgeschriebenen Links). Sobald die Redaktion im Backend arbeitet, darf der Import **nicht mehr vollständig** laufen, sonst gehen Änderungen verloren. Danach höchstens gezielt einzelne Typen (`stvc:import <typ>`, bei Body-Typen samt `media` und `redirects`, s. o.), und nur bewusst, wenn klar ist, welche Datensätze dabei überschrieben werden. Ein zweiter Volllauf direkt nach dem ersten legt nichts neu an, setzt aber Bodys zurück und bettet Bilder und Links erneut ein (Zähler „aktualisiert“, Endstand identisch).
 
-Dienste: MariaDB 11.4, Redis (Cache/Queue), Meilisearch (`http://meilisearch:7700`).
+Dienste: MariaDB 11.4, Redis (Queue/Cache/Sessions, siehe „Redis“), Meilisearch (`http://meilisearch:7700`).
 
 ## Suche (Meilisearch / Scout)
 
@@ -117,4 +151,22 @@ ddev artisan scout:sync-index-settings   # Filter-/Sortier-Attribute setzen (ein
 ddev artisan scout:import "App\Models\Article"   # je Modell: Episode, Article, ArchivePage, Character
 ```
 
+Die öffentliche Suche (`/suche`, Livewire-Komponente `SiteSearch`) fragt Episoden, Magazin, Charaktere und Archiv ab und gruppiert die Treffer nach Typ. Sie sucht nur nach dem Begriff (Mindestlänge und Treffer je Gruppe in `config/stvc.php` unter `search`) und prüft jeden Treffer erneut gegen die Datenbank: Unveröffentlichtes erscheint auch bei veraltetem Index nie. **Nach jedem Deploy, der `config/scout.php` ändert, `scout:sync-index-settings` ausführen**, bei einem leeren oder neuen Index zusätzlich `scout:import` je Modell.
+
 Statuswechsel über den Workflow (inkl. `stvc:publish-scheduled`) aktualisieren den Index automatisch, nach dem Commit der Transaktion. In Produktion läuft das über die Queue (`SCOUT_QUEUE=true`, Redis): dort muss ein Queue-Worker laufen, sonst werden Änderungen nicht indexiert.
+
+## Redis
+
+Nur Redis, kein Memcached. Eine Redis-Instanz, getrennte Datenbanken:
+
+| DB | Verbindung (`config/database.php`) | Inhalt | Env |
+|----|------------------------------------|--------|-----|
+| 0 | `default` | Queue (Bildvarianten, Suchindex) | `REDIS_DB` |
+| 1 | `cache` | Cache (`CACHE_STORE=redis`), u. a. Seiten-Cache | `REDIS_CACHE_DB` |
+| 2 | `session` | Sessions (`SESSION_DRIVER=redis`, `SESSION_CONNECTION=session`) | `REDIS_SESSION_DB` |
+
+`php artisan cache:clear` leert nur DB 1: Queue-Aufträge und Sessions bleiben erhalten (niemand wird abgemeldet).
+
+**Seiten-Cache** (`App\Support\SiteCache`): Daten, die für alle Besucher gleich sind (Startseiten-Blöcke, Serienübersicht, Footer-Seiten, Magazin-Filter, `sitemap.xml`), liegen unter `site:v{Version}:…` mit einer Lebensdauer von `STVC_CACHE_TTL` Sekunden (Standard 600, `config('stvc.cache.ttl')`). Jedes Speichern, Löschen oder Wiederherstellen von Inhalten (Artikel, Episoden, Staffeln, Serien, Charaktere, Archiv, Seiten, Autoren, Tags, Universen, Fokus-Reihen) und ihrer Medien erhöht die Inhaltsversion `site:version`: Änderungen sind sofort sichtbar. `stvc:import` und `stvc:publish-scheduled` erhöhen sie einmal am Ende des Laufs. Direkte Datenbank-Änderungen ohne Eloquent-Ereignisse (SQL, Massen-`update()`) werden nicht erkannt: danach `ddev artisan cache:clear` oder `ddev artisan tinker --execute 'App\Support\SiteCache::flush();'`.
+
+Hosting-Anforderungen (Version, Persistenz, Speicherverhalten): `docs/superpowers/notes/2026-12-02-hosting-redis.md`.

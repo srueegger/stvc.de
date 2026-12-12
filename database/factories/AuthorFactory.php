@@ -20,4 +20,14 @@ class AuthorFactory extends Factory
             'is_anonymized' => false,
         ];
     }
+
+    public function publicProfile(): static
+    {
+        return $this->state(['is_public_profile' => true]);
+    }
+
+    public function anonymized(): static
+    {
+        return $this->state(['is_anonymized' => true]);
+    }
 }
