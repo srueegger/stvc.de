@@ -40,7 +40,9 @@ final class AnonymizeMember
 
             $user->profile()->delete();
             $user->setRelation('profile', null);
-            $user->clearMediaCollection('avatar');
+            // Files only after the commit: a rolled back anonymization (e.g. a failing
+            // listener) must not leave media rows without their files.
+            DB::afterCommit(fn () => $user->clearMediaCollection('avatar'));
             $user->syncRoles([]);
 
             // Open reset or reclaim links of the old address.

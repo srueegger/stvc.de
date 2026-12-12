@@ -66,24 +66,28 @@
             Dein Profil, dein Profilbild, deine E-Mail-Adresse und dein Passwort werden gelöscht. Deine Beiträge bleiben stehen und zeigen danach „Ehemaliges Mitglied“.
             Das lässt sich nicht rückgängig machen.
         </p>
-        <form wire:submit="deleteAccount" class="flex flex-col gap-4" novalidate>
-            <div class="grid gap-1">
-                <label for="settings-delete-nickname" class="font-semibold text-text2">Zur Bestätigung deinen Nickname eintippen: <span class="break-all">{{ $user->name }}</span></label>
-                <input id="settings-delete-nickname" type="text" wire:model="delete_nickname" class="field" autocomplete="off" autocapitalize="none" spellcheck="false" required
-                    @error('delete_nickname') aria-invalid="true" aria-describedby="settings-delete-nickname-error" @enderror>
-                @error('delete_nickname')
-                    <p id="settings-delete-nickname-error" class="m-0 text-sm font-semibold text-accent" role="alert">{{ $message }}</p>
-                @enderror
-            </div>
-            <div class="grid gap-1">
-                <label for="settings-delete-password" class="font-semibold text-text2">Passwort</label>
-                <input id="settings-delete-password" type="password" wire:model="delete_password" class="field" autocomplete="current-password" required
-                    @error('delete_password') aria-invalid="true" aria-describedby="settings-delete-password-error" @enderror>
-                @error('delete_password')
-                    <p id="settings-delete-password-error" class="m-0 text-sm font-semibold text-accent" role="alert">{{ $message }}</p>
-                @enderror
-            </div>
-            <button type="submit" class="button-primary self-start" wire:loading.attr="disabled" data-test="delete-submit">Konto endgültig löschen</button>
-        </form>
+        @if ($user->isTeamMember())
+            <p class="m-0 rounded border border-line bg-raised p-4 font-semibold" data-test="delete-team-hint">Dein Konto gehört zum Team. Bitte wende dich an die Administration, wenn du es löschen möchtest.</p>
+        @else
+            <form wire:submit="deleteAccount" class="flex flex-col gap-4" novalidate>
+                <div class="grid gap-1">
+                    <label for="settings-delete-nickname" class="font-semibold text-text2">Zur Bestätigung deinen Nickname eintippen: <span class="break-all">{{ $user->name }}</span></label>
+                    <input id="settings-delete-nickname" type="text" wire:model="delete_nickname" class="field" autocomplete="off" autocapitalize="none" spellcheck="false" required
+                        @error('delete_nickname') aria-invalid="true" aria-describedby="settings-delete-nickname-error" @enderror>
+                    @error('delete_nickname')
+                        <p id="settings-delete-nickname-error" class="m-0 text-sm font-semibold text-accent" role="alert">{{ $message }}</p>
+                    @enderror
+                </div>
+                <div class="grid gap-1">
+                    <label for="settings-delete-password" class="font-semibold text-text2">Passwort</label>
+                    <input id="settings-delete-password" type="password" wire:model="delete_password" class="field" autocomplete="current-password" required
+                        @error('delete_password') aria-invalid="true" aria-describedby="settings-delete-password-error" @enderror>
+                    @error('delete_password')
+                        <p id="settings-delete-password-error" class="m-0 text-sm font-semibold text-accent" role="alert">{{ $message }}</p>
+                    @enderror
+                </div>
+                <button type="submit" class="button-primary self-start" wire:loading.attr="disabled" data-test="delete-submit">Konto endgültig löschen</button>
+            </form>
+        @endif
     </section>
 </div>

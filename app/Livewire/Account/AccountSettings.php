@@ -144,6 +144,9 @@ class AccountSettings extends Component
         $this->notice = null;
         $user = $this->user();
 
+        // Ruling P12: team accounts are deleted only by the administration (backend).
+        abort_if($user->isTeamMember(), 403);
+
         $this->validate(
             [
                 'delete_nickname' => ['required', 'string', 'max:255'],

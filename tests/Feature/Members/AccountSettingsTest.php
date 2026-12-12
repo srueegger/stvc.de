@@ -10,6 +10,7 @@ use App\Members\Visibility;
 use App\Models\User;
 use App\Notifications\ConfirmNewEmail;
 use App\Notifications\EmailChangeAttemptForExistingEmail;
+use App\Notifications\EmailChangedNotice;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Notifications\AnonymousNotifiable;
@@ -274,10 +275,50 @@ it('answers a taken address exactly like a free one and tells its owner', functi
     expect($user->fresh()->email)->toBe('kirk@example.test');
 });
 
-it('queues both email change mails', function () {
+it('queues all email change mails', function () {
     expect(new ConfirmNewEmail('https://example.test'))->toBeInstanceOf(ShouldQueue::class)
-        ->and(new EmailChangeAttemptForExistingEmail)->toBeInstanceOf(ShouldQueue::class);
+        ->and(new EmailChangeAttemptForExistingEmail)->toBeInstanceOf(ShouldQueue::class)
+        ->and(new EmailChangedNotice('n***@e***.test'))->toBeInstanceOf(ShouldQueue::class);
 });
+
+it('tells the old address about a confirmed change with the new one masked (P11)', function () {
+    Notification::fake();
+    $user = accountTestMember();
+
+    accountTestSettings($user)->set('new_email', 'neu@beispiel.de')->set('email_password', 'password')->call('changeEmail');
+
+    // Vor der Bestaetigung noch kein Hinweis an die alte Adresse.
+    Notification::assertSentOnDemandTimes(EmailChangedNotice::class, 0);
+
+    $url = null;
+    Notification::assertSentOnDemand(ConfirmNewEmail::class, function (ConfirmNewEmail $n) use (&$url) {
+        $url = $n->url;
+
+        return true;
+    });
+
+    $this->get($url)->assertRedirect(route('account.settings'));
+
+    Notification::assertSentOnDemand(EmailChangedNotice::class, function (EmailChangedNotice $notice, array $channels, AnonymousNotifiable $notifiable) {
+        $mail = $notice->toMail($notifiable);
+        $text = implode(' ', [...$mail->introLines, ...$mail->outroLines]);
+
+        return $notifiable->routes['mail'] === 'kirk@example.test'
+            && $notice->maskedEmail === 'n***@b***.de'
+            && str_contains($text, 'n***@b***.de')
+            && ! str_contains($text, 'neu@beispiel.de')
+            && str_contains($text, 'Warst du das nicht? Wende dich an')
+            && $mail->actionUrl === route('pages.show', 'kontakt');
+    });
+});
+
+it('masks email addresses', function (string $email, string $masked) {
+    expect(EmailChangedNotice::mask($email))->toBe($masked);
+})->with([
+    ['kirk@beispiel.de', 'k***@b***.de'],
+    ['a@b.co.uk', 'a***@b***.uk'],
+    ['spock@localhost', 's***@l***'],
+]);
 
 it('needs the current password and a different valid address to change the email', function (string $email, string $password, string $field) {
     Notification::fake();
@@ -470,6 +511,55 @@ it('anonymizes the account, logs out and blocks the old login', function () {
             ->assertHasErrors(['identifier']);
     }
     $this->assertGuest();
+});
+
+it('removes the avatar file and its conversions from the disk', function () {
+    Storage::fake('public');
+    $user = accountTestMember();
+    $user->addMedia(UploadedFile::fake()->image('avatar.jpg', 300, 300))->toMediaCollection('avatar');
+    $media = $user->getFirstMedia('avatar');
+
+    expect(Storage::disk('public')->exists($media->getPathRelativeToRoot()))->toBeTrue()
+        ->and(Storage::disk('public')->exists($media->getPathRelativeToRoot('thumb')))->toBeTrue()
+        ->and(Storage::disk('public')->exists($media->getPathRelativeToRoot('profile')))->toBeTrue();
+
+    app(AnonymizeMember::class)->handle($user);
+
+    expect(Storage::disk('public')->allFiles())->toBe([]);
+});
+
+it('keeps avatar and data when a listener rolls the anonymization back', function () {
+    Storage::fake('public');
+    $user = accountTestMember();
+    $user->addMedia(UploadedFile::fake()->image('avatar.jpg', 300, 300))->toMediaCollection('avatar');
+    $path = $user->getFirstMedia('avatar')->getPathRelativeToRoot();
+
+    Event::listen(MemberAnonymized::class, fn () => throw new RuntimeException('Listener fehlgeschlagen'));
+
+    expect(fn () => app(AnonymizeMember::class)->handle($user))->toThrow(RuntimeException::class);
+
+    $user = User::query()->find($user->id);
+    expect($user->anonymized_at)->toBeNull()
+        ->and($user->getFirstMedia('avatar'))->not->toBeNull()
+        ->and(Storage::disk('public')->exists($path))->toBeTrue();
+});
+
+it('does not let team accounts delete themselves (P12)', function () {
+    Event::fake([MemberAnonymized::class]);
+    $user = accountTestMember();
+    $user->assignRole(Role::findOrCreate('redakteur', 'web'));
+
+    accountTestSettings($user)
+        ->assertSee('Bitte wende dich an die Administration')
+        ->assertDontSee('data-test="delete-submit"', false)
+        ->set('delete_nickname', 'Kirk')
+        ->set('delete_password', 'password')
+        ->call('deleteAccount')
+        ->assertForbidden();
+
+    expect($user->fresh()->anonymized_at)->toBeNull();
+    Event::assertNotDispatched(MemberAnonymized::class);
+    $this->assertAuthenticatedAs($user);
 });
 
 it('ends every other session of an anonymized member', function () {

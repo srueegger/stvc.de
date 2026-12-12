@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Account;
 
 use App\Livewire\Account\AccountSettings;
 use App\Models\User;
+use App\Notifications\EmailChangedNotice;
 use App\View\PageMeta;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Contracts\View\View;
@@ -12,6 +13,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
 
 /**
@@ -80,6 +82,11 @@ class AccountController
             $user->refresh();
 
             return $this->toSettings(AccountSettings::EMAIL_LINK_INVALID_MESSAGE);
+        }
+
+        // Ruling P11: the old address learns about the change (new address masked).
+        if (filled($old)) {
+            Notification::route('mail', $old)->notify(new EmailChangedNotice(EmailChangedNotice::mask($payload['email'])));
         }
 
         return $this->toSettings(AccountSettings::EMAIL_CHANGED_MESSAGE);
