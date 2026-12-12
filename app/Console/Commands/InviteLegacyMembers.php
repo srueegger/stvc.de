@@ -24,7 +24,7 @@ class InviteLegacyMembers extends Command
     public function handle(): int
     {
         // The output shows numbers only, never addresses or nicknames.
-        if (filled($this->option('test'))) {
+        if (filled($this->option('test')) && ! $this->option('dry-run')) {
             return $this->sendTest((string) $this->option('test'));
         }
 
@@ -59,7 +59,14 @@ class InviteLegacyMembers extends Command
             return self::FAILURE;
         }
 
-        $sent = $this->send($query, (int) $limit);
+        [$sent, $aborted] = $this->send($query, (int) $limit);
+
+        if ($aborted) {
+            $this->error("Abgebrochen nach einem Fehler beim Einreihen. Bis dahin versendet: {$sent}");
+
+            return self::FAILURE;
+        }
+
         $this->info("Einladungen versendet: {$sent}");
 
         return self::SUCCESS;
@@ -85,8 +92,9 @@ class InviteLegacyMembers extends Command
 
     /**
      * @param  Builder<User>  $query
+     * @return array{int, bool} Number sent, and whether the run was aborted by an error
      */
-    private function send(Builder $query, int $limit): int
+    private function send(Builder $query, int $limit): array
     {
         $broker = Password::broker('reclaim');
         $sent = 0;
@@ -102,18 +110,20 @@ class InviteLegacyMembers extends Command
             try {
                 $user->notify(new LegacyInvitationNotification($broker->createToken($user)));
             } catch (Throwable $e) {
-                // Not sent: release the account for the next run; report without the address.
+                // Not sent: release the account for the next run (deleteToken also drops an
+                // earlier token of the account, which createToken replaced anyway); report
+                // without the address.
                 MemberInvitation::query()->where('user_id', $user->id)->delete();
                 $broker->deleteToken($user);
-                $this->error('Versand abgebrochen: '.class_basename($e));
+                $this->error('Fehler: '.class_basename($e));
 
-                return $sent;
+                return [$sent, true];
             }
 
             $sent++;
         }
 
-        return $sent;
+        return [$sent, false];
     }
 
     private function sendTest(string $address): int

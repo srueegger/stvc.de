@@ -4,6 +4,7 @@ use App\Models\MemberInvitation;
 use App\Models\User;
 use App\Notifications\LegacyInvitationNotification;
 use App\Notifications\ReclaimAccountNotification;
+use Illuminate\Contracts\Notifications\Dispatcher;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -157,6 +158,85 @@ it('rejects invalid options', function () {
     Notification::assertNothingSent();
 });
 
-it('ships the switch off by default', function () {
-    expect(config('stvc.community.invitations_enabled'))->toBeFalse();
+it('ships the switch off by default, whatever the local env says', function () {
+    $previous = getenv('STVC_INVITATIONS_ENABLED');
+    putenv('STVC_INVITATIONS_ENABLED');
+    unset($_ENV['STVC_INVITATIONS_ENABLED'], $_SERVER['STVC_INVITATIONS_ENABLED']);
+
+    try {
+        $config = require base_path('config/stvc.php');
+    } finally {
+        if ($previous !== false) {
+            putenv("STVC_INVITATIONS_ENABLED={$previous}");
+        }
+    }
+
+    expect($config['community']['invitations_enabled'])->toBeFalse();
+});
+
+it('sends nothing for --test together with --dry-run', function () {
+    Notification::fake();
+
+    $this->artisan('stvc:invite-legacy-members', ['--test' => 'tester@example.test', '--dry-run' => true])
+        ->assertExitCode(0);
+
+    Notification::assertNothingSent();
+});
+
+it('never invites a team account merged by the import (claimed)', function () {
+    Notification::fake();
+    config()->set('stvc.community.invitations_enabled', true);
+    $team = User::factory()->withRole('admin')->create([
+        'email' => 'team@example.test',
+        'is_legacy' => true,
+        'claimed_at' => now(),
+        'last_login_at' => '2015-06-01 12:00:00',
+    ]);
+
+    $this->artisan('stvc:invite-legacy-members')
+        ->expectsOutputToContain('Einladungen versendet: 0')
+        ->assertExitCode(0);
+
+    Notification::assertNotSentTo($team, LegacyInvitationNotification::class);
+    expect(MemberInvitation::count())->toBe(0);
+});
+
+it('aborts with exit 1 and rolls back log and token when queueing fails', function () {
+    config()->set('stvc.community.invitations_enabled', true);
+    $first = User::factory()->legacyUnclaimed()->create(['email' => 'a@example.test']);
+    $second = User::factory()->legacyUnclaimed()->create(['email' => 'b@example.test']);
+
+    $dispatcher = new class implements Dispatcher
+    {
+        public int $calls = 0;
+
+        public bool $fail = true;
+
+        public function send($notifiables, $notification): void
+        {
+            if ($this->fail && ++$this->calls === 2) {
+                throw new RuntimeException('queue down');
+            }
+        }
+
+        public function sendNow($notifiables, $notification, ?array $channels = null): void {}
+    };
+    app()->instance(Dispatcher::class, $dispatcher);
+
+    $this->artisan('stvc:invite-legacy-members')
+        ->expectsOutputToContain('Bis dahin versendet: 1')
+        ->doesntExpectOutputToContain('@')
+        ->assertExitCode(1);
+
+    expect(MemberInvitation::pluck('user_id')->all())->toBe([$first->id])
+        ->and(DB::table('password_reset_tokens')->where('email', 'b@example.test')->count())->toBe(0)
+        ->and(DB::table('password_reset_tokens')->where('email', 'a@example.test')->count())->toBe(1);
+
+    // The next run invites the account that failed.
+    $dispatcher->fail = false;
+    $this->artisan('stvc:invite-legacy-members')
+        ->expectsOutputToContain('Einladungen versendet: 1')
+        ->assertExitCode(0);
+
+    expect(MemberInvitation::where('user_id', $second->id)->exists())->toBeTrue();
 });
