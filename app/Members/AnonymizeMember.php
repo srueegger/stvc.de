@@ -27,7 +27,8 @@ final class AnonymizeMember
     public function handle(User $user): void
     {
         DB::transaction(function () use ($user): void {
-            $email = $user->email;
+            // Open reset or reclaim links of the old address, before it is gone.
+            $user->deletePasswordResetTokens();
 
             $user->forceFill([
                 'name' => self::nameFor($user),
@@ -45,11 +46,6 @@ final class AnonymizeMember
             // listener) must not leave media rows without their files.
             DB::afterCommit(fn () => $user->clearMediaCollection('avatar'));
             $user->syncRoles([]);
-
-            // Open reset or reclaim links of the old address.
-            if (filled($email)) {
-                DB::table('password_reset_tokens')->where('email', $email)->delete();
-            }
 
             event(new MemberAnonymized($user));
         });

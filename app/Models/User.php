@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Routing\EncodedParameter;
+use Illuminate\Support\Facades\Password;
 use Spatie\Image\Enums\Fit;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
@@ -148,6 +149,21 @@ class User extends Authenticatable implements FilamentUser, HasMedia, LegacyMapp
     public function sendPasswordResetNotification(#[\SensitiveParameter] $token): void
     {
         $this->notify(new ResetPasswordNotification($token));
+    }
+
+    /**
+     * Deletes open reset and reclaim links of the current address, for every broker
+     * (`users`, `reclaim`): after a password change or anonymization none may work.
+     */
+    public function deletePasswordResetTokens(): void
+    {
+        if (blank($this->getEmailForPasswordReset())) {
+            return;
+        }
+
+        foreach (array_keys((array) config('auth.passwords')) as $broker) {
+            Password::broker((string) $broker)->deleteToken($this);
+        }
     }
 
     /** @return HasOne<MemberInvitation, $this> */

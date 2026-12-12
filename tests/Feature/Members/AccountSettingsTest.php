@@ -16,9 +16,11 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Features\SupportTesting\Testable;
 use Spatie\Permission\Models\Role;
@@ -382,6 +384,31 @@ it('does not take over an address that was registered in the meantime', function
 });
 
 // --- Passwort ----------------------------------------------------------------
+
+it('deletes open reset and reclaim tokens when the password changes', function (string $broker) {
+    $user = accountTestMember();
+    $token = Password::broker($broker)->createToken($user);
+
+    accountTestSettings($user)
+        ->set('current_password', 'password')
+        ->set('password', 'neues-passwort-123')
+        ->set('password_confirmation', 'neues-passwort-123')
+        ->call('changePassword')
+        ->assertHasNoErrors();
+
+    expect(Password::broker($broker)->tokenExists($user->fresh(), $token))->toBeFalse()
+        ->and(DB::table('password_reset_tokens')->where('email', 'kirk@example.test')->count())->toBe(0);
+})->with(['users', 'reclaim']);
+
+it('deletes open reset and reclaim tokens when the account is anonymized', function (string $broker) {
+    Event::fake([MemberAnonymized::class]);
+    $user = accountTestMember();
+    Password::broker($broker)->createToken($user);
+
+    app(AnonymizeMember::class)->handle($user);
+
+    expect(DB::table('password_reset_tokens')->where('email', 'kirk@example.test')->count())->toBe(0);
+})->with(['users', 'reclaim']);
 
 it('changes the password with the current one, keeps this session and ends the others', function () {
     $user = accountTestMember();

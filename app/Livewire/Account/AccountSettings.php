@@ -127,6 +127,7 @@ class AccountSettings extends Component
         $user->password = $this->password;
         $user->setRememberToken(Str::random(60));
         $user->save();
+        $user->deletePasswordResetTokens();
 
         // AuthenticateSession compares the session's hash with the account's: other
         // sessions end, this one gets the new hash and stays signed in. A remember
