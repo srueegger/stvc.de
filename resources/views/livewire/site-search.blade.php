@@ -16,6 +16,11 @@
             <x-empty-state>
                 <p class="m-0">Bitte mindestens {{ (int) config('stvc.search.min_length') }} Zeichen eingeben.</p>
             </x-empty-state>
+        @elseif ($unavailable)
+            <x-empty-state>
+                <p class="m-0">Die Suche ist gerade nicht verfügbar.</p>
+                <p class="mt-2 mb-0">Bitte versuche es später noch einmal oder nutze die Navigation.</p>
+            </x-empty-state>
         @elseif ($sections === [])
             <x-empty-state>
                 <p class="m-0">Keine Treffer für „{{ $term }}“.</p>
