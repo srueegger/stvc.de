@@ -15,7 +15,13 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        // Oeffentliches Frontend: Gaeste zur Mitglieder-Anmeldung, Angemeldete von Gastseiten zur Startseite.
+        // Das Filament-Panel leitet mit eigener Middleware weiter auf /admin/login.
+        $middleware->redirectGuestsTo('/anmelden');
+        $middleware->redirectUsersTo('/');
+
+        // Alle Mitgliederseiten: angemeldet und E-Mail-Adresse bestaetigt.
+        $middleware->group('member', ['auth', 'verified']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
