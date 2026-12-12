@@ -105,6 +105,13 @@ return [
         'ttl' => (int) env('STVC_CACHE_TTL', 600),
     ],
 
+    'forum' => [
+        // Eintraege pro Seite (Pagination mit ?page=).
+        'posts_per_page' => 20,
+        'threads_per_page' => 30,
+        'search_per_page' => 20,
+    ],
+
     'search' => [
         // Treffer je Gruppe (Episoden, Artikel, Charaktere, Archiv).
         'per_type' => 10,

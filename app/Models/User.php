@@ -60,6 +60,18 @@ class User extends Authenticatable implements FilamentUser, HasMedia, LegacyMapp
         return $this->hasVerifiedEmail() && ! $this->isAnonymized() && ! $this->isLegacyUnclaimed();
     }
 
+    /** Forum admin: role `admin` on a verified member (sees every forum). */
+    public function isForumAdmin(): bool
+    {
+        return $this->hasRole('admin') && $this->isVerifiedMember();
+    }
+
+    /** Global forum moderator: role `moderator` on a verified member (moderates every visible forum). */
+    public function isGlobalForumModerator(): bool
+    {
+        return $this->hasRole('moderator') && $this->isVerifiedMember();
+    }
+
     public function isTeamMember(): bool
     {
         return $this->hasAnyRole(self::TEAM_ROLES);
@@ -107,6 +119,12 @@ class User extends Authenticatable implements FilamentUser, HasMedia, LegacyMapp
 
         // Encoded here: route() would leave "/", "+" and similar characters of a nickname as they are.
         return route('members.show', ['nickname' => new EncodedParameter(rawurlencode($this->name))], false);
+    }
+
+    /** Same rule as the scope withPublicProfile, for a loaded account. */
+    public function hasPublicProfile(): bool
+    {
+        return ! $this->isAnonymized() && ($this->is_legacy || $this->email_verified_at !== null);
     }
 
     /**
@@ -235,6 +253,9 @@ class User extends Authenticatable implements FilamentUser, HasMedia, LegacyMapp
             'anonymized_at' => 'datetime',
             'pending_roles' => 'array',
             'is_legacy' => 'boolean',
+            'forum_notifications' => 'boolean',
+            'forum_marked_read_at' => 'datetime',
+            'forum_legacy_subscriptions_imported_at' => 'datetime',
         ];
     }
 }

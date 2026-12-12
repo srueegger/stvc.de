@@ -1,0 +1,131 @@
+<?php
+
+namespace App\Models;
+
+use Database\Factories\ForumThreadFactory;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Str;
+
+class ForumThread extends Model
+{
+    /** @use HasFactory<ForumThreadFactory> */
+    use HasFactory, SoftDeletes;
+
+    /** Upper bound of merge hops finalTarget() follows (guards against cycles). */
+    public const MAX_MERGE_HOPS = 10;
+
+    protected $fillable = [
+        'forum_id', 'title', 'description', 'author_id', 'author_name', 'author_hidden',
+        'is_closed', 'is_pinned', 'points_per_post', 'merged_into_id', 'locally_modified_at',
+        'is_legacy', 'legacy_hash',
+    ];
+
+    protected $attributes = [
+        'author_hidden' => false,
+        'is_closed' => false,
+        'is_pinned' => false,
+        'views' => 0,
+        'posts_count' => 0,
+        'is_legacy' => false,
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'author_hidden' => 'boolean',
+            'is_closed' => 'boolean',
+            'is_pinned' => 'boolean',
+            'points_per_post' => 'integer',
+            'views' => 'integer',
+            'posts_count' => 'integer',
+            'last_post_id' => 'integer',
+            'last_posted_at' => 'datetime',
+            'merged_into_id' => 'integer',
+            'locally_modified_at' => 'datetime',
+            'is_legacy' => 'boolean',
+        ];
+    }
+
+    /**
+     * Threads shown in lists: not deleted and not merged into another thread.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeListed(Builder $query): void
+    {
+        $query->whereNull($query->qualifyColumn('deleted_at'))
+            ->whereNull($query->qualifyColumn('merged_into_id'));
+    }
+
+    public function effectivePointsPerPost(): int
+    {
+        return $this->points_per_post ?? $this->forum->points_per_post;
+    }
+
+    /** Relative URL, e.g. /forum/thema/12-titel; ?page= only from page 2 on. */
+    public function url(?int $page = null): string
+    {
+        $slug = Str::slug($this->title);
+        $url = '/forum/thema/'.$this->id.'-'.($slug === '' ? 'thema' : $slug);
+
+        return $page !== null && $page > 1 ? $url.'?page='.$page : $url;
+    }
+
+    /**
+     * The thread this one was (transitively) merged into, or itself. Follows at most
+     * MAX_MERGE_HOPS hops and stops at a cycle or a missing target.
+     */
+    public function finalTarget(): self
+    {
+        $current = $this;
+        $seen = [$current->id => true];
+
+        for ($hop = 0; $hop < self::MAX_MERGE_HOPS && $current->merged_into_id !== null; $hop++) {
+            $next = self::withTrashed()->find($current->merged_into_id);
+
+            if ($next === null || isset($seen[$next->id])) {
+                break;
+            }
+
+            $seen[$next->id] = true;
+            $current = $next;
+        }
+
+        return $current;
+    }
+
+    /** @return BelongsTo<Forum, $this> */
+    public function forum(): BelongsTo
+    {
+        return $this->belongsTo(Forum::class);
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function author(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'author_id');
+    }
+
+    /** @return HasMany<ForumPost, $this> */
+    public function posts(): HasMany
+    {
+        return $this->hasMany(ForumPost::class, 'thread_id');
+    }
+
+    /** @return BelongsTo<ForumPost, $this> */
+    public function lastPost(): BelongsTo
+    {
+        return $this->belongsTo(ForumPost::class, 'last_post_id');
+    }
+
+    /** @return BelongsTo<self, $this> */
+    public function mergedInto(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'merged_into_id');
+    }
+}
