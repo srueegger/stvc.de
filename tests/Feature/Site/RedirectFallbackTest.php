@@ -2,6 +2,7 @@
 
 use App\Enums\ArticleType;
 use App\Models\Article;
+use App\Models\Page;
 use App\Models\Redirect;
 use App\Models\Series;
 use App\Routing\ContentUrl;
@@ -86,9 +87,42 @@ it('never sends unknown legacy paths to a 404 (ruling P8)', function () {
     $this->get('/artikel/kolumnen/kolumne_1.php')->assertStatus(302)->assertHeader('Location', url('/magazin'));
     $this->get('/TNG/episoden/episode_1.php?id=4')->assertStatus(302)->assertHeader('Location', url('/serien'));
     $this->get('/tng/m%FCll.php')->assertStatus(302)->assertHeader('Location', url('/serien'));
-    // anything else: home page
+    // any other path with a legacy ending: home page
     $this->get('/ganz/unbekannt.stvc')->assertStatus(302)->assertHeader('Location', url('/'));
-    $this->get('/gibt-es-nicht')->assertStatus(302)->assertHeader('Location', url('/'));
+    $this->get('/ganz/unbekannt.HTML')->assertStatus(302)->assertHeader('Location', url('/'));
+});
+
+it('answers unknown paths that are no legacy paths with the 404 page (fix 5 to ruling P8)', function (string $path) {
+    config(['stvc.redirects.legacy_folders' => ['tng' => '/serien']]);
+    Redirect::factory()->create(['from_path' => '/foo', 'to_url' => '/serien']);
+
+    $this->get($path)->assertNotFound()->assertHeaderMissing('Location')->assertSee('Seite nicht gefunden');
+})->with([
+    '/gibt-es-nicht',
+    '/ganz/unbekannt',
+    '/wp-admin/setup',
+    '/.well-known/security.txt',
+    '/foo/bar',
+    '/tngx/episode',
+]);
+
+it('keeps the fallback for legacy folders without an ending', function () {
+    config(['stvc.redirects.legacy_folders' => ['tng' => '/serien']]);
+
+    $this->get('/tng/episoden')->assertStatus(302)->assertHeader('Location', url('/serien'));
+    $this->get('/TNG/Episoden')->assertStatus(302)->assertHeader('Location', url('/serien'));
+});
+
+it('lowercases an unknown single segment first and then answers 404', function () {
+    $this->get('/Gibt-Es-Nicht')->assertStatus(301)->assertHeader('Location', url('/gibt-es-nicht'));
+    $this->get('/gibt-es-nicht')->assertNotFound();
+});
+
+it('still sends unpublished pages to the home page (ruling P26)', function () {
+    Page::factory()->create(['slug' => 'impressum', 'is_published' => false]);
+
+    $this->get('/impressum')->assertStatus(302)->assertHeader('Location', url('/'));
+    $this->get('/impressum/')->assertStatus(302)->assertHeader('Location', url('/'));
 });
 
 it('maps the known legacy folders to overview pages', function () {

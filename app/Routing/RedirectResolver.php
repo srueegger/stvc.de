@@ -15,11 +15,14 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
  *   1. stored redirect for the normalized path (incl. all parameters)
  *   2. stored redirect for path + known legacy parameters only (or a directory for index.php & co.)
  *   3. upper-case variant of an existing page => 301 to the lower-case path
- *   4. first segment is no prefix of the new site (ruling P8): nearest stored ancestor
- *      path, else the overview of the legacy folder (stvc.redirects.legacy_folders),
- *      else the home page – always 302
+ *   4. a page of the new site that exists but is not published (ruling P26, e.g.
+ *      /impressum before launch) => 302 to its fallback (home page)
+ *   5. real legacy paths only – ending from LEGACY_EXTENSIONS or first segment from
+ *      stvc.redirects.legacy_folders (ruling P8 with fix 5): nearest stored ancestor
+ *      path, else the overview of the legacy folder, else the home page – always 302
  *
- * Paths below new-site prefixes stay 404.
+ * Everything else stays 404: paths below new-site prefixes, typos and probes such
+ * as /gibt-es-nicht or /wp-admin.
  */
 class RedirectResolver
 {
@@ -60,8 +63,25 @@ class RedirectResolver
             return null;
         }
 
+        $model = $this->content->resolve($path);
+        if ($model !== null && ! $this->content->isPublic($model)) {
+            return $this->temporary($this->content->fallbackFor($model));
+        }
+
+        $folder = $this->legacyFolder($first);
+        if ($folder === null && ! self::hasLegacyExtension($path)) {
+            return null;
+        }
+
         return $this->stored($this->ancestors($path), status: 302)
-            ?? $this->temporary($this->legacyFolder($first) ?? ContentUrl::overview('home'));
+            ?? $this->temporary($folder ?? ContentUrl::overview('home'));
+    }
+
+    private static function hasLegacyExtension(string $path): bool
+    {
+        $extension = mb_strtolower(pathinfo($path, PATHINFO_EXTENSION));
+
+        return in_array($extension, self::LEGACY_EXTENSIONS, true);
     }
 
     /**

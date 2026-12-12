@@ -26,8 +26,8 @@ it('forbids users with an unrelated role', function () {
 });
 
 it('has no public registration', function () {
-    // Kein Formular: unbekannte Pfade ausserhalb der neuen Seite leiten auf die Startseite (Ruling P8).
-    $this->get('/register')->assertRedirect('/');
+    // Kein Formular: unbekannte Pfade ohne Altendung bzw. Altordner liefern 404 (Fix 5 zu Ruling P8).
+    $this->get('/register')->assertNotFound();
     // /register gehoert dem Seiten-Catch-all (nur GET): POST wird mit 405 abgewiesen, nichts wird verarbeitet.
     $this->post('/register')->assertStatus(405);
     $this->get('/admin/register')->assertNotFound();

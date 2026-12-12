@@ -90,7 +90,7 @@ Die öffentliche Seite wird serverseitig mit Blade gerendert (Controller unter `
 | Seiten der Redaktion (Impressum usw.) | `/{slug}` |
 | SEO | `/sitemap.xml`, `/robots.txt` |
 
-Unveröffentlichtes liefert 404. Alte Adressen werden beim 404 über die gespeicherten Weiterleitungen (`redirects`) und die Rückfallkette in `App\Routing\RedirectResolver` aufgelöst; Altpfade ausserhalb der neuen Seite enden nie auf 404 (Ordner-Zuordnung in `config/stvc.php` unter `redirects.legacy_folders`, sonst Startseite).
+Unveröffentlichtes liefert 404. Alte Adressen werden beim 404 über die gespeicherten Weiterleitungen (`redirects`) und die Rückfallkette in `App\Routing\RedirectResolver` aufgelöst; echte Altpfade (Endung aus `RedirectResolver::LEGACY_EXTENSIONS` wie `.php` oder `.stvc`, oder erstes Segment aus `redirects.legacy_folders` in `config/stvc.php`) enden nie auf 404, sondern per 302 auf den nächsten gespeicherten Elternpfad, die Übersicht des Altordners oder die Startseite. Alle anderen unbekannten Pfade (z. B. `/gibt-es-nicht`) liefern die 404-Seite; Ausnahme sind unveröffentlichte Seiten wie `/impressum`, die per 302 auf die Startseite gehen.
 
 **Linkprüfung:** `stvc:check-redirects` schickt jede gespeicherte Weiterleitung als GET durch den HTTP-Kernel, folgt bis zu fünf internen Weiterleitungen und zählt die Endstatus (`200`, `3xx extern`, `404`, `5xx`, `andere`). Treffer werden dabei nicht gezählt. Der Bericht (Zählung und alle Pfade, die nicht auf 200 enden, mit Kette) landet als JSON in `storage/app/redirect-check.json`; Exit-Code 1 bei mindestens einem 404 oder 5xx. Nach jedem Import und vor dem Livegang ausführen:
 
