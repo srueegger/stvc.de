@@ -20,6 +20,12 @@ class Page extends Model
     /** Slugs taken by routes of the site; the catch-all route and the form exclude them. */
     public const RESERVED_SLUGS = ['serien', 'magazin', 'archiv', 'autoren', 'team', 'suche', 'vorschau', 'admin', 'livewire', 'build', 'storage', 'sitemap', 'up'];
 
+    /**
+     * Pages created by the StructureSeeder that the site relies on (footer, home
+     * block "community"): their slug is fixed and they cannot be deleted.
+     */
+    public const SYSTEM_SLUGS = ['impressum', 'datenschutz', 'kontakt', 'community'];
+
     protected $fillable = ['title', 'slug', 'body', 'is_published', 'show_in_footer', 'sort'];
 
     protected function casts(): array
@@ -30,6 +36,11 @@ class Page extends Model
             'show_in_footer' => 'boolean',
             'sort' => 'integer',
         ];
+    }
+
+    public function isSystemPage(): bool
+    {
+        return in_array($this->getOriginal('slug') ?? $this->slug, self::SYSTEM_SLUGS, true);
     }
 
     public function slugScope(): array

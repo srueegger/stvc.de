@@ -6,7 +6,8 @@ use App\Models\Page;
 use App\Models\User;
 
 /**
- * Stand-alone pages carry legal texts: chefredaktion/admin only.
+ * Stand-alone pages carry legal texts: chefredaktion/admin only. System pages
+ * (Page::SYSTEM_SLUGS) cannot be deleted.
  */
 class PagePolicy
 {
@@ -32,7 +33,7 @@ class PagePolicy
 
     public function delete(User $user, Page $page): bool
     {
-        return $user->isEditor();
+        return $user->isEditor() && ! $page->isSystemPage();
     }
 
     public function deleteAny(User $user): bool
