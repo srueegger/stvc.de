@@ -160,16 +160,21 @@ it('runs the team verification and duplicate check of the migration', function (
         ->and($other->fresh()->email_verified_at)->toBeNull();
 
     // Same collation as the unique index, applied to data that predates it.
-    Schema::table('users', fn ($t) => $t->dropUnique(['name']));
-    User::factory()->create(['name' => 'dupe']);
-    DB::table('users')->insert(['name' => 'DUPE', 'email' => 'dupe2@example.test']);
+    $dropped = false;
 
     try {
+        Schema::table('users', fn ($t) => $t->dropUnique(['name']));
+        $dropped = true;
+        User::factory()->create(['name' => 'dupe']);
+        DB::table('users')->insert(['name' => 'DUPE', 'email' => 'dupe2@example.test']);
+
         expect(fn () => $migration->assertNoDuplicateNames())->toThrow(RuntimeException::class, 'Betroffene IDs');
     } finally {
         // DDL commits implicitly in MariaDB: restore the schema and data by hand.
         DB::table('users')->delete();
-        Schema::table('users', fn ($t) => $t->unique('name'));
+        if ($dropped) {
+            Schema::table('users', fn ($t) => $t->unique('name'));
+        }
     }
 });
 

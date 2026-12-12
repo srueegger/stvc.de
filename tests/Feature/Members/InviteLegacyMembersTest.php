@@ -159,15 +159,26 @@ it('rejects invalid options', function () {
 });
 
 it('ships the switch off by default, whatever the local env says', function () {
-    $previous = getenv('STVC_INVITATIONS_ENABLED');
+    $previous = [
+        'getenv' => getenv('STVC_INVITATIONS_ENABLED'),
+        'env' => $_ENV['STVC_INVITATIONS_ENABLED'] ?? null,
+        'server' => $_SERVER['STVC_INVITATIONS_ENABLED'] ?? null,
+    ];
     putenv('STVC_INVITATIONS_ENABLED');
     unset($_ENV['STVC_INVITATIONS_ENABLED'], $_SERVER['STVC_INVITATIONS_ENABLED']);
 
     try {
         $config = require base_path('config/stvc.php');
     } finally {
-        if ($previous !== false) {
-            putenv("STVC_INVITATIONS_ENABLED={$previous}");
+        // Restore all three sources, so later tests see the environment unchanged.
+        if ($previous['getenv'] !== false) {
+            putenv("STVC_INVITATIONS_ENABLED={$previous['getenv']}");
+        }
+        if ($previous['env'] !== null) {
+            $_ENV['STVC_INVITATIONS_ENABLED'] = $previous['env'];
+        }
+        if ($previous['server'] !== null) {
+            $_SERVER['STVC_INVITATIONS_ENABLED'] = $previous['server'];
         }
     }
 

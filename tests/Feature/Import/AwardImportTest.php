@@ -143,7 +143,7 @@ it('adds missing awards to a reclaimed account but never takes one away', functi
     $report = awardImportRun();
 
     expect(awardImportKeys($id))->toBe(['sponsor_neu', 'O_April'])
-        ->and($report['counts']['members']['skipped'])->toBeGreaterThan(0);
+        ->and($report['metrics']['awards']['zurueckgeholte_ergaenzt'] ?? null)->toBe(1);
 });
 
 it('gives a reclaimed account its awards when the assignment is missing', function () {

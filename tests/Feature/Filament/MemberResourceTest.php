@@ -8,7 +8,6 @@ use App\Models\User;
 use App\Notifications\ReclaimAccountNotification;
 use Illuminate\Support\Facades\Notification;
 use Spatie\Activitylog\Models\Activity;
-use Spatie\Permission\Models\Role;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Livewire\livewire;
@@ -65,7 +64,7 @@ it('does not change the email of a reclaimed account', function () {
     expect($claimed->fresh()->email)->toBe($old);
 });
 
-it('sets roles and ignores unknown ones', function () {
+it('sets roles', function () {
     actingAs(memberAdmin());
     $member = User::factory()->create();
 
@@ -74,15 +73,8 @@ it('sets roles and ignores unknown ones', function () {
         ->call('save')
         ->assertHasNoFormErrors();
 
+    // Unknown role values: see "keeps existing roles when only unknown role values are sent".
     expect($member->fresh()->hasRole('moderator'))->toBeTrue();
-
-    // Unknown values are dropped by the select; they never reach the roles.
-    livewire(EditMember::class, ['record' => $member->getKey()])
-        ->fillForm(['role_names' => ['superuser']])
-        ->call('save');
-
-    expect($member->fresh()->hasRole('superuser'))->toBeFalse()
-        ->and(Role::query()->where('name', 'superuser')->exists())->toBeFalse();
 });
 
 it('sends the reclaim link only for an open legacy account with email and logs it', function () {
