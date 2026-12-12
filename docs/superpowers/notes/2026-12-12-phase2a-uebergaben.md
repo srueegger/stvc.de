@@ -122,8 +122,9 @@ Ohne Jahresfilter: 1'943. Nichts versendet, `member_invitations` leer.
   Dieselbe Prüfung steckt in `canAccessPanel`: eine Team-Rolle auf einem unbestätigten Konto
   öffnet das Backend nicht. 2b–2d sollen für Mitgliederrechte `isVerifiedMember()` benutzen,
   nicht „angemeldet“.
-- **Avatare (Ruling P13):** Originale liegen auf der privaten Disk `avatars`
-  (`storage/app/private/avatars`), öffentlich sind nur die Konversionen auf der Medien-Disk.
+- **Avatare (Ruling P13):** Originale liegen auf der privaten Disk `avatars_private`
+  (`storage/app/avatars-private`, ohne `serve` und ausserhalb der Wurzel von `local`),
+  öffentlich sind nur die Konversionen auf der Medien-Disk.
   Datei- und Medienname sind zufällig (`App\Members\AvatarFiles`), nie der Nickname, bei
   Uploads und beim Import. JPG/PNG/WebP werden nach WebP neu kodiert (EXIF und GPS entfernt,
   per Test belegt); animierte GIFs bekommen eine unveränderte Kopie als einzige Konversion
@@ -131,6 +132,11 @@ Ohne Jahresfilter: 1'943. Nichts versendet, `member_invitations` leer.
   Umstellung bestehender Avatare: `stvc:secure-avatars` (idempotent). Lokal einmal gelaufen:
   **439 umgestellt** (412 JPG, 27 GIF), 0 fehlgeschlagen; zweiter Lauf 0 umgestellt,
   439 bereits umgestellt. Danach kein Avatar-Original mehr auf der öffentlichen Disk.
+  Nachtrag: Die erste private Ablage lag unter `storage/app/private/avatars` (Wurzel von `local`,
+  dessen `serve`-Route mit Signatur ausliefert). Der Befehl verschiebt auch von dort; lokal
+  erneut gelaufen: 439 verschoben, zweiter Lauf 0.
+- **Backend-Profil:** Die E-Mail-Adresse ist dort nicht änderbar (Filament hätte die Bestätigung
+  ohne Mail gelöscht und das Team-Konto ausgesperrt); Änderung über `/konto/einstellungen`.
 - **Login-Sperre:** Der Limit-Schlüssel hängt nur noch von der eingegebenen Kennung und der IP
   ab, nie vom gefundenen Konto. Die Kennung wird gefaltet, wie die Datenbank vergleicht
   (`App\Members\LoginThrottleKey`: E-Mail nach `utf8mb4_unicode_ci`, Nickname nach
@@ -140,7 +146,7 @@ Ohne Jahresfilter: 1'943. Nichts versendet, `member_invitations` leer.
   Admins.
 - **Reset-Tokens:** Passwortwechsel in den Konto-Einstellungen und Anonymisierung löschen offene
   Links beider Broker (`users`, `reclaim`).
-- **1d:** Die Disk `avatars` muss auf Produktion privat bleiben und ins Backup; der Queue-Worker
+- **1d:** Die Disk `avatars_private` muss auf Produktion privat bleiben und ins Backup; der Queue-Worker
   erzeugt die öffentlichen Konversionen.
 
 ## Entscheidung vor dem Livegang: Einladungsversand
