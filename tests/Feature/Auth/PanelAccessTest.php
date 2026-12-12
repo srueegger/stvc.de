@@ -1,10 +1,14 @@
 <?php
 
+use App\Filament\Auth\EditProfile;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Filament\Auth\Notifications\ResetPassword;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Spatie\Permission\Models\Role;
+
+use function Pest\Livewire\livewire;
 
 it('redirects guests from the panel to the login page', function () {
     $this->get('/admin')->assertRedirect('/admin/login');
@@ -90,4 +94,44 @@ it('rejects invalid role, invalid email and duplicate email', function () {
 
     expect(User::count())->toBe(1);
     Notification::assertNothingSent();
+});
+
+it('keeps a team account in the panel after changing name and password in the profile (N1)', function () {
+    $user = User::factory()->withRole('redakteur')->create(['name' => 'Redaktion', 'email' => 'redaktion@example.test']);
+    $this->actingAs($user);
+
+    livewire(EditProfile::class)
+        ->fillForm([
+            'name' => 'Redaktion Neu',
+            'password' => 'neues-passwort-123',
+            'passwordConfirmation' => 'neues-passwort-123',
+            'currentPassword' => 'password',
+        ])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    $user = $user->fresh();
+    expect($user->name)->toBe('Redaktion Neu')
+        ->and(Hash::check('neues-passwort-123', $user->password))->toBeTrue()
+        ->and($user->hasVerifiedEmail())->toBeTrue();
+
+    $this->actingAs($user)->get('/admin')->assertOk();
+});
+
+it('does not change the email in the panel profile, but points to the account settings (N1)', function () {
+    $user = User::factory()->withRole('admin')->create(['email' => 'admin@example.test']);
+    $this->actingAs($user);
+
+    livewire(EditProfile::class)
+        ->assertFormFieldDisabled('email')
+        ->assertSee('/konto/einstellungen')
+        ->fillForm(['email' => 'tippfehler@example.test', 'currentPassword' => 'password'])
+        ->call('save');
+
+    $user = $user->fresh();
+    expect($user->email)->toBe('admin@example.test')
+        ->and($user->hasVerifiedEmail())->toBeTrue();
+
+    $this->actingAs($user)->get('/admin')->assertOk();
+    $this->get('/admin/profile')->assertOk();
 });

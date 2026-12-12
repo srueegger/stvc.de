@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Auth\EditProfile;
 use App\Filament\Widgets\InReviewWidget;
 use App\Filament\Widgets\RecentChangesWidget;
 use App\Filament\Widgets\ScheduledWidget;
@@ -30,7 +31,7 @@ class AdminPanelProvider extends PanelProvider
             ->path('admin')
             ->login()
             ->passwordReset()
-            ->profile(isSimple: false)
+            ->profile(EditProfile::class, isSimple: false)
             ->brandName('STVC Redaktion')
             ->colors([
                 'primary' => Color::Amber,
