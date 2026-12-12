@@ -92,12 +92,13 @@ return [
     |
     */
 
+    // throttle: hoechstens ein neuer Link pro Konto alle 5 Minuten (RequestReset, still).
     'passwords' => [
         'users' => [
             'provider' => 'users',
             'table' => env('AUTH_PASSWORD_RESET_TOKEN_TABLE', 'password_reset_tokens'),
             'expire' => 60,
-            'throttle' => 60,
+            'throttle' => 300,
         ],
 
         // Konto zurueckholen: Altkonten (Anfrage, Backend-Link, Einladung), Link 7 Tage gueltig.
@@ -106,7 +107,7 @@ return [
             'provider' => 'users',
             'table' => env('AUTH_PASSWORD_RESET_TOKEN_TABLE', 'password_reset_tokens'),
             'expire' => 10080,
-            'throttle' => 60,
+            'throttle' => 300,
         ],
     ],
 

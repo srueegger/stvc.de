@@ -8,10 +8,14 @@ use App\View\PageMeta;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Auth\Passwords\PasswordBroker;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
@@ -38,9 +42,17 @@ class ResetPassword extends Component
 
     public bool $valid = false;
 
+    /** Submits of the form per IP and minute (the page itself: route throttle). */
+    public const MAX_SUBMITS_PER_MINUTE = 10;
+
+    public static function brokerName(User $user): string
+    {
+        return $user->isLegacyUnclaimed() ? 'reclaim' : 'users';
+    }
+
     public static function brokerFor(User $user): PasswordBroker
     {
-        $broker = Password::broker($user->isLegacyUnclaimed() ? 'reclaim' : 'users');
+        $broker = Password::broker(self::brokerName($user));
         assert($broker instanceof PasswordBroker);
 
         return $broker;
@@ -63,6 +75,16 @@ class ResetPassword extends Component
 
     public function resetPassword(ClaimAccount $claim): void
     {
+        $key = 'member-reset-submit:'.request()->ip();
+
+        if (RateLimiter::tooManyAttempts($key, self::MAX_SUBMITS_PER_MINUTE)) {
+            throw ValidationException::withMessages([
+                'password' => 'Zu viele Versuche. Bitte versuche es in '.RateLimiter::availableIn($key).' Sekunden erneut.',
+            ]);
+        }
+
+        RateLimiter::hit($key, 60);
+
         // Checked again on submit: the token may have expired since the page was opened.
         $user = $this->user();
 
@@ -100,19 +122,27 @@ class ResetPassword extends Component
 
     /**
      * The account behind a valid, unexpired token; null for every other case.
+     * Exactly one bcrypt comparison in every case (unknown address, no token row,
+     * expired row, wrong token), so the answer time reveals no registered address.
      */
     private function user(): ?User
     {
         $user = $this->email === '' ? null : User::query()->where('email', $this->email)->whereNull('anonymized_at')->first();
+        $broker = $user === null ? null : (array) config('auth.passwords.'.self::brokerName($user));
 
-        if ($user === null) {
-            // Same bcrypt time as a token check.
-            Hash::check($this->token, Login::DUMMY_HASH);
+        $record = $user === null ? null : DB::table((string) $broker['table'])
+            ->where('email', $user->getEmailForPasswordReset())
+            ->first();
 
+        $matches = Hash::check($this->token, is_string($record?->token) ? $record->token : Login::DUMMY_HASH);
+
+        if (! $matches || $user === null || $record === null) {
             return null;
         }
 
-        return self::brokerFor($user)->tokenExists($user, $this->token) ? $user : null;
+        $expired = Carbon::parse((string) $record->created_at)->addMinutes((int) $broker['expire'])->isPast();
+
+        return $expired ? null : $user;
     }
 
     public function render(): View

@@ -90,6 +90,7 @@ Route::middleware('guest')->group(function () {
     Route::get('/konto-zurueckholen', RequestReset::class)->name('password.request');
     Route::get('/passwort-zuruecksetzen/{token}', ResetPassword::class)
         ->where('token', '[A-Za-z0-9]+')
+        ->middleware('throttle:10,1')
         ->name('password.reset');
 });
 Route::post('/abmelden', LogoutController::class)->name('logout');

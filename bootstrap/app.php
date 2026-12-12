@@ -6,6 +6,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Exceptions\MalformedUrlException;
 use Illuminate\Http\Request;
+use Illuminate\Session\Middleware\AuthenticateSession;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -22,6 +23,9 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Alle Mitgliederseiten: angemeldet und E-Mail-Adresse bestaetigt.
         $middleware->group('member', ['auth', 'verified']);
+
+        // Neues Passwort (Zuruecksetzen, Zurueckholen) meldet alle anderen Sessions ab.
+        $middleware->appendToGroup('web', AuthenticateSession::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

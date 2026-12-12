@@ -53,9 +53,13 @@ class RequestReset extends Component
 
         $user = InvisibleCharacters::contains($identifier) ? null : $this->find($identifier);
 
-        if ($user !== null && filled($user->email)) {
+        $broker = $user !== null && filled($user->email) ? ResetPassword::brokerFor($user) : null;
+
+        // Silent limit per account (broker throttle): at most one mail per few minutes, and an
+        // unused link, e.g. an invitation, stays valid meanwhile. The answer does not change.
+        if ($user !== null && $broker !== null && ! $broker->getRepository()->recentlyCreatedToken($user)) {
             // Creating the token hashes it (bcrypt); the mail is queued.
-            $token = ResetPassword::brokerFor($user)->createToken($user);
+            $token = $broker->createToken($user);
 
             $user->isLegacyUnclaimed()
                 ? $user->notify(new ReclaimAccountNotification($token))

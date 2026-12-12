@@ -8,6 +8,7 @@ use App\Notifications\ReclaimAccountNotification;
 use App\Notifications\ResetPasswordNotification;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
@@ -132,7 +133,8 @@ it('throttles the fourth request per identifier and IP, also for spelling varian
         ->assertSee('Zu viele Anfragen')
         ->assertDontSee(RequestReset::SENT_MESSAGE);
 
-    Notification::assertSentToTimes($user, ReclaimAccountNotification::class, 2);
+    // Die zweite Schreibweise faellt unter das stille Limit pro Konto (ein Link alle 5 Minuten).
+    Notification::assertSentToTimes($user, ReclaimAccountNotification::class, 1);
 });
 
 it('always shows the contact path and is noindex', function () {
@@ -288,4 +290,102 @@ it('claims without touching an existing verification and claim date', function (
 
     expect($user->fresh()->claimed_at->toDateTimeString())->toBe($claimed)
         ->and($user->fresh()->hasRole('mitglied'))->toBeTrue();
+});
+
+// --- Fix-Runde 1 -------------------------------------------------------------
+
+it('computes exactly one hash comparison on the reset page in every failing case', function (string $case) {
+    $user = User::factory()->create(['email' => 'kirk@example.test']);
+
+    if ($case === 'expired token' || $case === 'wrong token') {
+        Password::broker('users')->createToken($user);
+    }
+    if ($case === 'expired token') {
+        $this->travel(61)->minutes();
+    }
+
+    Hash::spy();
+
+    reclaimTestResetForm('falsch', $case === 'unknown address' ? 'niemand@example.test' : 'kirk@example.test')
+        ->assertSee(ResetPassword::INVALID_MESSAGE);
+
+    Hash::shouldHaveReceived('check')->once();
+})->with(['unknown address', 'known address without token', 'expired token', 'wrong token']);
+
+it('also compares once on submit with an unknown address', function () {
+    $component = reclaimTestResetForm('falsch', 'niemand@example.test');
+
+    Hash::spy();
+
+    $component->set('password', 'neues-passwort-123')
+        ->set('password_confirmation', 'neues-passwort-123')
+        ->call('resetPassword');
+
+    Hash::shouldHaveReceived('check')->once();
+});
+
+it('throttles the reset page per IP', function () {
+    foreach (range(1, 10) as $attempt) {
+        $this->get('/passwort-zuruecksetzen/falsch?email=niemand%40example.test')->assertOk();
+    }
+
+    $this->get('/passwort-zuruecksetzen/falsch?email=niemand%40example.test')->assertStatus(429);
+});
+
+it('throttles submitting the reset form per IP', function () {
+    $component = reclaimTestResetForm('falsch', 'niemand@example.test');
+
+    foreach (range(1, ResetPassword::MAX_SUBMITS_PER_MINUTE) as $attempt) {
+        $component->call('resetPassword')->assertHasNoErrors();
+    }
+
+    $component->call('resetPassword')
+        ->assertHasErrors(['password'])
+        ->assertSee('Zu viele Versuche');
+});
+
+it('logs out other sessions after a password change', function () {
+    $user = User::factory()->create();
+
+    $this->withSession([Auth::guard()->getName() => $user->id])->get('/')->assertOk();
+    Auth::forgetGuards();
+    $this->get('/')->assertOk();
+    expect(Auth::id())->toBe($user->id);
+
+    app(ClaimAccount::class)->handle($user->fresh(), 'neues-passwort-123');
+    Auth::forgetGuards();
+
+    $this->get('/')->assertRedirect('/anmelden');
+    $this->assertGuest();
+});
+
+it('sends at most one link per account every 5 minutes, silently', function () {
+    $user = reclaimTestLegacyUser();
+
+    reclaimTestRequest('Altmitglied')->assertSee(RequestReset::SENT_MESSAGE);
+    $first = DB::table('password_reset_tokens')->where('email', 'alt@example.test')->value('token');
+
+    $this->travel(4)->minutes();
+    reclaimTestRequest('alt@example.test')->assertHasNoErrors()->assertSee(RequestReset::SENT_MESSAGE);
+
+    Notification::assertSentToTimes($user, ReclaimAccountNotification::class, 1);
+    expect(DB::table('password_reset_tokens')->where('email', 'alt@example.test')->value('token'))->toBe($first);
+
+    $this->travel(2)->minutes();
+    reclaimTestRequest('alt@example.test')->assertSee(RequestReset::SENT_MESSAGE);
+
+    Notification::assertSentToTimes($user, ReclaimAccountNotification::class, 2);
+});
+
+it('keeps a fresh invitation link valid against new requests', function () {
+    $user = reclaimTestLegacyUser();
+    $token = Password::broker('reclaim')->createToken($user);
+
+    Hash::spy();
+    reclaimTestRequest('Altmitglied')->assertSee(RequestReset::SENT_MESSAGE);
+    // Gleiche Rechenzeit wie ein neuer Token.
+    Hash::shouldHaveReceived('make')->once();
+
+    Notification::assertNothingSent();
+    expect(Password::broker('reclaim')->tokenExists($user, $token))->toBeTrue();
 });

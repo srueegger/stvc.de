@@ -4,6 +4,9 @@
     </header>
 
     @if (! $valid)
+        @error('password')
+            <p class="m-0 rounded border border-accent bg-accent-soft p-4 font-semibold text-text" role="alert" data-test="throttle-error">{{ $message }}</p>
+        @enderror
         <p class="m-0 rounded border border-accent bg-accent-soft p-4 font-semibold text-text" role="alert" data-test="link-error">{{ \App\Livewire\Auth\ResetPassword::INVALID_MESSAGE }}</p>
         <p class="m-0 font-semibold"><a href="{{ route('password.request') }}">Neuen Link anfordern</a></p>
     @else
