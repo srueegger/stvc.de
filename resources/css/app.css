@@ -391,6 +391,45 @@
         }
     }
 
+    /* Benutzermenü im Kopf */
+    .user-menu-link {
+        display: flex;
+        align-items: center;
+        min-height: 2.5rem;
+        padding: 0 0.75rem;
+        border-radius: 3px;
+        color: var(--text);
+        font-weight: 600;
+        text-decoration: none;
+    }
+
+    .user-menu-link:hover {
+        background: var(--accent-soft);
+        color: var(--link-hover);
+    }
+
+    /* Unternavigation des Community-Bereichs */
+    .community-nav-link {
+        display: flex;
+        align-items: center;
+        min-height: 2.75rem;
+        padding: 0 0.875rem;
+        border-bottom: 2px solid transparent;
+        color: var(--text2);
+        font-weight: 600;
+        text-decoration: none;
+    }
+
+    .community-nav-link:hover {
+        color: var(--link-hover);
+        border-bottom-color: var(--accent);
+    }
+
+    .community-nav-link[aria-current='page'] {
+        color: var(--accent);
+        border-bottom-color: var(--accent);
+    }
+
     /* Formulare */
     .field {
         flex: 1;

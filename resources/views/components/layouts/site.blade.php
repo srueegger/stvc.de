@@ -69,6 +69,13 @@
             <x-breadcrumbs :items="$meta->breadcrumbs" class="mb-6" />
         @endif
 
+        {{-- Einmalmeldungen der Session (z. B. nach dem Zurückholen); gilt für jede Seite. --}}
+        @foreach (['status', 'success'] as $flashKey)
+            @if (is_string(session($flashKey)) && session($flashKey) !== '')
+                <p class="m-0 mb-6 rounded border border-accent bg-accent-soft p-4 font-semibold text-text" role="status" data-test="flash-{{ $flashKey }}">{{ session($flashKey) }}</p>
+            @endif
+        @endforeach
+
         {{ $slot }}
     </main>
 

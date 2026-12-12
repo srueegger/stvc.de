@@ -69,6 +69,17 @@ return [
         ],
     ],
 
+    'community' => [
+        // Unternavigation des Community-Bereichs (x-layouts.community). "auth" => true: nur fuer
+        // Angemeldete; "{profile}" wird zur Profil-Adresse des Angemeldeten. Forum und
+        // Nachrichten kommen mit 2b/2d als weitere Eintraege hinzu.
+        'nav' => [
+            ['label' => 'Mitglieder', 'url' => '/mitglieder', 'auth' => false],
+            ['label' => 'Mein Profil', 'url' => '{profile}', 'auth' => true],
+            ['label' => 'Konto', 'url' => '/konto', 'auth' => true],
+        ],
+    ],
+
     // Maximalwerte der Bewertungsskalen je Rezensionstyp.
     'review_scales' => [
         'film' => 5,

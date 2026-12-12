@@ -1,0 +1,50 @@
+@props([
+    'meta',
+    'bare' => false,
+    'referrer' => null,
+])
+@php
+    // Einträge aus config('stvc.community.nav'); "auth" => true nur für Angemeldete,
+    // "{profile}" steht für die Profil-Adresse des Angemeldeten.
+    $user = auth()->user();
+    $items = collect(config('stvc.community.nav', []))
+        ->filter(fn (array $item): bool => ! ($item['auth'] ?? false) || $user !== null)
+        ->map(function (array $item) use ($user): ?array {
+            if ($item['url'] === '{profile}') {
+                $url = $user?->profileUrl();
+
+                return $url === null ? null : [...$item, 'url' => $url];
+            }
+
+            return $item;
+        })
+        ->filter()
+        ->values();
+
+    // Aktiv ist nur der Eintrag mit dem längsten passenden Pfad (Profil liegt unter /mitglieder).
+    $path = '/'.ltrim(rawurldecode(request()->path()), '/');
+    $activeUrl = $items
+        ->map(fn (array $item): string => rawurldecode($item['url']))
+        ->filter(fn (string $url): bool => $path === $url || str_starts_with($path, $url.'/'))
+        ->sortByDesc(fn (string $url): int => strlen($url))
+        ->first();
+@endphp
+<x-layouts.site :meta="$meta" :bare="$bare" :referrer="$referrer">
+    @if (isset($head))
+        <x-slot:head>{{ $head }}</x-slot:head>
+    @endif
+
+    @if ($items->isNotEmpty())
+        <nav aria-label="Community" class="mb-8 border-b border-line" data-test="community-nav">
+            <ul class="m-0 flex list-none flex-wrap gap-x-1 p-0">
+                @foreach ($items as $item)
+                    <li>
+                        <a href="{{ $item['url'] }}"{!! $activeUrl === rawurldecode($item['url']) ? ' aria-current="page"' : '' !!} class="community-nav-link">{{ $item['label'] }}</a>
+                    </li>
+                @endforeach
+            </ul>
+        </nav>
+    @endif
+
+    {{ $slot }}
+</x-layouts.site>

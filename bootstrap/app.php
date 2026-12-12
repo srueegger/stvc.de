@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\TouchLastSeen;
 use App\Routing\RedirectResolver;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -26,6 +27,9 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Neues Passwort (Zuruecksetzen, Zurueckholen) meldet alle anderen Sessions ab.
         $middleware->appendToGroup('web', AuthenticateSession::class);
+
+        // Zuletzt gesehen: hoechstens alle 5 Minuten, ohne Model-Events und ohne Seiten-Cache.
+        $middleware->appendToGroup('web', TouchLastSeen::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
