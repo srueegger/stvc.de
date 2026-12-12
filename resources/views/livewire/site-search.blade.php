@@ -1,5 +1,5 @@
 <div class="flex flex-col gap-8">
-    <form role="search" method="get" action="{{ \App\Routing\ContentUrl::overview('search') }}" wire:submit="$refresh" class="flex max-w-2xl flex-col gap-1">
+    <form role="search" aria-label="Suchbegriff für die Ergebnisse" method="get" action="{{ \App\Routing\ContentUrl::overview('search') }}" wire:submit="$refresh" class="flex max-w-2xl flex-col gap-1">
         <label for="search-page-input" class="text-sm font-semibold">Suchbegriff</label>
         <div class="flex gap-2">
             <input id="search-page-input" type="search" name="q" value="{{ $term }}" class="field" autocomplete="off" maxlength="{{ \App\Search\GroupedSearch::MAX_LENGTH }}" wire:model.live.debounce.300ms="q">

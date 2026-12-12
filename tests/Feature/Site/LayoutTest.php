@@ -202,3 +202,17 @@ it('provides escaping helpers', function () {
 
     assertEscaped($this->get('/_escaped'));
 });
+
+it('names every search landmark uniquely (axe landmark-unique)', function (string $path, int $status) {
+    $html = $this->get($path)->assertStatus($status)->getContent();
+
+    preg_match_all('#<form\b[^>]*\brole="search"[^>]*>#', $html, $forms);
+    $labels = array_map(fn (string $form) => preg_match('#\baria-label="([^"]+)"#', $form, $m) ? $m[1] : null, $forms[0]);
+
+    expect($forms[0])->toHaveCount(2)
+        ->and($labels)->not->toContain(null)
+        ->and(array_unique($labels))->toHaveCount(count($labels));
+})->with([
+    '404-Seite' => ['/serien/gibt-es-nicht', 404],
+    'Suchseite' => ['/suche', 200],
+]);
