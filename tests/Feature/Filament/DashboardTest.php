@@ -93,3 +93,23 @@ it('limits recent changes to 20 entries', function () {
     livewire(RecentChangesWidget::class)
         ->assertViewHas('entries', fn ($entries) => $entries->count() === 20);
 });
+
+it('shows member administration entries to admins only', function () {
+    $admin = User::factory()->withRole('admin')->create();
+    $member = User::factory()->create(['name' => 'Verwaltetes Mitglied']);
+    activity('members')->performedOn($member)->causedBy($admin)->log('roles-changed');
+    $article = Article::factory()->draft()->create(['title' => 'Redaktioneller Eintrag']);
+    activity()->performedOn($article)->log('updated');
+
+    actingAs(User::factory()->withRole('redakteur')->create());
+    livewire(RecentChangesWidget::class)
+        ->assertSee('Redaktioneller Eintrag')
+        ->assertDontSee('Verwaltetes Mitglied')
+        ->assertDontSee('roles-changed')
+        ->assertViewHas('entries', fn ($entries) => $entries->count() === 1);
+
+    actingAs($admin);
+    livewire(RecentChangesWidget::class)
+        ->assertSee('Verwaltetes Mitglied')
+        ->assertViewHas('entries', fn ($entries) => $entries->count() === 2);
+});
