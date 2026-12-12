@@ -11,6 +11,7 @@ use Throwable;
 /**
  * Ruling P13: moves avatars stored before the change (public original, nickname as file
  * name) to the private disk under a random name and builds their public conversions.
+ * Also moves originals from the first private location to their own disk (N2).
  * Idempotent: avatars already moved are left alone.
  */
 class SecureAvatars extends Command
@@ -23,6 +24,15 @@ class SecureAvatars extends Command
     {
         // Conversions right away: the old public files are gone once the new media exists.
         config(['media-library.queue_conversions_by_default' => false]);
+
+        // Read-only access to the first private location, which has no disk entry anymore.
+        if (config('filesystems.disks.'.AvatarFiles::LEGACY_PRIVATE_DISK) === null) {
+            config(['filesystems.disks.'.AvatarFiles::LEGACY_PRIVATE_DISK => [
+                'driver' => 'local',
+                'root' => storage_path(AvatarFiles::LEGACY_PRIVATE_ROOT),
+                'throw' => false,
+            ]]);
+        }
 
         $moved = 0;
         $secured = 0;

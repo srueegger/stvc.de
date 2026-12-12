@@ -47,11 +47,12 @@ return [
             'report' => false,
         ],
 
-        // Avatar-Originale (P13): nie öffentlich, kein serve; öffentlich sind nur die
+        // Avatar-Originale (P13): nie öffentlich, kein serve und ausserhalb der Wurzel von
+        // "local" (dessen serve-Route liefert mit Signatur aus); öffentlich sind nur die
         // Konversionen auf der Medien-Disk.
-        'avatars' => [
+        'avatars_private' => [
             'driver' => 'local',
-            'root' => storage_path('app/private/avatars'),
+            'root' => storage_path('app/avatars-private'),
             'visibility' => 'private',
             'throw' => false,
             'report' => false,

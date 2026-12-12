@@ -31,6 +31,7 @@ pest()->extend(TestCase::class)
 pest()->beforeEach(function () {
     $this->withoutVite();
     Storage::fake(AvatarFiles::DISK);
+    Storage::fake(AvatarFiles::LEGACY_PRIVATE_DISK);
 })->in('Feature');
 
 /*

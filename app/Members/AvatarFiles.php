@@ -14,7 +14,15 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  */
 final class AvatarFiles
 {
-    public const DISK = 'avatars';
+    public const DISK = 'avatars_private';
+
+    /**
+     * First private location (inside the root of "local"), only read by
+     * stvc:secure-avatars to move what is still there.
+     */
+    public const LEGACY_PRIVATE_DISK = 'avatars';
+
+    public const LEGACY_PRIVATE_ROOT = 'app/private/avatars';
 
     /** Media name of every avatar (the media library defaults to the original file name). */
     public const MEDIA_NAME = 'avatar';
