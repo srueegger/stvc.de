@@ -23,6 +23,8 @@ use App\Http\Controllers\Site\SitemapController;
 use App\Http\Controllers\Site\TeamController;
 use App\Livewire\Auth\Login;
 use App\Livewire\Auth\Register;
+use App\Livewire\Auth\RequestReset;
+use App\Livewire\Auth\ResetPassword;
 use App\Models\Page;
 use Illuminate\Support\Facades\Route;
 
@@ -79,11 +81,16 @@ Route::get('/team', TeamController::class)->name('team');
 
 Route::get('/suche', SearchController::class)->name('search');
 
-// Mitglieder: Anmelden, Registrieren, E-Mail bestaetigen (Gruppe "member" = auth + verified, bootstrap/app.php).
+// Mitglieder: Anmelden, Registrieren, Konto zurueckholen, E-Mail bestaetigen (Gruppe "member" = auth + verified, bootstrap/app.php).
 // Bestaetigen und erneut senden gehen ohne Anmeldung (Ruling P7); die Signatur prueft der Controller.
 Route::middleware('guest')->group(function () {
     Route::get('/anmelden', Login::class)->name('login');
     Route::get('/registrieren', Register::class)->name('register');
+    // Eine Seite fuer "Konto zurueckholen" und "Passwort vergessen" (Task 4).
+    Route::get('/konto-zurueckholen', RequestReset::class)->name('password.request');
+    Route::get('/passwort-zuruecksetzen/{token}', ResetPassword::class)
+        ->where('token', '[A-Za-z0-9]+')
+        ->name('password.reset');
 });
 Route::post('/abmelden', LogoutController::class)->name('logout');
 Route::get('/email-bestaetigen', [VerifyEmailController::class, 'notice'])->name('verification.notice');

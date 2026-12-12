@@ -5,7 +5,7 @@
     </header>
 
     <p class="m-0 rounded border border-line bg-raised p-4" data-test="reclaim-hint">
-        Altes STVC-Konto? <a href="{{ url('/konto-zurueckholen') }}" class="font-semibold">Konto zurückholen</a>
+        Altes STVC-Konto? <a href="{{ route('password.request') }}" class="font-semibold">Konto zurückholen</a>
     </p>
 
     <form wire:submit="login" class="flex flex-col gap-5 rounded border border-line bg-surface p-5" novalidate>
@@ -34,7 +34,7 @@
 
         <div class="flex flex-wrap items-center justify-between gap-3">
             <button type="submit" class="button-primary" wire:loading.attr="disabled" data-test="login-submit">Anmelden</button>
-            <a href="{{ url('/konto-zurueckholen') }}" class="text-sm">Passwort vergessen?</a>
+            <a href="{{ route('password.request') }}" class="text-sm">Passwort vergessen?</a>
         </div>
     </form>
 

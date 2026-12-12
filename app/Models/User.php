@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Notifications\ResetPasswordNotification;
 use App\Notifications\VerifyMemberEmail;
 use App\Support\HasLegacyId;
 use App\Support\LegacyMapped;
@@ -96,6 +97,17 @@ class User extends Authenticatable implements FilamentUser, HasMedia, LegacyMapp
     public function sendEmailVerificationNotification(): void
     {
         $this->notify(new VerifyMemberEmail);
+    }
+
+    /**
+     * German, queued reset mail (broker `users`). Unreclaimed legacy accounts get
+     * ReclaimAccountNotification instead (RequestReset).
+     *
+     * @param  string  $token
+     */
+    public function sendPasswordResetNotification(#[\SensitiveParameter] $token): void
+    {
+        $this->notify(new ResetPasswordNotification($token));
     }
 
     /** @return HasOne<Profile, $this> */

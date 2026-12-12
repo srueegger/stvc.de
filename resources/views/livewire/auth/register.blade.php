@@ -6,7 +6,7 @@
 
     <p class="m-0 rounded border border-line bg-raised p-4">
         Warst du schon in der alten Community dabei? Dann hol dein altes Konto zurück, statt ein neues anzulegen:
-        <a href="{{ url('/konto-zurueckholen') }}" class="font-semibold">Konto zurückholen</a>
+        <a href="{{ route('password.request') }}" class="font-semibold">Konto zurückholen</a>
     </p>
 
     <form wire:submit="register" class="relative flex flex-col gap-5 rounded border border-line bg-surface p-5" novalidate>
@@ -23,7 +23,7 @@
                 <p id="register-name-error" class="m-0 text-sm font-semibold text-accent" role="alert">
                     {{ $message }}
                     @if ($message === \App\Livewire\Auth\Register::NAME_TAKEN)
-                        <a href="{{ url('/konto-zurueckholen') }}" class="underline">Konto zurückholen</a>
+                        <a href="{{ route('password.request') }}" class="underline">Konto zurückholen</a>
                     @endif
                 </p>
             @enderror

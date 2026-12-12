@@ -168,7 +168,7 @@ it('always shows the reclaim hint on the login page', function () {
     $this->get('/anmelden')
         ->assertOk()
         ->assertSee('Altes STVC-Konto?')
-        ->assertSee('href="'.url('/konto-zurueckholen').'"', false)
+        ->assertSee('href="'.route('password.request').'"', false)
         ->assertSee('<meta name="robots" content="noindex">', false);
 });
 
@@ -241,7 +241,7 @@ it('rejects a nickname that exists in another case with a reclaim link', functio
     memberAuthRegister(['name' => 'Kirk'])
         ->assertHasErrors(['name'])
         ->assertSee('Dieser Nickname ist vergeben. Ist es dein altes Konto?')
-        ->assertSee('href="'.url('/konto-zurueckholen').'"', false);
+        ->assertSee('href="'.route('password.request').'"', false);
 
     expect(User::count())->toBe(1);
 });

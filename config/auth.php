@@ -99,6 +99,15 @@ return [
             'expire' => 60,
             'throttle' => 60,
         ],
+
+        // Konto zurueckholen: Altkonten (Anfrage, Backend-Link, Einladung), Link 7 Tage gueltig.
+        // Dieselbe Tabelle wie "users"; welcher Broker prueft, entscheidet der Kontostatus.
+        'reclaim' => [
+            'provider' => 'users',
+            'table' => env('AUTH_PASSWORD_RESET_TOKEN_TABLE', 'password_reset_tokens'),
+            'expire' => 10080,
+            'throttle' => 60,
+        ],
     ],
 
     /*

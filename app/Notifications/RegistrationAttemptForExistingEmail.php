@@ -27,7 +27,7 @@ class RegistrationAttemptForExistingEmail extends Notification implements Should
 
     public function toMail(User $notifiable): MailMessage
     {
-        $url = url('/konto-zurueckholen');
+        $url = route('password.request');
         $site = (string) config('stvc.site.name');
 
         $message = (new MailMessage)
