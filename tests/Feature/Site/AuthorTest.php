@@ -94,6 +94,14 @@ it('shows an empty team state', function () {
     $this->get('/team')->assertOk()->assertSee('Noch keine Teammitglieder.');
 });
 
+it('names the site by its configured long name in the team description', function () {
+    config(['stvc.site.long_name' => 'Testname Center']);
+
+    $this->get('/team')->assertOk()
+        ->assertSee('<meta name="description" content="Die Menschen hinter dem Testname Center.">', false)
+        ->assertDontSee('Star Trek Virtual Club');
+});
+
 it('redirects /autoren to /team', function () {
     $this->get('/autoren')->assertRedirect('/team')->assertStatus(301);
 });

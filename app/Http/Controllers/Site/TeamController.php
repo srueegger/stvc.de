@@ -20,7 +20,7 @@ class TeamController
             'authors' => $authors,
             'meta' => new PageMeta(
                 title: 'Team',
-                description: 'Die Menschen hinter dem Star Trek Virtual Club.',
+                description: 'Die Menschen hinter dem '.(string) config('stvc.site.long_name').'.',
                 breadcrumbs: [
                     ['label' => 'Startseite', 'url' => '/'],
                     ['label' => 'Team', 'url' => null],
