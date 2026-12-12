@@ -11,6 +11,10 @@ use App\Models\Series;
 use App\Models\Universe;
 use App\Publishing\PublicationStatus;
 use App\Search\GroupedSearch;
+use App\Search\SearchUnavailable;
+use Illuminate\Support\Facades\Log;
+use Laravel\Scout\Builder as ScoutBuilder;
+use Laravel\Scout\EngineManager;
 use Laravel\Scout\Engines\CollectionEngine;
 
 use function Pest\Livewire\livewire;
@@ -218,4 +222,37 @@ it('shows only the visible series of a character', function () {
     $this->get('/suche?q=Borg')->assertOk()
         ->assertSee('Borg Doppelrolle')->assertSee('/serien/voyager/charaktere/', false)
         ->assertSee('Voyager')->assertDontSee('Verborgen')->assertDontSee('/serien/verborgen/', false);
+});
+
+/** Scout-Treiber, dessen Suche wie ein nicht erreichbares Meilisearch scheitert. */
+function searchUseFailingEngine(): void
+{
+    app(EngineManager::class)->extend('stvc-failing', fn () => new class extends CollectionEngine
+    {
+        public function search(ScoutBuilder $builder): mixed
+        {
+            throw new RuntimeException('Meilisearch nicht erreichbar');
+        }
+    });
+    config(['scout.driver' => 'stvc-failing']);
+}
+
+it('shows a friendly hint when the search engine is unavailable', function () {
+    Log::spy();
+    searchUseFailingEngine();
+
+    $this->get('/suche?q=Borg')->assertOk()
+        ->assertSee('Die Suche ist gerade nicht verfügbar')
+        ->assertDontSee('Keine Treffer');
+
+    livewire(SiteSearch::class)->set('q', 'Borg')->assertOk()
+        ->assertSee('Die Suche ist gerade nicht verfügbar');
+
+    Log::shouldHaveReceived('error')->withArgs(fn (string $message) => str_contains($message, 'Suche'))->atLeast()->once();
+});
+
+it('reports engine failures as SearchUnavailable', function () {
+    searchUseFailingEngine();
+
+    expect(fn () => app(GroupedSearch::class)->search('Borg'))->toThrow(SearchUnavailable::class);
 });

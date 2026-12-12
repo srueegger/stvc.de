@@ -13,6 +13,7 @@ Während der Umsetzung habe ich die folgenden Entscheidungen ohne Rückfrage get
 - P6 [T1] Ruling: Smoke-Test für assertAccessible nutzt /admin/login statt /up (Laravel-/up lädt CDN-Tailwind und Bunny-Fonts) — Kosten: falls Filament-Login nicht AA-konform ist, eigene Test-Route
 - P7 [T3] Ruling: RedirectResolver wandelt nicht-UTF-8-Bytes (Latin-1, z. B. %FC) nach UTF-8 vor dem Lookup; Test speichert UTF-8 'ü' und fragt %FC an; zusätzlich Testfall index.php — Kosten: keine
 - P8 [T3] Ruling: Spec 5.6 bindend: Pfade, deren erstes Segment kein Präfix der neuen Seite ist, landen nie auf 404 — Ahnenpfad-Treffer, sonst Ordner→Übersicht-Zuordnung (config stvc.redirects.legacy_folders, z. B. voyager/tng/ds9/serienguide→/serien, artikel→/magazin, dossiers/technikcenter→/archiv), sonst Startseite, jeweils 302; unbekannte Pfade unter neuen Präfixen bleiben 404 — Kosten: grobe Ziele für exotische Altpfade
+  - Nachtrag 2026-12-12 (Fix 5, Commit 03b1238): Der Rückfall (Ahnenpfad, Ordner-Übersicht, Startseite) gilt nur noch für echte Altpfade, also Pfade mit einer Endung aus `RedirectResolver::LEGACY_EXTENSIONS` oder unter einem Ordner aus `stvc.redirects.legacy_folders`. Alle anderen unbekannten Pfade (z. B. `/gibt-es-nicht`, `/wp-admin/…`, `/.well-known/…`) liefern die 404-Seite. `stvc:check-redirects`: alle 16'751 gespeicherten Weiterleitungen enden weiter auf 200. Fix-Runde 1 (Commit c86b737): `legacy_folders` umfasst jetzt alle Wurzelordner der alten Webroot und die Rewrite-Präfixe der `.htaccess` (u. a. `community`, `blogs`, `downloads`, `diesunddas`, `fremdeingriffe`, `news`); Community-Bereiche gehen vorerst per 302 auf `/`.
 - P9 [T9] Ruling: ArticleType::pluralLabel() in T9 (News, Kolumnen, Rezensionen, Specials) — Kosten: keine
 - P10 [T10,T14] Ruling: T10 definiert den Datenvertrag der View site.magazine.article (Variablen im Report dokumentieren), Datum/Canonical/slug_year null-sicher für Entwürfe — Kosten: keine
 - P11 [T5] Ruling: N+1-Test legt vor der ersten Anfrage Datensätze an; Kacheln laden Series::media eager — Kosten: keine
@@ -31,6 +32,7 @@ Während der Umsetzung habe ich die folgenden Entscheidungen ohne Rückfrage get
 - P24 [T5] Ruling: Excerpt-Fallback mit filled($lead) ? $lead : $body — Kosten: keine
 - P25 [T2] Ruling: helle Tokens so abdunkeln, dass Text auf Bändern AA (4.5:1) erfüllt (z. B. --kicker, --muted3); Browser-A11y-Tests sind der Beleg — Kosten: leichte Farbabweichung vom Entwurf
 - P26 [T3,T4] Ruling: abort(404) für Seiten ausserhalb der SITE_PREFIXES (z. B. unveröffentlichte Page /impressum, /community) darf per Fallback 302 auf / gehen statt 404 — keine Informationspreisgabe, vor Livegang veröffentlicht; Spec 5.6 'nie 404' wiegt schwerer — Kosten: Entwürfe zeigen Startseite statt 404
+  - Nachtrag 2026-12-12 (Fix 5, Commit 03b1238): bleibt die bewusste Ausnahme. Eine bestehende, unveröffentlichte Seite ausserhalb der Präfixe (z. B. `/impressum`) geht weiter per 302 auf `/`, auch ohne Altendung; unbekannte Pfade ohne Altendung liefern dagegen 404.
 - P27 [T3] Ruling: TARGET_PATTERN bekommt den D-Modifier (Plan verlangte das Muster wortgleich; Sicherheit wiegt schwerer) — Kosten: keine
 - P28 [T9, alle Livewire-Listen] Ruling: Seite ausserhalb des Bereichs zeigt Leerzustand mit "Zur ersten Seite" (wie Brief), aber mit robots noindex — vermeidet indexierte Soft-404 — Kosten: keine
 - P29 [T10] Ruling: Erscheinungsdatum in ReviewFacts nur bei vollem Y-m-d formatieren, sonst Rohtext — sonst zeigt "2021" das heutige Datum — Kosten: keine
@@ -53,15 +55,15 @@ Während der Umsetzung habe ich die folgenden Entscheidungen ohne Rückfrage get
 
 ### Vor dem Livegang (1d) beheben
 
-- Excerpt/plainText verschluckt Text zwischen `<` und `>` (Teaser, Meta-Beschreibung, Suchindex) – vor dem Produktions-`scout:import`.
-- Suche liefert 500, wenn Meilisearch nicht erreichbar ist (`app/Search/GroupedSearch.php`): Ausnahme fangen, Hinweis „Suche gerade nicht verfügbar“.
-- Seitenlinks der Pagination auf Autoren-, Archivsektions- und Galerieseiten übernehmen den Host-Header (`Paginator::currentPathResolver` bzw. `trustHosts()`); dort fehlt auch `onEachSide(1)`.
-- Unbekannte Pfade ausserhalb der neuen Präfixe gehen per 302 auf `/` (P8/P26), auch `/wp-login.php` oder Tippfehler: Fallback nur für Altendungen und bekannte Altordner, sonst 404 – Entscheidung des Betreibers.
-- Formularregel „Ziel ≠ Quelle“ gegen Weiterleitungsschleifen; Slugs bestehender Seiten (`community`, `impressum`) gegen Umbenennen sichern.
-- Alt-Text der Artikelbilder ist die Rubrik statt Titel bzw. `alt=""`; 404-Seite: zwei Such-Landmarks mit `aria-label`.
-- Gestaltete Fehlerseiten für 4xx/5xx-Fallback (z. B. 400 bei `%FF` in Charakter-URLs).
-- `REDIS_SESSION_URL` fällt auf `REDIS_URL` zurück (Sessions könnten in der Queue-DB landen); jede öffentliche Seite startet eine Session (auch Sitemap) – Hosting-Entscheidung.
-- Meta-Beschreibung der Teamseite nennt „Star Trek Virtual Club“ statt `config('stvc.site.long_name')`; Brotkrumen uneinheitlich („Start“, Autorenseite ohne „Team“).
+- Excerpt/plainText verschluckt Text zwischen `<` und `>` (Teaser, Meta-Beschreibung, Suchindex) – vor dem Produktions-`scout:import`. — **erledigt** (Branch `relaunch/phase1c-fixes`, Commit 922cc48; gemeinsamer Helfer `App\Support\PlainText`).
+- Suche liefert 500, wenn Meilisearch nicht erreichbar ist (`app/Search/GroupedSearch.php`): Ausnahme fangen, Hinweis „Suche gerade nicht verfügbar“. — **erledigt** (Branch `relaunch/phase1c-fixes`, Commit 87a82be; Status 200).
+- Seitenlinks der Pagination auf Autoren-, Archivsektions- und Galerieseiten übernehmen den Host-Header (`Paginator::currentPathResolver` bzw. `trustHosts()`); dort fehlt auch `onEachSide(1)`. — **erledigt** (Branch `relaunch/phase1c-fixes`, Commit cfae35f).
+- Unbekannte Pfade ausserhalb der neuen Präfixe gehen per 302 auf `/` (P8/P26), auch `/wp-login.php` oder Tippfehler: Fallback nur für Altendungen und bekannte Altordner, sonst 404 – Entscheidung des Betreibers. — **erledigt** (Branch `relaunch/phase1c-fixes`, Commit 03b1238; siehe Nachtrag P8/P26).
+- Formularregel „Ziel ≠ Quelle“ gegen Weiterleitungsschleifen; Slugs bestehender Seiten (`community`, `impressum`) gegen Umbenennen sichern. — **erledigt** (Branch `relaunch/phase1c-fixes`, Commits f1515c4 und b72c41a; Systemseiten `Page::SYSTEM_SLUGS` auch nicht löschbar).
+- Alt-Text der Artikelbilder ist die Rubrik statt Titel bzw. `alt=""`; 404-Seite: zwei Such-Landmarks mit `aria-label`. — **erledigt** (Branch `relaunch/phase1c-fixes`, Commits edef3ea und 05d7f0b).
+- Gestaltete Fehlerseiten für 4xx/5xx-Fallback (z. B. 400 bei `%FF` in Charakter-URLs). — **erledigt** (Branch `relaunch/phase1c-fixes`, Commit 4ea7731).
+- `REDIS_SESSION_URL` fällt auf `REDIS_URL` zurück (Sessions könnten in der Queue-DB landen); jede öffentliche Seite startet eine Session (auch Sitemap) – Hosting-Entscheidung. — Rückfall **erledigt** (Branch `relaunch/phase1c-fixes`, Commit 4a25325); Sessions auf öffentlichen Seiten bleiben offen (Hosting-Entscheidung).
+- Meta-Beschreibung der Teamseite nennt „Star Trek Virtual Club“ statt `config('stvc.site.long_name')`; Brotkrumen uneinheitlich („Start“, Autorenseite ohne „Team“). — **erledigt** (Branch `relaunch/phase1c-fixes`, Commits 8f334e1 und 2cbc632).
 
 ### Zurückgestellt (Kleinigkeiten, an echten Daten geprüft ohne Auswirkung)
 
@@ -69,18 +71,18 @@ Während der Umsetzung habe ich die folgenden Entscheidungen ohne Rückfrage get
 - T1: test:browser reicht Zusatzargumente nicht durch
 - T1: Smoke-Test hängt an Filament-Text "Melden Sie sich an."
 - T1: README nennt nicht, dass composer check Chromium braucht
-- T2: Excerpt dupliziert PublishedSearchable::plainText (gemeinsamer Helfer)
-- T2: Excerpt/plainText verschluckt Text zwischen "&lt;" und "&gt;" ("a < b und c > d" → "a d") — betrifft auch Suchindex
-- T2: Excerpt bei Wort ohne Leerzeichen 1 Zeichen über Limit
+- T2: Excerpt dupliziert PublishedSearchable::plainText (gemeinsamer Helfer) — **erledigt** (Branch `relaunch/phase1c-fixes`, Commit 922cc48)
+- T2: Excerpt/plainText verschluckt Text zwischen "&lt;" und "&gt;" ("a < b und c > d" → "a d") — betrifft auch Suchindex — **erledigt** (Branch `relaunch/phase1c-fixes`, Commit 922cc48)
+- T2: Excerpt bei Wort ohne Leerzeichen 1 Zeichen über Limit — **erledigt** (Branch `relaunch/phase1c-fixes`, Commit 922cc48)
 - T2: CSS-String-Test überflüssig neben P15-Browser-Test
 - T2: Blade-Facade-Import in zwei Feature-Tests fehlt
-- T2: 404-Seite zwei Such-Landmarks ohne aria-label (axe landmark-unique, moderate)
+- T2: 404-Seite zwei Such-Landmarks ohne aria-label (axe landmark-unique, moderate) — **erledigt** (Branch `relaunch/phase1c-fixes`, Commit 05d7f0b)
 - T2: mobil Nav-Hover nur untere Linie orange
 - T2: playwright run-server bleibt nach ddev exec zurück — Aufräumschritt in test:browser
-- T3: Redaktion kann Weiterleitungsschleifen anlegen (/a → /a) — Formularregel Ziel ≠ Quelle
-- T3: /favicon.ico, /robots.txt, /.well-known/* → 302 / bis die Dateien existieren (robots.txt kommt in T15)
+- T3: Redaktion kann Weiterleitungsschleifen anlegen (/a → /a) — Formularregel Ziel ≠ Quelle — **erledigt** (Branch `relaunch/phase1c-fixes`, Commit f1515c4)
+- T3: /favicon.ico, /robots.txt, /.well-known/* → 302 / bis die Dateien existieren (robots.txt kommt in T15) — `/.well-known/*` liefert seit Fix 5 (Commit 03b1238) 404; `/favicon.ico` liegt in `public/`, `/robots.txt` hat eine eigene Route
 - T3: lowercased() dekodiert %2F zu Pfadtrenner (kosmetisch)
-- T4: Slug bestehender Seiten editierbar — Umbenennen von "community" bricht den Startseiten-Kasten
+- T4: Slug bestehender Seiten editierbar — Umbenennen von "community" bricht den Startseiten-Kasten — **erledigt** (Branch `relaunch/phase1c-fixes`, Commit b72c41a)
 - T4: fallbackFor mit redundantem Page-Zweig; PagesTable defaultSort ohne id; Autorisierung nur für Index getestet
 - T5: datetime-Attribut ISO-8601 statt Y-m-d (Global Constraint)
 - T5: neuester Artikel als Rezension/Fokus erscheint doppelt (Aufmacher + Seitenleiste)
@@ -89,7 +91,7 @@ Während der Umsetzung habe ich die folgenden Entscheidungen ohne Rückfrage get
 - T7: EpisodeController::one() überflüssig; prev/next-Closures doppelt; Film ohne number_overall ohne Nachbarn; SeasonController 4 statt 2 min/max-Abfragen; Staffel-Tabs zeigen Staffeln ohne veröffentlichte Episoden; N+1-Test prüft Cover nicht
 - T8: Listen-N+1-Test ohne Medien; Galerie-sortBy-Syntax uneinheitlich
 - T8: CharacterController sortBy-Syntax; toter @else-Zweig
-- T9: kein Test für Entwurf in gefilterter Serie/Tag; basename(ContentUrl::articleType()) dreifach + verschachtelter Ternary (Helfer ContentUrl::segment); Optionsabfragen bei jedem Livewire-Update; Zurück-Taste nicht getestet; Pagination-Fenster zeigt zwei Randseiten (onEachSide(1)); kein sauberer RED-Lauf
+- T9: kein Test für Entwurf in gefilterter Serie/Tag; basename(ContentUrl::articleType()) dreifach + verschachtelter Ternary (Helfer ContentUrl::segment); Optionsabfragen bei jedem Livewire-Update; Zurück-Taste nicht getestet; Pagination-Fenster zeigt zwei Randseiten (onEachSide(1); Autoren-, Archivsektions- und Galerieseiten erledigt in Commit cfae35f); kein sauberer RED-Lauf
 - T9: noindex nur im Server-Render, nicht nach Livewire-Update; @stack('head') gibt roh aus (nur literale Pushes zulassen)
 - T10: Datenschutztest prüft Slug-Abwesenheit des anonymisierten Autors nicht; Seitenleisten-Test prüft Reihenfolge/geplante News nicht; Float-Teilwertungen verlieren Skala/deutsches Format
 - T11: ArchiveTest assertSee('120') zu schwach; expect($other->exists) nutzlos; keine Tests für leere Sektion ?page=2 und Sektion mit nur Entwürfen
@@ -97,7 +99,7 @@ Während der Umsetzung habe ich die folgenden Entscheidungen ohne Rückfrage get
 - T13: Charakter-Kontext nutzt Relationsreihenfolge statt sort,id; Header-Suchformular auf /suche nicht vorbelegt
 - T13: fester Faktor OVERFETCH=3 begrenzt den Fix bei sehr vielen versteckten Treffern
 - T14: kein Regressionstest, dass öffentliche Artikel kein referrer-Meta ausgeben
-- T15: episodeNumber 0 bei fehlender Nummer; Breadcrumb-Mittelglied ohne URL ohne item; Archivsektionen ohne veröffentlichte Seiten in der Sitemap; Sitemap/robots laufen durch Session-Middleware (Set-Cookie verhindert Shared-Cache)
+- T15: episodeNumber 0 bei fehlender Nummer; Breadcrumb-Mittelglied ohne URL ohne item (Autorenseite hat seit Commit 2cbc632 das Mittelglied „Team“ mit URL); Archivsektionen ohne veröffentlichte Seiten in der Sitemap; Sitemap/robots laufen durch Session-Middleware (Set-Cookie verhindert Shared-Cache)
 - T15: Layout prüft "noindex"-Teilstring im head-Stack (fragil, redundant); toter $pageQuery-Assignment in MagazineList; kein Test für /magazin/{typ}?page=2 und og:url
 - T17: Fix-Runde 1 re-review clean (Minors: Variablenname $env_, REDIS_URL/HOST nicht zurückgesetzt, Request-End-Bump ungetestet, Version pro Fragment gelesen, array-Store ohne Serialisierung)
 - T16: complete (commits dab8757..3d5f5bd, review clean). Minors deferred: Schleife/>5 Hops endet als "andere" mit Exit 0 ungetestet; gleiche Domain andere Schema/Port zählt extern; rawurldecode+encode doppelt bei wörtlichem %XX; kein mehrstufiger Testfall.

@@ -187,8 +187,10 @@ return [
             'backoff_cap' => env('REDIS_BACKOFF_CAP', 1000),
         ],
 
+        // Kein Rueckfall auf REDIS_URL: deren Datenbankpfad wuerde REDIS_CACHE_DB ueberschreiben
+        // und cache:clear die Queue-DB leeren lassen.
         'cache' => [
-            'url' => env('REDIS_URL'),
+            'url' => env('REDIS_CACHE_URL'),
             'host' => env('REDIS_HOST', '127.0.0.1'),
             'username' => env('REDIS_USERNAME'),
             'password' => env('REDIS_PASSWORD'),
@@ -202,8 +204,9 @@ return [
 
         // Sessions in eigener DB (Standard 2): cache:clear leert nur die Cache-DB, nie Sessions
         // oder Queue-Auftraege (DB 0). Getrennter Host moeglich ueber REDIS_SESSION_HOST usw.
+        // Kein Rueckfall auf REDIS_URL: deren Datenbankpfad wuerde REDIS_SESSION_DB ueberschreiben.
         'session' => [
-            'url' => env('REDIS_SESSION_URL', env('REDIS_URL')),
+            'url' => env('REDIS_SESSION_URL'),
             'host' => env('REDIS_SESSION_HOST', env('REDIS_HOST', '127.0.0.1')),
             'username' => env('REDIS_SESSION_USERNAME', env('REDIS_USERNAME')),
             'password' => env('REDIS_SESSION_PASSWORD', env('REDIS_PASSWORD')),

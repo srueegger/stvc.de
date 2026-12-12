@@ -152,3 +152,9 @@ it('eager-loads series when importing', function () {
 
     expect($many)->toBe($few);
 });
+
+it('keeps comparison signs in the indexed text', function () {
+    $article = Article::factory()->published()->create(['lead' => '<p>a &lt; b und c &gt; d</p>', 'body' => 'x < y und z > w']);
+
+    expect($article->toSearchableArray()['text'])->toContain('a < b und c > d')->toContain('x < y und z > w');
+});

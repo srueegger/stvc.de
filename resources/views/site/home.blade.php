@@ -12,7 +12,7 @@
             @else
                 <article data-test="lead" class="flex flex-col gap-4">
                     <div class="aspect-video overflow-hidden rounded bg-raised [&_img]:h-full [&_img]:w-full [&_img]:object-cover">
-                        <x-media.cover :model="$lead" :label="$lead->type->label()" conversion="hero" sizes="(min-width: 760px) 48rem, 100vw" :eager="true" />
+                        <x-media.cover :model="$lead" :label="$lead->type->label()" :alt="$lead->title" conversion="hero" sizes="(min-width: 760px) 48rem, 100vw" :eager="true" />
                     </div>
                     <p class="m-0 font-display text-sm font-semibold tracking-widest text-kicker uppercase">{{ $lead->type->label() }}</p>
                     <h2 class="m-0 text-3xl leading-tight nav:text-4xl"><a href="{{ ContentUrl::for($lead) }}">{{ $lead->title }}</a></h2>

@@ -21,7 +21,11 @@ class PageForm
                     ->maxLength(255),
                 TextInput::make('slug')
                     ->label('Adresse')
-                    ->helperText('Kleinbuchstaben, Ziffern und Bindestriche; die Seite erscheint unter /adresse.')
+                    ->helperText(fn (?Page $record): string => $record?->isSystemPage()
+                        ? 'Systemseite: Die Adresse ist fest, die Seite kann nicht gelöscht werden.'
+                        : 'Kleinbuchstaben, Ziffern und Bindestriche; die Seite erscheint unter /adresse.')
+                    // Disabled fields are not saved, so a manipulated request cannot rename either.
+                    ->disabled(fn (?Page $record): bool => $record?->isSystemPage() ?? false)
                     ->required()
                     ->maxLength(100)
                     ->regex('/^[a-z0-9-]+$/')

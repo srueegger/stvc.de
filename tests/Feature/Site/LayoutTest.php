@@ -70,6 +70,40 @@ it('renders the other error pages', function (int $status, string $heading) {
     [503, 'Wartungsarbeiten'],
 ]);
 
+it('renders the 4xx fallback page in the site layout', function () {
+    config(['app.debug' => false]);
+
+    $this->get('/serien/raumschiff-voyager/charaktere/%FF')->assertStatus(400)
+        ->assertSee('<html lang="de">', false)
+        ->assertSee('Zum Inhalt springen')
+        ->assertSee('Fehler 400')
+        ->assertSee('Ungültige Anfrage')
+        ->assertSee('<meta name="robots" content="noindex">', false);
+
+    Route::get('/_weg', fn () => abort(410));
+    $this->get('/_weg')->assertStatus(410)
+        ->assertSee('Zum Inhalt springen')
+        ->assertSee('Fehler 410')
+        ->assertSee('Ungültige Anfrage');
+});
+
+it('renders the 5xx fallback page in the site layout without touching the database', function () {
+    config(['app.debug' => false]);
+    Route::get('/_gateway', fn () => abort(502));
+    $queries = 0;
+    DB::listen(function () use (&$queries) {
+        $queries++;
+    });
+
+    $this->get('/_gateway')->assertStatus(502)
+        ->assertSee('<html lang="de">', false)
+        ->assertSee('Zum Inhalt springen')
+        ->assertSee('Fehler 502')
+        ->assertSee('Ein Fehler ist aufgetreten');
+
+    expect($queries)->toBe(0);
+});
+
 it('marks the active navigation entry by path prefix', function () {
     // /serienguide leitet weiter (Altordner, Catch-all fuer Seiten); die 404-Seite unter einem Pfad darunter direkt rendern.
     Route::get('/serienguide/x', fn () => response()->view('errors.404', [], 404));
@@ -168,3 +202,17 @@ it('provides escaping helpers', function () {
 
     assertEscaped($this->get('/_escaped'));
 });
+
+it('names every search landmark uniquely (axe landmark-unique)', function (string $path, int $status) {
+    $html = $this->get($path)->assertStatus($status)->getContent();
+
+    preg_match_all('#<form\b[^>]*\brole="search"[^>]*>#', $html, $forms);
+    $labels = array_map(fn (string $form) => preg_match('#\baria-label="([^"]+)"#', $form, $m) ? $m[1] : null, $forms[0]);
+
+    expect($forms[0])->toHaveCount(2)
+        ->and($labels)->not->toContain(null)
+        ->and(array_unique($labels))->toHaveCount(count($labels));
+})->with([
+    '404-Seite' => ['/serien/gibt-es-nicht', 404],
+    'Suchseite' => ['/suche', 200],
+]);

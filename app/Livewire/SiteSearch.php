@@ -8,6 +8,7 @@ use App\Models\Character;
 use App\Models\Episode;
 use App\Routing\ContentUrl;
 use App\Search\GroupedSearch;
+use App\Search\SearchUnavailable;
 use App\View\Excerpt;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Url;
@@ -40,7 +41,15 @@ class SiteSearch extends Component
     {
         $term = GroupedSearch::normalize($this->q);
         $searchable = GroupedSearch::isSearchable($term);
-        $groups = $searchable ? $search->search($term) : [];
+        $unavailable = false;
+
+        try {
+            $groups = $searchable ? $search->search($term) : [];
+        } catch (SearchUnavailable) {
+            // Already logged; the page stays usable (200), only the results are missing.
+            $groups = [];
+            $unavailable = true;
+        }
 
         $labels = ['episode' => 'Episoden', 'article' => 'Magazin', 'character' => 'Charaktere', 'archive' => 'Archiv'];
         $sections = [];
@@ -61,6 +70,7 @@ class SiteSearch extends Component
         return view('livewire.site-search', [
             'term' => $term,
             'tooShort' => $term !== '' && ! $searchable,
+            'unavailable' => $unavailable,
             'sections' => $sections,
         ]);
     }

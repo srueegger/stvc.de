@@ -11,8 +11,7 @@ it('follows every redirect and reports the final status', function () {
 
     Redirect::factory()->create(['from_path' => '/voyager/episoden/veroeffentlicht.php', 'to_url' => ContentUrl::for($published)]);
     Redirect::factory()->create(['from_path' => '/voyager/episoden/entwurf.php', 'to_url' => ContentUrl::for($draft)]);
-    // Unbekannter Pfad unter einem Präfix der neuen Seite bleibt 404 (ein Segment wie
-    // "/gibt-es-nicht" ginge nach Ruling P26 per 302 auf die Startseite).
+    // Unbekannter Pfad unter einem Präfix der neuen Seite bleibt 404.
     Redirect::factory()->create(['from_path' => '/artikel/weg.php', 'to_url' => '/serien/gibt-es-nicht']);
 
     $report = storage_path('app/testing/redirect-check-'.uniqid().'.json');

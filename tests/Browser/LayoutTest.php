@@ -6,6 +6,14 @@ use Illuminate\Support\Facades\Route;
 
 it('is accessible in both themes', fn () => assertAccessible('/serien/gibt-es-nicht'));
 
+it('gives every search landmark of the 404 page a unique name', function (string $mode) {
+    $page = visit('/serien/gibt-es-nicht');
+    $page = $mode === 'dark' ? $page->inDarkMode() : $page->inLightMode();
+
+    // Stufe 2 schliesst "moderate" ein, z. B. axe landmark-unique.
+    $page->assertNoAccessibilityIssues(2);
+})->with(['light', 'dark']);
+
 it('loads no third-party resources', function () {
     $resources = visit('/serien/gibt-es-nicht')->script(<<<'JS'
         (() => {

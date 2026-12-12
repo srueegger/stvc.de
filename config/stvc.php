@@ -24,8 +24,12 @@ return [
         // Treffer gespeicherter Weiterleitungen zaehlen (hits, last_hit_at).
         'count_hits' => true,
         // Alt-Ordner (erstes Pfadsegment, klein) => neue Uebersicht fuer unbekannte Altpfade
-        // ohne gespeicherten Elternpfad (302). Alles uebrige ausserhalb der neuen Seite: Startseite.
+        // ohne gespeicherten Elternpfad (302). Nur diese Ordner und Pfade mit Altendung
+        // (RedirectResolver::LEGACY_EXTENSIONS) gelten als Altpfade; alles uebrige liefert 404.
+        // Liste: Wurzelordner der alten Webroot und Rewrite-Praefixe ihrer .htaccess, dazu
+        // Serienordner aelterer Fassungen (tng, ds9, classic, newssystem).
         'legacy_folders' => [
+            // Serien und Episodenfuehrer
             'voyager' => '/serien',
             'enterprise' => '/serien',
             'tng' => '/serien',
@@ -34,11 +38,34 @@ return [
             'serienguide' => '/serien',
             'episoden' => '/serien',
             'previews' => '/serien',
+            // Magazin
             'artikel' => '/magazin',
             'newssystem' => '/magazin',
             'aktuell' => '/magazin',
+            'news' => '/magazin/news',
+            // Archiv
             'dossiers' => '/archiv',
             'technikcenter' => '/archiv',
+            // Community-Bereiche (Forum, Profile, Chat, Bruecke, Banner, Blogs, Padds): vorerst
+            // Startseite, bis Phase 2 sie ersetzt bzw. 1d sie auf die archivierte Alt-Seite leitet.
+            'community' => '/',
+            'blogs' => '/',
+            'chat_insider' => '/',
+            'fremdeingriffe' => '/',
+            'diesunddas' => '/',
+            // Ohne Gegenstueck auf der neuen Seite: Startseite
+            'downloads' => '/',
+            'media' => '/',
+            'flashdateien' => '/',
+            'intern' => '/',
+            'redaktionssystem' => '/',
+            'rubrikstrukturen' => '/',
+            'serverfehler' => '/',
+            'cgi-bin' => '/',
+            'css' => '/',
+            'javascripts' => '/',
+            'stylesheets' => '/',
+            'voyagercenter.de' => '/',
         ],
     ],
 

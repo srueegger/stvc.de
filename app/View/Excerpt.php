@@ -2,7 +2,7 @@
 
 namespace App\View;
 
-use Illuminate\Support\Str;
+use App\Support\PlainText;
 
 /**
  * Short plain-text teaser from rich text or plain text.
@@ -10,8 +10,8 @@ use Illuminate\Support\Str;
 final class Excerpt
 {
     /**
-     * Strips markup (also entity-encoded markup), decodes entities, collapses
-     * whitespace and shortens at a word boundary with "…". Empty → null.
+     * Plain text (PlainText::from) shortened at a word boundary with "…"; the
+     * result including "…" never exceeds $limit characters. Empty → null.
      */
     public static function from(?string $htmlOrText, int $limit = 160): ?string
     {
@@ -19,10 +19,7 @@ final class Excerpt
             return null;
         }
 
-        $text = preg_replace('/<[^>]*>/', ' ', $htmlOrText) ?? '';
-        $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        $text = preg_replace('/<[^>]*>/', ' ', strip_tags($text)) ?? '';
-        $text = Str::squish($text);
+        $text = PlainText::from($htmlOrText);
 
         if ($text === '') {
             return null;
@@ -32,9 +29,12 @@ final class Excerpt
             return $text;
         }
 
-        $cut = mb_substr($text, 0, $limit + 1);
+        // One character is reserved for "…"; the character after the cut decides
+        // whether the last word is complete.
+        $available = max(1, $limit - 1);
+        $cut = mb_substr($text, 0, $available + 1);
         $space = mb_strrpos($cut, ' ');
-        $cut = $space === false || $space === 0 ? mb_substr($text, 0, $limit) : mb_substr($cut, 0, $space);
+        $cut = $space === false || $space === 0 ? mb_substr($text, 0, $available) : mb_substr($cut, 0, $space);
 
         return rtrim($cut, " \t\n\r\0\x0B,;:-–").'…';
     }

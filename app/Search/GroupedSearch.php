@@ -7,13 +7,16 @@ use App\Models\Article;
 use App\Models\Character;
 use App\Models\Episode;
 use App\Routing\ContentResolver;
+use Exception;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Site search over all public content types, grouped by type. Only the term
  * reaches the search engine (never filter syntax). Every hit is checked again
  * against the database, so a stale index can never expose unpublished content.
+ * An engine failure is logged and surfaces as SearchUnavailable.
  */
 class GroupedSearch
 {
@@ -47,6 +50,8 @@ class GroupedSearch
 
     /**
      * @return array{episode: Collection<int, Episode>, article: Collection<int, Article>, character: Collection<int, Character>, archive: Collection<int, ArchivePage>}
+     *
+     * @throws SearchUnavailable when the search engine fails
      */
     public function search(string $term, ?int $perType = null): array
     {
@@ -63,12 +68,18 @@ class GroupedSearch
 
         $limit = $perType ?? (int) config('stvc.search.per_type');
 
-        return [
-            'episode' => $this->hits(Episode::class, $term, $limit, ['series', 'season', 'media']),
-            'article' => $this->hits(Article::class, $term, $limit, ['media']),
-            'character' => $this->hits(Character::class, $term, $limit, ['series', 'media']),
-            'archive' => $this->hits(ArchivePage::class, $term, $limit, ['section']),
-        ];
+        try {
+            return [
+                'episode' => $this->hits(Episode::class, $term, $limit, ['series', 'season', 'media']),
+                'article' => $this->hits(Article::class, $term, $limit, ['media']),
+                'character' => $this->hits(Character::class, $term, $limit, ['series', 'media']),
+                'archive' => $this->hits(ArchivePage::class, $term, $limit, ['section']),
+            ];
+        } catch (Exception $e) {
+            Log::error('Suche nicht verfügbar: Die Suchmaschine hat einen Fehler gemeldet.', ['exception' => $e]);
+
+            throw new SearchUnavailable('Die Suche ist gerade nicht verfügbar.', previous: $e);
+        }
     }
 
     /**

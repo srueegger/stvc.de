@@ -14,7 +14,7 @@
 @endphp
 <article {{ $attributes->class('flex flex-col gap-3') }}>
     <div class="aspect-video overflow-hidden rounded bg-raised [&_img]:h-full [&_img]:w-full [&_img]:object-cover">
-        <x-media.cover :model="$article" :label="$kicker" sizes="(min-width: 760px) 24rem, 100vw" />
+        <x-media.cover :model="$article" :label="$kicker" :alt="$article->title" sizes="(min-width: 760px) 24rem, 100vw" />
     </div>
     <p class="m-0 font-display text-sm font-semibold tracking-widest text-kicker uppercase">{{ $kicker }}</p>
     <{{ $tag }} class="m-0 text-xl leading-snug"><a href="{{ ContentUrl::for($article) }}">{{ $article->title }}</a></{{ $tag }}>

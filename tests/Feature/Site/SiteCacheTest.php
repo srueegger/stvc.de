@@ -343,3 +343,23 @@ it('uses the redis session connection when configured', function () {
     $redisSession = siteCacheConfigWithEnv('database.php', ['REDIS_SESSION_DB' => '5']);
     expect((int) $redisSession['redis']['session']['database'])->toBe(5);
 });
+
+it('never takes the session redis url from REDIS_URL', function () {
+    // REDIS_URL mit Datenbankpfad (Queue-DB 0) darf die Sessions nicht in diese DB lenken.
+    $shared = siteCacheConfigWithEnv('database.php', ['REDIS_URL' => 'redis://redis.example:6379/0', 'REDIS_SESSION_URL' => null, 'REDIS_SESSION_DB' => null]);
+    expect($shared['redis']['session']['url'])->toBeNull()
+        ->and((int) $shared['redis']['session']['database'])->toBe(2);
+
+    $own = siteCacheConfigWithEnv('database.php', ['REDIS_URL' => 'redis://redis.example:6379/0', 'REDIS_SESSION_URL' => 'redis://sessions.example:6379/3']);
+    expect($own['redis']['session']['url'])->toBe('redis://sessions.example:6379/3');
+});
+
+it('never takes the cache redis url from REDIS_URL', function () {
+    // Sonst landet der Cache in der Queue-DB 0 und cache:clear leert Queue-Auftraege.
+    $shared = siteCacheConfigWithEnv('database.php', ['REDIS_URL' => 'redis://redis.example:6379/0', 'REDIS_CACHE_URL' => null, 'REDIS_CACHE_DB' => null]);
+    expect($shared['redis']['cache']['url'])->toBeNull()
+        ->and((int) $shared['redis']['cache']['database'])->toBe(1);
+
+    $own = siteCacheConfigWithEnv('database.php', ['REDIS_URL' => 'redis://redis.example:6379/0', 'REDIS_CACHE_URL' => 'redis://cache.example:6379/4']);
+    expect($own['redis']['cache']['url'])->toBe('redis://cache.example:6379/4');
+});

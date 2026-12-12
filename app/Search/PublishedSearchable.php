@@ -3,8 +3,8 @@
 namespace App\Search;
 
 use App\Publishing\PublicationStatus;
+use App\Support\PlainText;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Str;
 use Laravel\Scout\Searchable;
 
 /**
@@ -63,7 +63,7 @@ trait PublishedSearchable
     {
         $text = collect($this->searchTextParts())
             ->filter()
-            ->map(fn ($part) => self::plainText((string) $part))
+            ->map(fn ($part) => PlainText::from((string) $part))
             ->filter()
             ->implode(' ');
 
@@ -75,19 +75,5 @@ trait PublishedSearchable
             'series_slugs' => array_values($this->searchSeriesSlugs()),
             'published_at' => $this->published_at?->getTimestamp(),
         ];
-    }
-
-    /**
-     * Tags are replaced by spaces so adjacent paragraphs do not run together.
-     * Markup is stripped before and after entity decoding, so entity-encoded
-     * markup (&lt;b&gt;) does not end up as a literal tag either.
-     */
-    private static function plainText(string $html): string
-    {
-        $text = preg_replace('/<[^>]*>/', ' ', $html);
-        $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5);
-        $text = preg_replace('/<[^>]*>/', ' ', strip_tags($text));
-
-        return Str::squish($text);
     }
 }

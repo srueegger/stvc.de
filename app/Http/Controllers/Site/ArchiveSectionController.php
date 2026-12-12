@@ -19,7 +19,8 @@ class ArchiveSectionController
         $pages = $model->pages()->published()
             ->orderBy('sort')->orderBy('title')->orderBy('id')
             ->paginate(max(1, (int) config('stvc.per_page.archive')))
-            ->withQueryString();
+            ->withQueryString()
+            ->onEachSide(1);
 
         abort_if($pages->currentPage() > max(1, $pages->lastPage()), 404);
 

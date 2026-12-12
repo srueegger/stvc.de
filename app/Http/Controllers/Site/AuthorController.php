@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Site;
 
 use App\Models\Article;
 use App\Routing\ContentResolver;
+use App\Routing\ContentUrl;
 use App\View\Excerpt;
 use App\View\PageMeta;
 use Illuminate\Contracts\View\View;
@@ -22,7 +23,7 @@ class AuthorController
             ->whereHas('authors', fn ($q) => $q->whereKey($model->getKey()))
             ->with('media')
             ->reorder()->orderByDesc('published_at')->orderByDesc('id')
-            ->paginate($perPage)->withQueryString();
+            ->paginate($perPage)->withQueryString()->onEachSide(1);
 
         abort_if($articles->currentPage() > max(1, $articles->lastPage()), 404);
 
@@ -39,6 +40,7 @@ class AuthorController
                 index: $articles->currentPage() === 1,
                 breadcrumbs: [
                     ['label' => 'Startseite', 'url' => '/'],
+                    ['label' => 'Team', 'url' => ContentUrl::overview('team')],
                     ['label' => $name, 'url' => null],
                 ],
             ),
