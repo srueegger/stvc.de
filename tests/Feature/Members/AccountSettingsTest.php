@@ -7,6 +7,7 @@ use App\Livewire\Auth\Register;
 use App\Members\AnonymizeMember;
 use App\Members\Events\MemberAnonymized;
 use App\Members\Visibility;
+use App\Models\Award;
 use App\Models\User;
 use App\Notifications\ConfirmNewEmail;
 use App\Notifications\EmailChangeAttemptForExistingEmail;
@@ -598,4 +599,13 @@ it('reserves the nickname pattern of deleted accounts at registration', function
         ->set('password_confirmation', 'passwort-1234')
         ->call('register')
         ->assertHasErrors(['name']);
+});
+
+it('removes the awards of an anonymized member', function () {
+    $user = User::factory()->create();
+    $user->awards()->attach(Award::query()->create(['key' => 'anon_test', 'name' => 'Anon']));
+
+    app(AnonymizeMember::class)->handle($user);
+
+    expect($user->awards()->count())->toBe(0);
 });

@@ -69,6 +69,17 @@
             </section>
         @endif
 
+        @if ($profile['awards'] !== [])
+            <section class="flex flex-col gap-4" aria-labelledby="member-awards" data-test="member-awards">
+                <h2 id="member-awards" class="m-0 text-2xl">Awards</h2>
+                <ul class="m-0 flex list-none flex-wrap gap-3 p-0">
+                    @foreach ($profile['awards'] as $award)
+                        <li class="m-0"><img src="{{ $award['image'] }}" alt="{{ $award['name'] }}" title="{{ $award['name'] }}" loading="lazy" class="h-auto max-w-full rounded"></li>
+                    @endforeach
+                </ul>
+            </section>
+        @endif
+
         @stack('member-profile.sections')
     </article>
 </x-layouts.community>

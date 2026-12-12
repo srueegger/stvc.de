@@ -39,6 +39,7 @@ final class AnonymizeMember
             ])->save();
 
             $user->profile()->delete();
+            $user->awards()->detach();
             $user->setRelation('profile', null);
             // Files only after the commit: a rolled back anonymization (e.g. a failing
             // listener) must not leave media rows without their files.

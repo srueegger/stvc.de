@@ -5,6 +5,7 @@ namespace App\Import;
 use App\Import\Importers\ArchiveImporter;
 use App\Import\Importers\ArticleImporter;
 use App\Import\Importers\AuthorImporter;
+use App\Import\Importers\AwardImporter;
 use App\Import\Importers\CharacterImporter;
 use App\Import\Importers\CommentImporter;
 use App\Import\Importers\EpisodeImporter;
@@ -25,13 +26,14 @@ class ImporterRegistry
 {
     /** @var list<string> */
     public const ORDER = [
-        'members', 'authors', 'series', 'episodes', 'viewerships', 'characters', 'articles',
+        'members', 'awards', 'authors', 'series', 'episodes', 'viewerships', 'characters', 'articles',
         'reviews', 'archive', 'files', 'media', 'comments', 'redirects',
     ];
 
     /** @var array<string, class-string<Importer>> */
     private const MAP = [
         'members' => MemberImporter::class,
+        'awards' => AwardImporter::class,
         'authors' => AuthorImporter::class,
         'series' => SeriesImporter::class,
         'episodes' => EpisodeImporter::class,

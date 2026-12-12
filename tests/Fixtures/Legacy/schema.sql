@@ -491,6 +491,7 @@ CREATE TABLE IF NOT EXISTS `legacy_stvc_users` (
   `gewicht` mediumint(9) NOT NULL DEFAULT 0,
   `bmi` float NOT NULL DEFAULT 0,
   `bonuspunkte` int(11) NOT NULL DEFAULT 0,
+  `awards` varchar(200) DEFAULT NULL,
   `reset_token` varchar(64) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `nickname` (`nickname`)

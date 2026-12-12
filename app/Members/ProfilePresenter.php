@@ -36,6 +36,7 @@ final class ProfilePresenter
      *     motto: string|null,
      *     birthday: array{label: string, value: string}|null,
      *     location: string|null,
+     *     awards: list<array{name: string, image: string}>,
      * }
      */
     public static function for(User $owner, ?User $viewer): array
@@ -56,6 +57,7 @@ final class ProfilePresenter
             'motto' => null,
             'birthday' => null,
             'location' => null,
+            'awards' => [],
         ];
 
         // Unreclaimed legacy accounts show only nickname, rank and "member since".
@@ -65,6 +67,7 @@ final class ProfilePresenter
 
         $data['avatar'] = self::avatar($owner, 'profile');
         $data['last_seen'] = $owner->last_seen_at?->translatedFormat('F Y');
+        $data['awards'] = self::awards($owner);
 
         $profile = $owner->profile;
         if ($profile === null) {
@@ -117,6 +120,22 @@ final class ProfilePresenter
             $media->mime_type === 'image/gif' => $media->getUrl(),
             default => null,
         };
+    }
+
+    /** @return list<array{name: string, image: string}> awards with a graphic, in the member's order */
+    private static function awards(User $owner): array
+    {
+        $awards = [];
+
+        foreach ($owner->awards()->with('media')->get() as $award) {
+            $image = $award->getFirstMediaUrl('image');
+
+            if ($image !== '') {
+                $awards[] = ['name' => $award->name, 'image' => $image];
+            }
+        }
+
+        return $awards;
     }
 
     private static function memberSince(User $user): CarbonInterface

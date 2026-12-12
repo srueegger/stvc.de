@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -148,6 +149,12 @@ class User extends Authenticatable implements FilamentUser, HasMedia, LegacyMapp
     public function profile(): HasOne
     {
         return $this->hasOne(Profile::class);
+    }
+
+    /** @return BelongsToMany<Award, $this> */
+    public function awards(): BelongsToMany
+    {
+        return $this->belongsToMany(Award::class)->withPivot('position')->withTimestamps()->orderByPivot('position')->orderBy('awards.id');
     }
 
     public function registerMediaCollections(): void

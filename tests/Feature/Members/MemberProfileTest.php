@@ -3,6 +3,7 @@
 use App\Members\BirthdayDisplay;
 use App\Members\ProfilePresenter;
 use App\Members\Visibility;
+use App\Models\Award;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
@@ -347,4 +348,49 @@ it('redirects old profile addresses of unknown members to the member list', func
 
 it('leaves other old community addresses to the folder fallback', function () {
     $this->get('/community/frameset.stvc?feature=forum')->assertStatus(302)->assertRedirect('/');
+});
+
+/**
+ * Award mit winziger Grafik (erfunden).
+ */
+function memberProfileAward(string $key, string $name): Award
+{
+    $award = Award::query()->create(['key' => $key, 'name' => $name]);
+    $award->addMedia(UploadedFile::fake()->image("{$key}.jpg", 40, 40))->toMediaCollection('image');
+
+    return $award;
+}
+
+it('shows the awards of a member as images with the name as alt text', function () {
+    $member = memberProfileUser();
+    $member->awards()->attach([
+        memberProfileAward('mitglied_test', 'Mitglied des Monats')->getKey() => ['position' => 0],
+        memberProfileAward('sponsor_test', 'Sponsor')->getKey() => ['position' => 1],
+    ]);
+
+    $this->get('/mitglieder/Kirk')
+        ->assertOk()
+        ->assertSee('data-test="member-awards"', false)
+        ->assertSee('alt="Mitglied des Monats"', false)
+        ->assertSee('alt="Sponsor"', false)
+        ->assertSeeInOrder(['alt="Mitglied des Monats"', 'alt="Sponsor"'], false);
+});
+
+it('shows no awards section for a member without awards', function () {
+    memberProfileUser();
+
+    $this->get('/mitglieder/Kirk')
+        ->assertOk()
+        ->assertDontSee('data-test="member-awards"', false)
+        ->assertDontSeeText('Awards');
+});
+
+it('shows no awards of an unreclaimed legacy account', function () {
+    $member = User::factory()->legacyUnclaimed()->create(['name' => 'Altkonto']);
+    $member->awards()->attach(memberProfileAward('alt_test', 'Alt-Award')->getKey(), ['position' => 0]);
+
+    $this->get('/mitglieder/Altkonto')
+        ->assertOk()
+        ->assertDontSee('data-test="member-awards"', false)
+        ->assertDontSee('alt="Alt-Award"', false);
 });
