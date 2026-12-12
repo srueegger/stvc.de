@@ -123,3 +123,21 @@ it('does not run n+1 queries', function () {
         ArchiveSection::factory()->count(2)->create();
     });
 });
+
+it('uses caption or title as alt text of article images, never the rubric', function () {
+    $lead = Article::factory()->published(now()->subHour()->toDateTimeString())->create(['type' => ArticleType::News, 'title' => 'Aufmacher Titel']);
+    $lead->addMedia(UploadedFile::fake()->image('a.jpg', 1200, 600))->toMediaCollection('cover');
+    $card = Article::factory()->published(now()->subDay()->toDateTimeString())->create(['type' => ArticleType::News, 'title' => 'Kachel Titel']);
+    $card->addMedia(UploadedFile::fake()->image('b.jpg', 1200, 600))->withCustomProperties(['caption' => 'Die Brücke der Voyager'])->toMediaCollection('cover');
+    Article::factory()->published(now()->subDays(2)->toDateTimeString())->create(['type' => ArticleType::News, 'title' => 'Ohne Bild']);
+
+    $html = $this->get('/')->assertOk()->getContent();
+    preg_match_all('#<img[^>]*\balt="([^"]*)"#', $html, $alts);
+
+    expect($alts[1])->toContain('Aufmacher Titel')->toContain('Die Brücke der Voyager')
+        ->not->toContain('News')->not->toContain('Kachel Titel');
+
+    $magazine = $this->get('/magazin')->assertOk()->getContent();
+    preg_match_all('#<img[^>]*\balt="([^"]*)"#', $magazine, $magazineAlts);
+    expect($magazineAlts[1])->toContain('Aufmacher Titel')->not->toContain('News');
+});
