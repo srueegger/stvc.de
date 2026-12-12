@@ -116,8 +116,7 @@ class ResetPassword extends Component
         session()->regenerate();
         session()->flash('status', self::SUCCESS_MESSAGE);
 
-        // Startseite, bis es die Konto-Uebersicht gibt (Task 7: /konto).
-        $this->redirect('/');
+        $this->redirect(route('account.show', absolute: false));
     }
 
     /**

@@ -50,7 +50,7 @@
                 @if ($profileUrl)
                     <li><a href="{{ $profileUrl }}" class="user-menu-link" data-test="user-menu-profile">Mein Profil</a></li>
                 @endif
-                <li><a href="/konto" class="user-menu-link" data-test="user-menu-account">Konto</a></li>
+                <li><a href="{{ route('account.show', [], false) }}" class="user-menu-link" data-test="user-menu-account">Konto</a></li>
                 <li>
                     <form method="POST" action="{{ route('logout', [], false) }}">
                         @csrf
@@ -66,7 +66,7 @@
                 @if ($profileUrl)
                     <li><a href="{{ $profileUrl }}" class="site-nav-link">Mein Profil</a></li>
                 @endif
-                <li><a href="/konto" class="site-nav-link">Konto</a></li>
+                <li><a href="{{ route('account.show', [], false) }}" class="site-nav-link">Konto</a></li>
             </ul>
             <form method="POST" action="{{ route('logout', [], false) }}">
                 @csrf

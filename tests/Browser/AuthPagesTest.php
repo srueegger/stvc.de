@@ -133,8 +133,8 @@ it('reclaims a legacy account with the form and logs in', function () {
         ->type('#reset-password', 'neues-passwort-123')
         ->type('#reset-password-confirmation', 'neues-passwort-123')
         ->click('@reset-submit')
-        ->waitForText('Noch keine Artikel')
-        ->assertPathIs('/')
+        ->waitForText('Willkommen zurück')
+        ->assertPathIs('/konto')
         ->assertNoJavaScriptErrors();
 
     expect($user->fresh()->isClaimed())->toBeTrue();

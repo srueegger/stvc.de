@@ -5,11 +5,15 @@
 ])
 @php
     // Einträge aus config('stvc.community.nav'); "auth" => true nur für Angemeldete,
-    // "{profile}" steht für die Profil-Adresse des Angemeldeten.
+    // "{profile}" steht für die Profil-Adresse des Angemeldeten, "route" für eine benannte Route.
     $user = auth()->user();
     $items = collect(config('stvc.community.nav', []))
         ->filter(fn (array $item): bool => ! ($item['auth'] ?? false) || $user !== null)
         ->map(function (array $item) use ($user): ?array {
+            if (isset($item['route'])) {
+                return [...$item, 'url' => route($item['route'], [], false)];
+            }
+
             if ($item['url'] === '{profile}') {
                 $url = $user?->profileUrl();
 

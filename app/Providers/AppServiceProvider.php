@@ -4,7 +4,11 @@ namespace App\Providers;
 
 use App\Observers\ContentCacheObserver;
 use App\Routing\ContentResolver;
+use Illuminate\Auth\EloquentUserProvider;
+use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
@@ -25,6 +29,14 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Paginator::defaultView('pagination.site');
+
+        // Benutzer-Provider ohne anonymisierte Konten (config/auth.php): AnonymizeMember leert das
+        // Passwort, und AuthenticateSession ueberspringt Konten ohne Passwort. Erst hier enden
+        // deshalb alle Sessions eines geloeschten Kontos, auch mit Redis als Session-Treiber.
+        Auth::provider('members', function (Application $app, array $config): EloquentUserProvider {
+            return (new EloquentUserProvider($app['hash'], $config['model']))
+                ->withQuery(fn (Builder $query) => $query->whereNull('anonymized_at'));
+        });
 
         // Seiten-Cache: jede Aenderung an oeffentlichen Inhalten (und deren Medien) erhoeht die Inhaltsversion.
         foreach ([...ContentCacheObserver::MODELS, Media::class] as $model) {

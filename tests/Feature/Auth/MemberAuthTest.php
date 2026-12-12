@@ -391,7 +391,7 @@ function memberAuthVerifyUrl(User $user, ?string $hash = null, int $minutes = 60
 it('verifies the email with the signed link and logs in without a session', function () {
     $user = User::factory()->unverified()->create();
 
-    $this->get(memberAuthVerifyUrl($user))->assertRedirect('/');
+    $this->get(memberAuthVerifyUrl($user))->assertRedirect('/konto');
 
     expect($user->fresh()->hasVerifiedEmail())->toBeTrue();
     $this->assertAuthenticatedAs($user);
@@ -439,7 +439,7 @@ it('logs in only on the first confirmation (P9)', function () {
     $user = User::factory()->unverified()->create();
     $url = memberAuthVerifyUrl($user);
 
-    $this->get($url)->assertRedirect('/');
+    $this->get($url)->assertRedirect('/konto');
     $this->assertAuthenticatedAs($user);
 
     Auth::logout();

@@ -66,8 +66,7 @@ class VerifyEmailController
         Auth::login($user);
         $request->session()->regenerate();
 
-        // Startseite, bis es die Konto-Uebersicht gibt (Task 7).
-        return redirect('/')->with('status', 'Danke, deine E-Mail-Adresse ist bestätigt.');
+        return redirect()->route('account.show')->with('status', 'Danke, deine E-Mail-Adresse ist bestätigt.');
     }
 
     public function send(Request $request): RedirectResponse

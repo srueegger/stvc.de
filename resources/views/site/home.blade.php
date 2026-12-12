@@ -57,7 +57,7 @@
                         <p class="m-0 text-muted">{{ Excerpt::from($community->body, 240) }}</p>
                         <p class="m-0"><a href="{{ ContentUrl::for($community) }}">Mehr zur Community</a></p>
                         @auth
-                            <p class="m-0"><a data-test="community-profile" class="font-semibold" href="{{ auth()->user()->profileUrl() ?? '/konto' }}">Zu deinem Profil</a></p>
+                            <p class="m-0"><a data-test="community-profile" class="font-semibold" href="{{ auth()->user()->profileUrl() ?? route('account.show', [], false) }}">Zu deinem Profil</a></p>
                         @else
                             <p class="m-0 flex flex-wrap gap-x-4 gap-y-1 font-semibold">
                                 <a data-test="community-register" href="{{ route('register', [], false) }}">Registrieren</a>

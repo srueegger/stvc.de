@@ -62,8 +62,10 @@ return [
     */
 
     'providers' => [
+        // Wie "eloquent", aber ohne anonymisierte Konten (AppServiceProvider): Ein geloeschtes
+        // Konto beendet so jede Session und jedes Remember-Cookie, unabhaengig vom Session-Treiber.
         'users' => [
-            'driver' => 'eloquent',
+            'driver' => 'members',
             'model' => env('AUTH_MODEL', User::class),
         ],
 

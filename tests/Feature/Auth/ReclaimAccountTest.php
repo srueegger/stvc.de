@@ -168,7 +168,7 @@ it('claims a legacy account with the token, logs in and keeps pending roles', fu
         ->set('password_confirmation', 'neues-passwort-123')
         ->call('resetPassword')
         ->assertHasNoErrors()
-        ->assertRedirect('/');
+        ->assertRedirect('/konto');
 
     $user->refresh();
 
@@ -213,7 +213,7 @@ it('accepts a reclaim token after 6 days', function () {
         ->set('password', 'neues-passwort-123')
         ->set('password_confirmation', 'neues-passwort-123')
         ->call('resetPassword')
-        ->assertRedirect('/');
+        ->assertRedirect('/konto');
 
     expect($user->fresh()->isClaimed())->toBeTrue();
 });
@@ -228,7 +228,7 @@ it('resets the password of a regular account within 60 minutes', function () {
         ->set('password', 'neues-passwort-123')
         ->set('password_confirmation', 'neues-passwort-123')
         ->call('resetPassword')
-        ->assertRedirect('/');
+        ->assertRedirect('/konto');
 
     expect(Hash::check('neues-passwort-123', $user->fresh()->password))->toBeTrue()
         ->and(Auth::id())->toBe($user->id);

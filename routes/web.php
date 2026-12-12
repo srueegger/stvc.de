@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Account\AccountController;
 use App\Http\Controllers\Auth\LogoutController;
 use App\Http\Controllers\Auth\VerifyEmailController;
 use App\Http\Controllers\Preview\ArticlePreviewController;
@@ -23,6 +24,8 @@ use App\Http\Controllers\Site\SeriesGalleryController;
 use App\Http\Controllers\Site\SeriesIndexController;
 use App\Http\Controllers\Site\SitemapController;
 use App\Http\Controllers\Site\TeamController;
+use App\Livewire\Account\AccountSettings;
+use App\Livewire\Account\ProfileSettings;
 use App\Livewire\Auth\Login;
 use App\Livewire\Auth\Register;
 use App\Livewire\Auth\RequestReset;
@@ -104,6 +107,16 @@ Route::get('/email-bestaetigen/{id}/{hash}', [VerifyEmailController::class, 'ver
 Route::post('/email-bestaetigen/senden', [VerifyEmailController::class, 'send'])
     ->middleware('throttle:6,1')
     ->name('verification.send');
+
+// Eigenes Konto: Uebersicht, Profil bearbeiten, Einstellungen (E-Mail, Passwort, Konto loeschen).
+Route::middleware('member')->prefix('konto')->group(function () {
+    Route::get('/', [AccountController::class, 'show'])->name('account.show');
+    Route::get('/profil', ProfileSettings::class)->name('account.profile');
+    Route::get('/einstellungen', AccountSettings::class)->name('account.settings');
+    Route::get('/email-bestaetigen', [AccountController::class, 'confirmEmail'])
+        ->middleware('throttle:6,1')
+        ->name('account.email.confirm');
+});
 
 // Mitgliederliste und Profile (oeffentlich). Der Nickname steht rawurlencoded im Pfad und darf
 // jedes Zeichen enthalten (auch "/" aus Altdaten); spaetere Unterseiten eines Profils muessen

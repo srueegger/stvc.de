@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Auth;
 
+use App\Members\AnonymizeMember;
 use App\Members\InvisibleCharacters;
 use App\Models\User;
 use App\Notifications\RegistrationAttemptForExistingEmail;
@@ -136,7 +137,7 @@ class Register extends Component
     protected function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'min:3', 'max:30', 'regex:/^[\pL\pN ._-]+$/u', 'regex:/\pL/u', 'not_regex:'.InvisibleCharacters::PATTERN, Rule::unique('users', 'name')],
+            'name' => ['required', 'string', 'min:3', 'max:30', 'regex:/^[\pL\pN ._-]+$/u', 'regex:/\pL/u', 'not_regex:'.InvisibleCharacters::PATTERN, 'not_regex:'.AnonymizeMember::NAME_PATTERN, Rule::unique('users', 'name')],
             'email' => ['required', 'string', 'email', 'max:255'],
             'password' => ['required', 'string', 'min:10', 'max:255', 'confirmed'],
         ];
