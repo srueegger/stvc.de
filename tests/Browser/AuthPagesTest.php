@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use Illuminate\Support\Facades\URL;
 
 it('is accessible', function (string $path) {
     assertAccessible($path);
@@ -8,6 +9,12 @@ it('is accessible', function (string $path) {
 
 it('shows an invalid confirmation link accessibly with the resend form', function () {
     assertAccessible('/email-bestaetigen/1/'.sha1('x'));
+});
+
+it('shows the already-confirmed hint of a reused link accessibly', function () {
+    $user = User::factory()->create();
+
+    assertAccessible(URL::temporarySignedRoute('verification.verify', now()->addHour(), ['id' => $user->id, 'hash' => sha1($user->email)]));
 });
 
 it('shows the verification notice accessibly to an unverified member', function () {

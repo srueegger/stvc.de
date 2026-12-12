@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Notifications\VerifyMemberEmail;
 use App\Support\HasLegacyId;
 use App\Support\LegacyMapped;
 use Database\Factories\UserFactory;
@@ -87,6 +88,14 @@ class User extends Authenticatable implements FilamentUser, HasMedia, LegacyMapp
         }
 
         return '/mitglieder/'.rawurlencode($this->name);
+    }
+
+    /**
+     * German, queued verification mail (no timing difference between known and new addresses).
+     */
+    public function sendEmailVerificationNotification(): void
+    {
+        $this->notify(new VerifyMemberEmail);
     }
 
     /** @return HasOne<Profile, $this> */

@@ -12,7 +12,10 @@
             <p class="m-0 rounded border border-accent bg-accent-soft p-4 font-semibold text-text" role="status" data-test="status">{{ session('status') }}</p>
         @endif
 
-        @if ($user?->hasVerifiedEmail())
+        @if (filled($info))
+            <p class="m-0 rounded border border-line bg-raised p-4 text-lg" role="status" data-test="info">{{ $info }}</p>
+            <p class="m-0 font-semibold"><a href="{{ $user === null ? route('login') : url('/') }}">{{ $user === null ? 'Zur Anmeldung' : 'Zur Startseite' }}</a></p>
+        @elseif ($user?->hasVerifiedEmail())
             <p class="m-0 text-lg text-text3">Deine E-Mail-Adresse ist bestätigt. Viel Spass in der Community!</p>
             <p class="m-0 font-semibold"><a href="{{ url('/') }}">Zur Startseite</a></p>
         @elseif ($user !== null)

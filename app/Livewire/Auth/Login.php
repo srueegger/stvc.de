@@ -2,14 +2,15 @@
 
 namespace App\Livewire\Auth;
 
+use App\Members\InvisibleCharacters;
 use App\View\PageMeta;
 use Illuminate\Auth\Events\Lockout;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 
@@ -42,40 +43,49 @@ class Login extends Component
             ['identifier.required' => 'Bitte gib deinen Nickname oder deine E-Mail-Adresse ein.', 'password.required' => 'Bitte gib dein Passwort ein.', '*.max' => self::FAILED_MESSAGE],
         );
 
-        $key = $this->throttleKey();
+        $ip = (string) request()->ip();
+        $identifier = trim($this->identifier);
 
-        if (RateLimiter::tooManyAttempts($key, self::MAX_ATTEMPTS)) {
-            event(new Lockout(request()));
+        // Invisible characters are never part of a valid identifier: same generic failure.
+        $candidate = InvisibleCharacters::contains($identifier) ? null : $this->candidate($identifier);
 
-            throw ValidationException::withMessages([
-                'identifier' => 'Zu viele Anmeldeversuche. Bitte versuche es in '.RateLimiter::availableIn($key).' Sekunden erneut.',
-            ]);
+        // Per identifier and IP; a found account also counts on its own key, so spelling
+        // variants of the same identifier never get fresh attempts.
+        $keys = ['member-login:'.InvisibleCharacters::throttleKey($identifier).'|'.$ip];
+        if ($candidate !== null) {
+            $keys[] = 'member-login-user:'.$candidate->getAuthIdentifier().'|'.$ip;
         }
 
-        $identifier = trim($this->identifier);
-        $credentials = [
-            fn (Builder $query) => $query->whereNull('anonymized_at')
-                ->where(fn (Builder $q) => $q->where('email', $identifier)->orWhere('name', $identifier)),
-            'password' => $this->password,
-        ];
+        foreach ($keys as $key) {
+            if (RateLimiter::tooManyAttempts($key, self::MAX_ATTEMPTS)) {
+                event(new Lockout(request()));
 
-        $candidate = Auth::getProvider()->retrieveByCredentials($credentials);
+                throw ValidationException::withMessages([
+                    'identifier' => 'Zu viele Anmeldeversuche. Bitte versuche es in '.RateLimiter::availableIn($key).' Sekunden erneut.',
+                ]);
+            }
+        }
 
         // Legacy accounts have no password (null), despite the contract's string type.
         $hasPassword = $candidate !== null && filled($candidate->getAuthPassword());
 
         if (! $hasPassword) {
+            // Ruling P8: same bcrypt time as a real check.
             Hash::check($this->password, self::DUMMY_HASH);
         }
 
-        if (! $hasPassword || ! Auth::attempt($credentials, $this->remember)) {
-            RateLimiter::hit($key, 60);
+        if (! $hasPassword || ! Auth::attempt($this->credentials($identifier), $this->remember)) {
+            foreach ($keys as $key) {
+                RateLimiter::hit($key, 60);
+            }
             $this->reset('password');
 
             throw ValidationException::withMessages(['identifier' => self::FAILED_MESSAGE]);
         }
 
-        RateLimiter::clear($key);
+        foreach ($keys as $key) {
+            RateLimiter::clear($key);
+        }
         session()->regenerate();
 
         $user = Auth::user();
@@ -84,9 +94,21 @@ class Login extends Component
         $this->redirectIntended('/');
     }
 
-    private function throttleKey(): string
+    private function candidate(string $identifier): ?Authenticatable
     {
-        return 'member-login:'.Str::transliterate(Str::lower(trim($this->identifier))).'|'.request()->ip();
+        return Auth::getProvider()->retrieveByCredentials($this->credentials($identifier));
+    }
+
+    /**
+     * @return array<int|string, mixed>
+     */
+    private function credentials(string $identifier): array
+    {
+        return [
+            fn (Builder $query) => $query->whereNull('anonymized_at')
+                ->where(fn (Builder $q) => $q->where('email', $identifier)->orWhere('name', $identifier)),
+            'password' => $this->password,
+        ];
     }
 
     public function render(): View

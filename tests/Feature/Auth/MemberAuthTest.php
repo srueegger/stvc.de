@@ -6,13 +6,15 @@ use App\Livewire\Auth\Register;
 use App\Models\Page;
 use App\Models\User;
 use App\Notifications\RegistrationAttemptForExistingEmail;
+use App\Notifications\VerifyMemberEmail;
 use App\Routing\RedirectResolver;
-use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\URL;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Features\SupportTesting\Testable;
 
 use function Pest\Livewire\livewire;
@@ -119,6 +121,49 @@ it('checks a dummy hash when there is no password to compare (equal timing)', fu
     Hash::shouldHaveReceived('check')->once()->with('irgendwas', Login::DUMMY_HASH);
 })->with(['unknown identifier' => 'niemand@example.test', 'legacy account without password' => 'Altmitglied']);
 
+it('rejects identifiers with invisible characters with the generic message', function () {
+    User::factory()->create(['name' => 'Kirk']);
+
+    livewire(Login::class)
+        ->set('identifier', "Kirk\u{200B}")
+        ->set('password', 'password')
+        ->call('login')
+        ->assertHasErrors(['identifier'])
+        ->assertSee('Nickname/E-Mail oder Passwort falsch');
+
+    $this->assertGuest();
+});
+
+it('counts zero-width variants on the same login limit', function (string $variant) {
+    User::factory()->create(['name' => 'Kirk']);
+
+    foreach (range(1, 5) as $attempt) {
+        livewire(Login::class)->set('identifier', $attempt % 2 ? 'Kirk' : $variant)->set('password', 'falsch')->call('login')
+            ->assertSee('Nickname/E-Mail oder Passwort falsch');
+    }
+
+    foreach ([$variant, 'kirk'] as $identifier) {
+        livewire(Login::class)
+            ->set('identifier', $identifier)
+            ->set('password', 'password')
+            ->call('login')
+            ->assertSee('Zu viele Anmeldeversuche');
+    }
+
+    $this->assertGuest();
+})->with(['trailing' => "Kirk\u{200B}", 'inside' => "Ki\u{200B}rk", 'bom' => "\u{FEFF}Kirk"]);
+
+it('counts spelling variants of a found account on its own key', function () {
+    User::factory()->create(['name' => 'Kirk', 'email' => 'kirk@example.test']);
+
+    foreach (['Kirk', 'kirk@example.test', 'KIRK', 'Kirk@Example.test', 'kIrK'] as $identifier) {
+        livewire(Login::class)->set('identifier', $identifier)->set('password', 'falsch')->call('login');
+    }
+
+    livewire(Login::class)->set('identifier', 'KIRK@EXAMPLE.TEST')->set('password', 'password')->call('login')
+        ->assertSee('Zu viele Anmeldeversuche');
+});
+
 it('always shows the reclaim hint on the login page', function () {
     $this->get('/anmelden')
         ->assertOk()
@@ -185,7 +230,7 @@ it('registers a member, sends the verification mail and redirects to the notice'
         ->and($user->profile)->not->toBeNull()
         ->and(session('status'))->toBe(Register::SUCCESS_MESSAGE);
 
-    Notification::assertSentTo($user, VerifyEmail::class);
+    Notification::assertSentTo($user, VerifyMemberEmail::class);
     $this->assertGuest();
 });
 
@@ -207,7 +252,7 @@ it('validates the nickname format', function (string $name) {
     memberAuthRegister(['name' => $name])->assertHasErrors(['name']);
 
     expect(User::count())->toBe(0);
-})->with(['too short' => 'ab', 'too long' => str_repeat('a', 31), 'digits only' => '12345', 'forbidden char' => 'Kirk<3', 'at sign' => 'kirk@home']);
+})->with(['too short' => 'ab', 'too long' => str_repeat('a', 31), 'digits only' => '12345', 'forbidden char' => 'Kirk<3', 'at sign' => 'kirk@home', 'zero width space' => "Kirk\u{200B}x", 'hangul filler' => "Kirk\u{3164}x", 'soft hyphen' => "Ki\u{00AD}rk"]);
 
 it('accepts umlauts, digits, spaces and . - _ in nicknames', function () {
     Notification::fake();
@@ -243,7 +288,7 @@ it('answers a known email exactly like a new one and notifies the owner', functi
     $this->assertGuest();
 
     Notification::assertSentTo($owner, RegistrationAttemptForExistingEmail::class);
-    Notification::assertNotSentTo($owner, VerifyEmail::class);
+    Notification::assertNotSentTo($owner, VerifyMemberEmail::class);
 
     session()->flush();
     memberAuthRegister(['name' => 'Ganz Neu', 'email' => 'unbekannt@example.test'])
@@ -290,19 +335,23 @@ it('creates no account when the form is submitted too fast', function () {
 it('rejects a tampered form timestamp', function () {
     Notification::fake();
 
-    $component = livewire(Register::class);
-    $this->travel(5)->seconds();
-
-    // Livewire's snapshot checksum already blocks changes from the browser; the token itself must still be signed.
-    $component->set('startedAt', (string) now()->subMinute()->getTimestamp())
-        ->set('name', 'Neues Mitglied')
-        ->set('email', 'neu@example.test')
-        ->set('password', 'geheim-genug-123')
-        ->set('password_confirmation', 'geheim-genug-123')
-        ->call('register')
-        ->assertHasErrors(['form']);
+    // #[Locked]: the client cannot replace the token (e.g. with another encrypted value of the app).
+    expect(fn () => livewire(Register::class)->set('startedAt', 'x'))
+        ->toThrow(CannotUpdateLockedPropertyException::class);
 
     expect(User::count())->toBe(0);
+});
+
+it('rejects a form token older than two hours and accepts the renewed one', function () {
+    Notification::fake();
+
+    $component = memberAuthRegister(wait: Register::MAX_FORM_AGE_SECONDS + 1)->assertHasErrors(['form']);
+    expect(User::count())->toBe(0);
+
+    $this->travel(4)->seconds();
+    $component->call('register')->assertHasNoErrors()->assertRedirect('/email-bestaetigen');
+
+    expect(User::count())->toBe(1);
 });
 
 it('throttles the fourth registration per hour and IP', function () {
@@ -329,7 +378,7 @@ it('serves the registration page with noindex', function () {
 // --- E-Mail bestaetigen ------------------------------------------------------
 
 /**
- * Signed verification link as the VerifyEmail notification builds it.
+ * Signed verification link as the VerifyMemberEmail notification builds it.
  */
 function memberAuthVerifyUrl(User $user, ?string $hash = null, int $minutes = 60): string
 {
@@ -377,6 +426,47 @@ it('rejects a signed link of a manipulated id', function () {
         ->and($other->fresh()->hasVerifiedEmail())->toBeFalse();
 });
 
+it('does not log in or verify an unreclaimed legacy account with a valid link', function () {
+    $legacy = User::factory()->legacyUnclaimed()->create(['email' => 'alt@example.test']);
+
+    $this->get(memberAuthVerifyUrl($legacy))->assertForbidden()->assertSee(VerifyEmailController::INVALID_LINK_MESSAGE);
+
+    expect($legacy->fresh()->email_verified_at)->toBeNull();
+    $this->assertGuest();
+});
+
+it('logs in only on the first confirmation (P9)', function () {
+    $user = User::factory()->unverified()->create();
+    $url = memberAuthVerifyUrl($user);
+
+    $this->get($url)->assertRedirect('/');
+    $this->assertAuthenticatedAs($user);
+
+    Auth::logout();
+    $this->get($url)->assertOk()
+        ->assertSee(VerifyEmailController::ALREADY_VERIFIED_MESSAGE)
+        ->assertSee('href="'.route('login').'"', false);
+    $this->assertGuest();
+});
+
+it('sends no verification mail to legacy, passwordless or anonymized accounts', function () {
+    Notification::fake();
+    $legacy = User::factory()->legacyUnclaimed()->create(['email' => 'alt@example.test']);
+    $passwordless = User::factory()->unverified()->create(['email' => 'ohne@example.test', 'password' => null]);
+    $anonymized = User::factory()->unverified()->anonymized()->create(['email' => 'weg@example.test']);
+
+    foreach (['alt@example.test', 'ohne@example.test', 'weg@example.test'] as $email) {
+        $this->from('/email-bestaetigen')->post('/email-bestaetigen/senden', ['email' => $email])
+            ->assertRedirect('/email-bestaetigen')
+            ->assertSessionHas('status', VerifyEmailController::RESEND_MESSAGE);
+    }
+
+    $this->actingAs($passwordless)->post('/email-bestaetigen/senden')->assertRedirect();
+
+    Notification::assertNothingSent();
+    expect([$legacy, $passwordless, $anonymized])->each->not->toBeNull();
+});
+
 it('resends the verification mail to a signed-in unverified account with the button', function () {
     Notification::fake();
     $user = User::factory()->unverified()->create();
@@ -386,7 +476,7 @@ it('resends the verification mail to a signed-in unverified account with the but
         ->assertDontSee('name="email"', false);
     $this->actingAs($user)->post('/email-bestaetigen/senden')->assertRedirect();
 
-    Notification::assertSentTo($user, VerifyEmail::class);
+    Notification::assertSentTo($user, VerifyMemberEmail::class);
 });
 
 it('resends for guests with a generic answer, only to existing unverified accounts', function () {
@@ -402,9 +492,9 @@ it('resends for guests with a generic answer, only to existing unverified accoun
     }
 
     expect(array_unique($answers))->toBe([VerifyEmailController::RESEND_MESSAGE]);
-    Notification::assertSentTo($unverified, VerifyEmail::class);
-    Notification::assertSentToTimes($unverified, VerifyEmail::class, 1);
-    Notification::assertNotSentTo($verified, VerifyEmail::class);
+    Notification::assertSentTo($unverified, VerifyMemberEmail::class);
+    Notification::assertSentToTimes($unverified, VerifyMemberEmail::class, 1);
+    Notification::assertNotSentTo($verified, VerifyMemberEmail::class);
     $this->assertGuest();
 });
 
@@ -420,7 +510,7 @@ it('throttles guest resends to three per hour per email and IP', function () {
     $this->from('/email-bestaetigen')->post('/email-bestaetigen/senden', ['email' => 'offen@example.test'])
         ->assertSessionHasErrors('email');
 
-    Notification::assertSentToTimes($user, VerifyEmail::class, 3);
+    Notification::assertSentToTimes($user, VerifyMemberEmail::class, 3);
 });
 
 it('shows the verification notice with the resend form to guests', function () {
@@ -447,10 +537,15 @@ it('sends unverified members from member routes to the notice', function () {
 it('writes the verification mail in German', function () {
     $user = User::factory()->unverified()->create();
 
-    $mail = (new VerifyEmail)->toMail($user);
+    $mail = (new VerifyMemberEmail)->toMail($user);
 
     expect($mail->subject)->toBe('Bitte bestätige deine E-Mail-Adresse')
         ->and($mail->actionText)->toBe('E-Mail-Adresse bestätigen');
+});
+
+it('queues both registration mails, so both branches answer equally fast', function () {
+    expect(new VerifyMemberEmail)->toBeInstanceOf(ShouldQueue::class)
+        ->and(new RegistrationAttemptForExistingEmail)->toBeInstanceOf(ShouldQueue::class);
 });
 
 // --- Reservierte Pfade -------------------------------------------------------

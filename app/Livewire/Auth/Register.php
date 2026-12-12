@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Auth;
 
+use App\Members\InvisibleCharacters;
 use App\Models\User;
 use App\Notifications\RegistrationAttemptForExistingEmail;
 use App\View\PageMeta;
@@ -15,6 +16,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Normalizer;
 use Spatie\Permission\Models\Role;
@@ -45,12 +47,18 @@ class Register extends Component
     /** Honeypot: invisible for people, bots fill it. */
     public string $website = '';
 
-    /** Encrypted (and thereby signed) time the form was shown. */
+    /** Form tokens older than this are rejected (no reuse of an old token). */
+    public const MAX_FORM_AGE_SECONDS = 7200;
+
+    private const TOKEN_PREFIX = 'reg:';
+
+    /** Encrypted (and thereby signed) time the form was shown; locked against client updates. */
+    #[Locked]
     public string $startedAt = '';
 
     public function mount(): void
     {
-        $this->startedAt = Crypt::encryptString((string) now()->getTimestamp());
+        $this->startedAt = Crypt::encryptString(self::TOKEN_PREFIX.now()->getTimestamp());
     }
 
     public function register(): void
@@ -73,8 +81,11 @@ class Register extends Component
         }
 
         if (! $this->filledLongEnough()) {
+            // Fresh token: a second submit after the minimum time works, also for a form left open too long.
+            $this->mount();
+
             throw ValidationException::withMessages([
-                'form' => 'Das ging uns zu schnell. Bitte prüfe deine Angaben und sende das Formular noch einmal ab.',
+                'form' => 'Das ging uns zu schnell oder das Formular war zu lange offen. Bitte prüfe deine Angaben und sende es in ein paar Sekunden noch einmal ab.',
             ]);
         }
 
@@ -125,7 +136,7 @@ class Register extends Component
     protected function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'min:3', 'max:30', 'regex:/^[\pL\pN ._-]+$/u', 'regex:/\pL/u', Rule::unique('users', 'name')],
+            'name' => ['required', 'string', 'min:3', 'max:30', 'regex:/^[\pL\pN ._-]+$/u', 'regex:/\pL/u', 'not_regex:'.InvisibleCharacters::PATTERN, Rule::unique('users', 'name')],
             'email' => ['required', 'string', 'email', 'max:255'],
             'password' => ['required', 'string', 'min:10', 'max:255', 'confirmed'],
         ];
@@ -141,6 +152,7 @@ class Register extends Component
             'name.min' => 'Der Nickname muss 3 bis 30 Zeichen lang sein.',
             'name.max' => 'Der Nickname muss 3 bis 30 Zeichen lang sein.',
             'name.regex' => 'Erlaubt sind Buchstaben, Ziffern, Leerzeichen sowie - _ und . – mit mindestens einem Buchstaben.',
+            'name.not_regex' => 'Erlaubt sind Buchstaben, Ziffern, Leerzeichen sowie - _ und . – mit mindestens einem Buchstaben.',
             'name.unique' => self::NAME_TAKEN,
             'email.required' => 'Bitte gib deine E-Mail-Adresse ein.',
             'email.email' => 'Bitte gib eine gültige E-Mail-Adresse ein.',
@@ -155,12 +167,19 @@ class Register extends Component
     private function filledLongEnough(): bool
     {
         try {
-            $started = (int) Crypt::decryptString($this->startedAt);
+            $token = Crypt::decryptString($this->startedAt);
         } catch (DecryptException) {
             return false;
         }
 
-        return now()->getTimestamp() - $started >= self::MIN_SECONDS;
+        // Only our own token counts, not any other value the app encrypts (e.g. cookies).
+        if (! str_starts_with($token, self::TOKEN_PREFIX) || ! ctype_digit($digits = substr($token, strlen(self::TOKEN_PREFIX)))) {
+            return false;
+        }
+
+        $age = now()->getTimestamp() - (int) $digits;
+
+        return $age >= self::MIN_SECONDS && $age <= self::MAX_FORM_AGE_SECONDS;
     }
 
     private static function normalizeName(string $name): string

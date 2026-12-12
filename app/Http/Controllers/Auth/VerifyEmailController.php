@@ -23,7 +23,21 @@ class VerifyEmailController
 
     public const INVALID_LINK_MESSAGE = 'Dieser Bestätigungslink ist ungültig oder abgelaufen. Fordere unten einen neuen an.';
 
+    public const ALREADY_VERIFIED_MESSAGE = 'Deine E-Mail-Adresse ist bereits bestätigt. Melde dich einfach an.';
+
     public const MAX_RESENDS_PER_HOUR = 3;
+
+    /**
+     * Only accounts with their own password can be confirmed by mail. Unreclaimed
+     * legacy accounts take the reclaim path (Task 4), anonymized ones nothing.
+     */
+    public static function canVerify(User $user): bool
+    {
+        return ! $user->isLegacyUnclaimed()
+            && ! $user->isAnonymized()
+            && filled($user->email)
+            && filled($user->getAuthPassword());
+    }
 
     public function notice(Request $request): Response
     {
@@ -35,16 +49,19 @@ class VerifyEmailController
         $user = $request->hasValidSignature() ? User::query()->find($id) : null;
 
         if ($user === null
-            || $user->isAnonymized()
-            || blank($user->email)
-            || ! hash_equals(sha1($user->getEmailForVerification()), $hash)) {
-            return $this->page($request, self::INVALID_LINK_MESSAGE, 403);
+            || ! self::canVerify($user)
+            || ! hash_equals(sha1((string) $user->getEmailForVerification()), $hash)) {
+            return $this->page($request, error: self::INVALID_LINK_MESSAGE, status: 403);
         }
 
-        if (! $user->hasVerifiedEmail()) {
-            $user->markEmailAsVerified();
-            event(new Verified($user));
+        // Ruling P9: the link logs in only while it confirms the address for the first time,
+        // otherwise it would be a reusable login link.
+        if ($user->hasVerifiedEmail()) {
+            return $this->page($request, info: self::ALREADY_VERIFIED_MESSAGE);
         }
+
+        $user->markEmailAsVerified();
+        event(new Verified($user));
 
         Auth::login($user);
         $request->session()->regenerate();
@@ -59,7 +76,7 @@ class VerifyEmailController
 
         // Signed-in but unverified (e.g. team): just the button, no form.
         if ($user instanceof User) {
-            if (! $user->hasVerifiedEmail()) {
+            if (! $user->hasVerifiedEmail() && self::canVerify($user)) {
                 $user->sendEmailVerificationNotification();
             }
 
@@ -81,20 +98,22 @@ class VerifyEmailController
 
         RateLimiter::hit($key, 3600);
 
-        $owner = User::query()->where('email', $email)->whereNull('anonymized_at')->first();
+        $owner = User::query()->where('email', $email)->first();
 
-        if ($owner !== null && ! $owner->hasVerifiedEmail()) {
+        // Queued mail (VerifyMemberEmail): the answer time does not reveal the account.
+        if ($owner !== null && ! $owner->hasVerifiedEmail() && self::canVerify($owner)) {
             $owner->sendEmailVerificationNotification();
         }
 
         return back()->with('status', self::RESEND_MESSAGE);
     }
 
-    private function page(Request $request, ?string $error = null, int $status = 200): Response
+    private function page(Request $request, ?string $error = null, ?string $info = null, int $status = 200): Response
     {
         return response()->view('site.auth.verify-email', [
             'user' => $request->user(),
             'error' => $error,
+            'info' => $info,
             'meta' => new PageMeta(
                 title: 'E-Mail bestätigen',
                 description: 'Bestätige deine E-Mail-Adresse für die STVC-Community.',

@@ -3,15 +3,20 @@
 namespace App\Notifications;
 
 use App\Models\User;
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
 /**
  * Sent to the owner of an address someone tried to register again. The registration
  * page answers exactly as for a new address, so only the owner learns about it.
+ * Queued like VerifyMemberEmail, so both registration branches take the same time.
  */
-class RegistrationAttemptForExistingEmail extends Notification
+class RegistrationAttemptForExistingEmail extends Notification implements ShouldQueue
 {
+    use Queueable;
+
     /**
      * @return list<string>
      */
