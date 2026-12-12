@@ -139,6 +139,29 @@ it('maps the known legacy folders to overview pages', function () {
     $this->get('/serienguide/irgendwas.php')->assertStatus(302)->assertHeader('Location', url('/serien'));
 });
 
+it('keeps endless legacy links of the old site on a page (review F5)', function (string $path, string $target) {
+    $this->get($path)->assertStatus(302)->assertHeader('Location', url($target));
+})->with([
+    ['/community/forum/', '/'],
+    ['/Community/Forum', '/'],
+    ['/community/banner/xyz', '/'],
+    ['/downloads/desktoptools/', '/'],
+    ['/blogs/', '/'],
+    ['/diesunddas/', '/'],
+    ['/news/123.php', '/magazin/news'],
+]);
+
+it('sends every configured legacy folder to its overview', function () {
+    $folders = config('stvc.redirects.legacy_folders');
+
+    expect($folders)->toHaveKeys(['community', 'blogs', 'downloads', 'diesunddas', 'fremdeingriffe', 'chat_insider', 'media', 'news']);
+
+    foreach ($folders as $folder => $target) {
+        $this->get("/{$folder}/unbekannt")->assertStatus(302)->assertHeader('Location', url($target));
+        $this->get("/{$folder}/")->assertStatus(302)->assertHeader('Location', url($target));
+    }
+});
+
 it('lowercases new urls', function () {
     Route::get('/testseite/unterseite', fn () => 'ok'); // Seitenrouten entstehen erst ab Task 4
 
