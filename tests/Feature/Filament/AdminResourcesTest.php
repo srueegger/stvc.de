@@ -92,6 +92,52 @@ it('rejects a duplicate from_path after normalization', function () {
         ->assertHasFormErrors(['from_path']);
 });
 
+it('rejects a redirect whose target is its own source', function (string $from, string $to) {
+    actingAs(User::factory()->withRole('chefredaktion')->create());
+
+    livewire(CreateRedirect::class)
+        ->fillForm(['from_path' => $from, 'to_url' => $to, 'status_code' => 301])
+        ->call('create')
+        ->assertHasFormErrors(['to_url']);
+
+    expect(Redirect::count())->toBe(0);
+})->with([
+    ['/a', '/a'],
+    ['/Alt/Seite.php/', '/alt/seite.php'],
+    ['/a?b=2&c=1', '/A?c=1&b=2'],
+    ['/a', '/a#oben'],
+]);
+
+it('rejects a loop when editing a redirect', function () {
+    actingAs(User::factory()->withRole('chefredaktion')->create());
+    $redirect = Redirect::factory()->create(['from_path' => '/alt.php', 'to_url' => '/serien']);
+
+    livewire(EditRedirect::class, ['record' => $redirect->getRouteKey()])
+        ->fillForm(['to_url' => '/ALT.php'])
+        ->call('save')
+        ->assertHasFormErrors(['to_url']);
+
+    expect($redirect->fresh()->to_url)->toBe('/serien');
+});
+
+it('rejects a full url of this site that points back to the source', function () {
+    actingAs(User::factory()->withRole('chefredaktion')->create());
+
+    livewire(CreateRedirect::class)
+        ->fillForm(['from_path' => '/a', 'to_url' => url('/A/'), 'status_code' => 301])
+        ->call('create')
+        ->assertHasFormErrors(['to_url']);
+});
+
+it('allows a target on another host with the same path', function () {
+    actingAs(User::factory()->withRole('chefredaktion')->create());
+
+    livewire(CreateRedirect::class)
+        ->fillForm(['from_path' => '/forum', 'to_url' => 'https://alt.example.org/forum', 'status_code' => 301])
+        ->call('create')
+        ->assertHasNoFormErrors();
+});
+
 it('rejects redirect targets that are neither http(s) URLs nor absolute paths', function () {
     actingAs(User::factory()->withRole('chefredaktion')->create());
 
