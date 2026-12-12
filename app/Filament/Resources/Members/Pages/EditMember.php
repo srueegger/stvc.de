@@ -4,10 +4,12 @@ namespace App\Filament\Resources\Members\Pages;
 
 use App\Filament\Resources\Members\MemberActions;
 use App\Filament\Resources\Members\MemberResource;
+use App\Filament\Resources\Members\Schemas\MemberForm;
 use App\Models\User;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Spatie\Permission\Models\Role;
 
 class EditMember extends EditRecord
@@ -17,6 +19,19 @@ class EditMember extends EditRecord
     protected function getHeaderActions(): array
     {
         return MemberActions::all();
+    }
+
+    /**
+     * The select drops unknown values before validation; checking the raw state
+     * keeps a manipulated request from silently ending in syncRoles([]).
+     */
+    protected function beforeValidate(): void
+    {
+        $unknown = array_diff((array) ($this->data['role_names'] ?? []), array_keys(MemberForm::ROLES));
+
+        if ($unknown !== []) {
+            throw ValidationException::withMessages(['data.role_names' => 'Unbekannte Rolle.']);
+        }
     }
 
     protected function mutateFormDataBeforeFill(array $data): array
@@ -49,9 +64,8 @@ class EditMember extends EditRecord
                     DB::table('password_reset_tokens')->where('email', $oldEmail)->delete();
                 }
 
-                activity('members')->performedOn($record)->causedBy(auth()->user())
-                    ->withProperties(['from' => $oldEmail, 'to' => $data['email']])
-                    ->log('email-changed');
+                // No addresses in the log: it outlives the anonymization.
+                activity('members')->performedOn($record)->causedBy(auth()->user())->log('email-changed');
             }
 
             if ($roles !== null) {

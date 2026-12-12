@@ -27,7 +27,8 @@ it('forbids chefredaktion the member resource', function () {
 
 it('lets the admin change the email of an unreclaimed legacy account, unverified, and logs it', function () {
     actingAs(memberAdmin());
-    $legacy = User::factory()->legacyUnclaimed()->create();
+    $legacy = User::factory()->legacyUnclaimed()->create(['email' => 'alt-adresse@example.test']);
+    $oldEmail = 'alt-adresse@example.test';
 
     livewire(EditMember::class, ['record' => $legacy->getKey()])
         ->fillForm(['email' => 'Neu@Example.test'])
@@ -36,7 +37,8 @@ it('lets the admin change the email of an unreclaimed legacy account, unverified
 
     expect($legacy->fresh()->email)->toBe('neu@example.test')
         ->and($legacy->fresh()->email_verified_at)->toBeNull()
-        ->and(Activity::query()->where('log_name', 'members')->where('description', 'email-changed')->exists())->toBeTrue();
+        ->and(Activity::query()->where('log_name', 'members')->where('description', 'email-changed')->exists())->toBeTrue()
+        ->and(json_encode(Activity::query()->get()->toArray()))->not->toContain('neu@example.test')->not->toContain($oldEmail);
 });
 
 it('requires a unique email for a legacy account', function () {
@@ -57,6 +59,7 @@ it('does not change the email of a reclaimed account', function () {
 
     livewire(EditMember::class, ['record' => $claimed->getKey()])
         ->assertFormFieldIsDisabled('email')
+        ->fillForm(['email' => 'manipuliert@example.test'])
         ->call('save');
 
     expect($claimed->fresh()->email)->toBe($old);
@@ -199,4 +202,23 @@ it('lists anonymized accounts and filters by status and pending roles', function
         ->searchTable($new->email)
         ->assertCanSeeTableRecords([$new])
         ->assertCanNotSeeTableRecords([$open]);
+});
+
+it('forbids redakteure the member resource', function () {
+    actingAs(User::factory()->withRole('redakteur')->create());
+
+    $this->get(MemberResource::getUrl('index'))->assertForbidden();
+    $this->get(MemberResource::getUrl('edit', ['record' => User::factory()->legacyUnclaimed()->create()]))->assertForbidden();
+});
+
+it('keeps existing roles when only unknown role values are sent', function () {
+    actingAs(memberAdmin());
+    $member = User::factory()->withRole('redakteur')->create();
+
+    livewire(EditMember::class, ['record' => $member->getKey()])
+        ->fillForm(['role_names' => ['superuser']])
+        ->call('save')
+        ->assertHasFormErrors(['role_names']);
+
+    expect($member->fresh()->hasRole('redakteur'))->toBeTrue();
 });
