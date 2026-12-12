@@ -18,6 +18,10 @@ it('grants every team role access to the panel', function (string $role) {
     $this->actingAs(User::factory()->withRole($role)->create())->get('/admin')->assertOk();
 })->with(['admin', 'chefredaktion', 'redakteur']);
 
+it('forbids team roles on an unverified account (I1)', function () {
+    $this->actingAs(User::factory()->unverified()->withRole('redakteur')->create())->get('/admin')->assertForbidden();
+});
+
 it('forbids users with an unrelated role', function () {
     $user = User::factory()->create();
     $user->assignRole(Role::findOrCreate('gast', 'web'));

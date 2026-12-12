@@ -118,6 +118,25 @@ it('hides birthday and location with visibility members from guests, also in met
         ->assertSeeText('12. März 1980');
 });
 
+it('hides members-only fields from a signed-in but unverified account (I1)', function () {
+    $this->travelTo(Carbon::parse('2026-12-12 12:00'));
+    memberProfileUser(profile: [
+        'birthday' => '1980-03-12',
+        'birthday_visibility' => Visibility::Members,
+        'birthday_display' => BirthdayDisplay::Full,
+        'location' => 'Testhausen',
+        'location_visibility' => Visibility::Members,
+    ]);
+
+    $response = $this->actingAs(User::factory()->unverified()->create(['name' => 'Unbestaetigt']))
+        ->get('/mitglieder/Kirk')
+        ->assertOk();
+
+    foreach (['Testhausen', '1980', '12. März'] as $secret) {
+        expect($response->getContent())->not->toContain($secret);
+    }
+});
+
 it('shows the age instead of the date with birthday display age', function () {
     $this->travelTo(Carbon::parse('2026-12-12 12:00'));
     memberProfileUser(profile: [

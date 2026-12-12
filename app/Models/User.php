@@ -44,7 +44,18 @@ class User extends Authenticatable implements FilamentUser, HasMedia, LegacyMapp
 
     public function canAccessPanel(Panel $panel): bool
     {
-        return $this->isTeamMember();
+        // Ruling P1: team accounts are verified; a role on an unconfirmed account grants nothing.
+        return $this->isTeamMember() && $this->isVerifiedMember();
+    }
+
+    /**
+     * A member in every sense of the visibility levels and rights: confirmed address,
+     * not anonymized, not an unreclaimed legacy account. Unconfirmed accounts may sign
+     * in (P7) but count as guests everywhere else.
+     */
+    public function isVerifiedMember(): bool
+    {
+        return $this->hasVerifiedEmail() && ! $this->isAnonymized() && ! $this->isLegacyUnclaimed();
     }
 
     public function isTeamMember(): bool

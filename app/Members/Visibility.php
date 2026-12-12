@@ -10,7 +10,10 @@ enum Visibility: string
     case Members = 'members';
     case Public = 'public';
 
-    /** The owner always sees everything. */
+    /**
+     * The owner always sees everything; "members" means verified members only
+     * (User::isVerifiedMember), not every signed-in account.
+     */
     public function isVisibleTo(?User $viewer, User $owner): bool
     {
         if ($viewer !== null && $viewer->is($owner)) {
@@ -19,7 +22,7 @@ enum Visibility: string
 
         return match ($this) {
             self::Private => false,
-            self::Members => $viewer !== null,
+            self::Members => $viewer?->isVerifiedMember() ?? false,
             self::Public => true,
         };
     }

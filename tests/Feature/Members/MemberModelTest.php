@@ -38,6 +38,24 @@ it('resolves visibility for guests, members and the owner', function () {
         ->and(Visibility::Public->isVisibleTo(null, $owner))->toBeTrue();
 });
 
+it('treats only verified, active accounts as members for visibility (I1)', function () {
+    $owner = User::factory()->create();
+    $viewers = [
+        'unbestaetigt' => User::factory()->unverified()->create(),
+        'altkonto' => User::factory()->legacyUnclaimed()->create(),
+        'anonymisiert' => User::factory()->anonymized()->create(),
+    ];
+
+    foreach ($viewers as $label => $viewer) {
+        expect($viewer->isVerifiedMember())->toBeFalse($label)
+            ->and(Visibility::Members->isVisibleTo($viewer, $owner))->toBeFalse($label)
+            ->and(Visibility::Public->isVisibleTo($viewer, $owner))->toBeTrue($label);
+    }
+
+    expect(User::factory()->create()->isVerifiedMember())->toBeTrue()
+        ->and(User::factory()->claimed()->create()->isVerifiedMember())->toBeTrue();
+});
+
 it('models unclaimed legacy accounts', function () {
     $user = User::factory()->legacyUnclaimed()->create();
 
