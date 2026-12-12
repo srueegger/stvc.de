@@ -2,25 +2,35 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Support\HasLegacyId;
+use App\Support\LegacyMapped;
 use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Spatie\Image\Enums\Fit;
+use Spatie\MediaLibrary\HasMedia;
+use Spatie\MediaLibrary\InteractsWithMedia;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Spatie\Permission\Traits\HasRoles;
 
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'remember_token'])]
-class User extends Authenticatable implements FilamentUser
+class User extends Authenticatable implements FilamentUser, HasMedia, LegacyMapped, MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, HasRoles, Notifiable;
+    use HasFactory, HasLegacyId, HasRoles, InteractsWithMedia, Notifiable;
 
     public const TEAM_ROLES = ['admin', 'chefredaktion', 'redakteur'];
+
+    /** Community roles; every verified member has `mitglied`. */
+    public const MEMBER_ROLES = ['mitglied', 'moderator'];
 
     /** Roles with full editorial rights (publish, review, manage master data). */
     public const EDITOR_ROLES = ['admin', 'chefredaktion'];
@@ -40,6 +50,66 @@ class User extends Authenticatable implements FilamentUser
         return $this->hasAnyRole(self::EDITOR_ROLES);
     }
 
+    public const ANONYMIZED_NAME = 'Ehemaliges Mitglied';
+
+    public function isClaimed(): bool
+    {
+        return $this->claimed_at !== null;
+    }
+
+    /** An imported legacy account whose owner has not reclaimed it yet. */
+    public function isLegacyUnclaimed(): bool
+    {
+        return $this->claimed_at === null && $this->legacyIds()->exists();
+    }
+
+    public function isAnonymized(): bool
+    {
+        return $this->anonymized_at !== null;
+    }
+
+    public function displayName(): string
+    {
+        return $this->isAnonymized() ? self::ANONYMIZED_NAME : $this->name;
+    }
+
+    public function profileUrl(): ?string
+    {
+        if ($this->isAnonymized()) {
+            return null;
+        }
+
+        return '/mitglieder/'.rawurlencode($this->name);
+    }
+
+    /** @return HasOne<Profile, $this> */
+    public function profile(): HasOne
+    {
+        return $this->hasOne(Profile::class);
+    }
+
+    public function registerMediaCollections(): void
+    {
+        $this->addMediaCollection('avatar')
+            ->singleFile()
+            ->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/gif', 'image/webp']);
+    }
+
+    public function registerMediaConversions(?Media $media = null): void
+    {
+        // Animated GIF avatars are shown as original.
+        if ($media?->mime_type === 'image/gif') {
+            return;
+        }
+
+        foreach (['thumb' => 96, 'profile' => 256] as $name => $size) {
+            $this->addMediaConversion($name)
+                ->performOnCollections('avatar')
+                ->fit(Fit::Crop, $size, $size)
+                ->format('webp');
+        }
+    }
+
     /**
      * Get the attributes that should be cast.
      *
@@ -50,6 +120,12 @@ class User extends Authenticatable implements FilamentUser
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'claimed_at' => 'datetime',
+            'legacy_registered_at' => 'datetime',
+            'last_login_at' => 'datetime',
+            'last_seen_at' => 'datetime',
+            'anonymized_at' => 'datetime',
+            'pending_roles' => 'array',
         ];
     }
 }

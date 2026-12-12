@@ -53,4 +53,40 @@ class UserFactory extends Factory
             'email_verified_at' => null,
         ]);
     }
+
+    /**
+     * An imported legacy account that has not been reclaimed: no email, no password.
+     */
+    public function legacyUnclaimed(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'email' => null,
+            'email_verified_at' => null,
+            'password' => null,
+            'claimed_at' => null,
+            'legacy_registered_at' => now()->subYears(5),
+        ])->afterCreating(function (User $user) {
+            $user->assignLegacyId('stvcwebsite.mitglieder', fake()->unique()->numberBetween(1, 1_000_000));
+        });
+    }
+
+    /**
+     * A legacy account reclaimed by its owner.
+     */
+    public function claimed(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'claimed_at' => now(),
+            'legacy_registered_at' => now()->subYears(5),
+        ])->afterCreating(function (User $user) {
+            $user->assignLegacyId('stvcwebsite.mitglieder', fake()->unique()->numberBetween(1, 1_000_000));
+        });
+    }
+
+    public function anonymized(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'anonymized_at' => now(),
+        ]);
+    }
 }

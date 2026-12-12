@@ -13,5 +13,9 @@ class RoleSeeder extends Seeder
         foreach (User::TEAM_ROLES as $role) {
             Role::findOrCreate($role, 'web');
         }
+
+        foreach (User::MEMBER_ROLES as $role) {
+            Role::findOrCreate($role, 'web');
+        }
     }
 }

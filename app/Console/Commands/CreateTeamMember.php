@@ -47,6 +47,7 @@ class CreateTeamMember extends Command
         $user->name = $data['name'];
         $user->email = $data['email'];
         $user->password = Hash::make(Str::random(64));
+        $user->email_verified_at = now();
         $user->save();
 
         $user->assignRole(Role::findOrCreate($data['role'], 'web'));

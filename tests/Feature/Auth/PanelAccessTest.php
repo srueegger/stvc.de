@@ -37,12 +37,12 @@ it('serves the password reset request page', function () {
     $this->get('/admin/password-reset/request')->assertOk();
 });
 
-it('seeds the three roles idempotently', function () {
+it('seeds the team and member roles idempotently', function () {
     $this->seed(RoleSeeder::class);
     $this->seed(RoleSeeder::class);
 
     expect(Role::pluck('name')->sort()->values()->all())
-        ->toBe(['admin', 'chefredaktion', 'redakteur']);
+        ->toBe(['admin', 'chefredaktion', 'mitglied', 'moderator', 'redakteur']);
 });
 
 it('keeps nickname and roles out of mass assignment', function () {
