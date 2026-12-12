@@ -19,7 +19,7 @@ class SeriesGalleryController
 
         $images = $model->media()->where('collection_name', 'gallery')
             ->orderBy('order_column')->orderBy('id')
-            ->paginate($perPage)->withQueryString();
+            ->paginate($perPage)->withQueryString()->onEachSide(1);
 
         abort_if($images->currentPage() > max(1, $images->lastPage()), 404);
 

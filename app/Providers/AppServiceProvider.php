@@ -39,5 +39,8 @@ class AppServiceProvider extends ServiceProvider
                 URL::forceScheme('https');
             }
         }
+
+        // Seitenlinks der Pagination ebenso: paginate() nutzt sonst $request->url() mit dem Host-Header.
+        Paginator::currentPathResolver(fn (): string => url()->current());
     }
 }

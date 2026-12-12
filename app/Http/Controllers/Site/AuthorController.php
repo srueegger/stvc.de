@@ -22,7 +22,7 @@ class AuthorController
             ->whereHas('authors', fn ($q) => $q->whereKey($model->getKey()))
             ->with('media')
             ->reorder()->orderByDesc('published_at')->orderByDesc('id')
-            ->paginate($perPage)->withQueryString();
+            ->paginate($perPage)->withQueryString()->onEachSide(1);
 
         abort_if($articles->currentPage() > max(1, $articles->lastPage()), 404);
 
