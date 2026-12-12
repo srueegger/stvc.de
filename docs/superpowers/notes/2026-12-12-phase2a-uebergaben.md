@@ -200,3 +200,19 @@ Zurückgestellte Kleinigkeiten aus den Reviews (Auswahl, vor dem Livegang ansehe
 - Kein Test für `Cache-Control: private` auf Seiten mit Benutzermenü; das Benutzermenü schliesst
   nicht mit Escape oder Klick ausserhalb.
 - Kollation: `down()` der Migration `100000` setzt die Kollation nicht zurück.
+
+## Entscheidungen während der Umsetzung (Rulings, korrigierbar)
+
+- P1 [T1] Ruling: stvc:team-member und bestehende Team-Konten setzen email_verified_at (falls noch nicht), damit MustVerifyEmail keine Team-Logins bricht — Kosten falls falsch: Team muss Mail bestaetigen.
+- P2 [alle] Ruling: Rang-Anzeige bis 2c = legacy_rank, sonst "Kadett" — Kosten: keine.
+- P3 [T1] Ruling: alte, ungenutzte Spalte users.nickname (1a) wird entfernt; Nickname ist allein users.name (Plan) — zwei Nickname-Spalten waeren Fehlerquelle — Kosten: keine (nirgends benutzt ausser PanelAccessTest)
+- P4 [T1,T2,T3,T6] Ruling: users.name bekommt Kollation utf8mb4_uca1400_as_ci (Gross/Klein egal, Akzente zaehlen: "Müller" ≠ "Muller"); Nicknames werden beim Speichern getrimmt — sonst kollidieren legitime Alt-Nicknames — Kosten: "Muller" und "Müller" koexistieren (verwechselbar).
+- P5 [T1] Ruling: isLegacyUnclaimed ohne DB-Abfrage pro Aufruf: Spalte users.is_legacy (bool, Standard false), vom MemberImporter gesetzt — vermeidet N+1 in Listen — Kosten: keine.
+- P6 [T2] Ruling: Kollision Altnickname mit bestehendem Team-Konto: stimmt die E-Mail (normalisiert) ueberein, wird das Altkonto mit dem Team-Konto zusammengefuehrt (legacy_id, is_legacy, Profil/Altwerte/Avatar uebernehmen, claimed_at bleibt gesetzt, pending_roles wie sonst); sonst ueberspringen + Report. stvc:team-member mit Nickname eines Altkontos: lehnt ab mit Hinweis auf Konto zurueckholen + Rolle im Backend — sonst verliert der Betreiber seine Altgeschichte — Kosten: falsch zusammengefuehrt nur bei identischer E-Mail (gleiche Person).
+- P7 [T3] Ruling: nach der Registrierung KEIN Auto-Login; Antwort fuer neue und bekannte E-Mail identisch (gleiche Seite, gleicher Zustand). Der signierte Bestaetigungslink funktioniert ohne Anmeldung, bestaetigt und meldet an. "Link erneut senden" fuer Gaeste ueber Formular mit E-Mail (generische Antwort, Rate-Limit) — schliesst Enumeration ueber Login-Zustand — Kosten: ein Schritt mehr fuer Neue.
+- P8 [T3] Ruling: Login bei unbekannter Kennung oder Konto ohne Passwort prueft einen Dummy-Hash (gleiche Rechenzeit) — Kosten: keine.
+- P9 [T3] Ruling: Bestaetigungslink meldet nur an, wenn die Adresse dabei erst bestaetigt wird; bei bereits bestaetigter Adresse nur Hinweis + Link zum Login (kein wiederverwendbarer Anmeldelink) — Kosten: keine.
+- P10 [T5] Ruling: Seitenlayout zeigt Session-Statusmeldungen (status/success) global an, damit "Willkommen zurueck" u. ae. auch auf der Startseite sichtbar sind — Kosten: keine.
+- P11 [T7] Ruling: beim E-Mail-Wechsel bekommt die alte Adresse nach der Bestaetigung einen Hinweis (gequeued, ohne neue Adresse im Klartext, nur maskiert) — Standard gegen Kontoübernahme — Kosten: eine Mail mehr.
+- P12 [T7] Ruling: Team-Konten (isTeamMember) koennen sich nicht selbst loeschen; Hinweis "Bitte wende dich an die Administration" — schuetzt letzten Admin und Redaktionskonten — Kosten: Team-Loeschung nur ueber Backend (T8).
+- P13 [Final] Ruling: Avatar-Originale auf privater Disk, nur Konversionen oeffentlich; Dateinamen zufaellig (nie Nickname); EXIF via Konversion entfernt; bestehende Importe werden beim naechsten Import/Befehl umbenannt — Kosten: Migration der 439 lokalen Avatare.
