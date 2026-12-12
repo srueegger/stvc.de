@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Das alte STVC-Forum läuft auf stvc.de weiter. Struktur, alle Themen und Beiträge sind übernommen und sehen aus wie früher. Mitglieder schreiben mit Filaments Editor hinter einem strikten Filter. Moderatoren moderieren im Frontend, inklusive Zusammenfügen. Dazu Abos, Ungelesen-Markierung, Suche und Weiterleitungen der alten Adressen.
+**Goal:** Das alte STVC-Forum läuft auf stvc.de weiter. Struktur, alle Themen und Beiträge sind übernommen und sehen aus wie früher. Mitglieder schreiben mit Filaments Editor hinter einem strikten Filter, mit Emojis statt Smileys. Moderatoren moderieren im Frontend, inklusive Zusammenfügen. Dazu Abos, Ungelesen-Markierung, Suche und Weiterleitungen der alten Adressen.
 
 **Architecture:**
 - Eigene Domäne `app/Forum/` plus Modelle in `app/Models/` (`ForumCategory`, `Forum`, `ForumThread`, `ForumPost` usw.).
@@ -208,7 +208,7 @@
   - **`Smileys`:**
     - `Smileys::CODES`: die 17 Namen `bloed`, `rollendlachen`, `boese`, `troesten`, `haemischlachen`, `verdrehen`, `klatschen`, `weinen`, `loben`, `zustimmen`, `lol`, `zwinkern`, `wallbash`, `froehlich`, `hallo`, `titten`, `bier`.
     - `Smileys::replaceLegacy(string $text): string`: Altregel. `:name` ohne Beachtung der Gross- und Kleinschreibung, ohne Wortgrenze, längste Namen zuerst. Die Schilder `:closed:`, `:edit:`, `:verschoben:` und `:verbunden:` brauchen den schliessenden Doppelpunkt.
-    - `Smileys::replaceNew(string $html): string`: für neue Beiträge. `:name` nur, wenn kein Buchstabe folgt. Ersetzt nur in Textknoten, nie in Attributen, `code` oder `pre`.
+    - **Neue Beiträge bekommen keine Smiley-Codes** (Entscheid des Auftraggebers vom 2026-12-13: abgelöst durch Emojis). Emojis sind normaler Unicode-Text und bleiben beim Filtern erhalten. Smiley-Grafiken erscheinen nur in umgewandelten Altbeiträgen.
     - Ausgabe: `<img src="/images/forum/smileys/{name}.gif" alt=":{name}">`, bei den Schildern `alt="{Geschlossen|Bearbeitet|Verschoben|Verbunden}"`.
 
 - [ ] **Step 1: Failing Tests**
@@ -224,8 +224,9 @@
   - `ForumPost::create([… 'body' => '<script>x</script>ok'])` speichert `ok`.
 
   `SmileysTest`:
-  - Altregel: `Text:lol` → Bild. `:LOL` → Bild. `:haemischlachen` wird nicht als `:hallo` erkannt. `:closed` ohne schliessenden Doppelpunkt bleibt Text.
-  - Neue Regel: `:lol!` → Bild. `:lolli` → Text. `<code>:lol</code>` → Text. `<a href="https://x.test/:lol">` bleibt unverändert.
+  - `Smileys::replaceLegacy()`: `Text:lol` → Bild. `:LOL` → Bild. `:haemischlachen` wird nicht als `:hallo` erkannt. `:closed` ohne schliessenden Doppelpunkt bleibt Text.
+  - Emojis: `ForumHtml::clean('<p>Hallo 🖖🏽 👨‍🚀</p>')` liefert die Emojis unverändert (auch mit Hautton und ZWJ-Sequenz). Ein gespeicherter Beitrag mit Emojis liest sich unverändert aus der Datenbank (utf8mb4).
+  - Neuer Beitrag mit `:lol` → bleibt Text (Test in Task 7).
 - [ ] **Step 2:** `timeout 180 ddev exec ./vendor/bin/pest tests/Unit/Forum` → FAIL.
 - [ ] **Step 3:** Implementieren. Die Grafiken aus `DATEN/legacy/homedir/public_html/community/forum/graphics/` kopieren (siehe Global Constraints).
 - [ ] **Step 4:** Test → PASS. `timeout 600 ddev composer check`.
@@ -492,7 +493,7 @@
 - Test: `tests/Feature/Forum/ForumWriteTest.php`, `tests/Browser/ForumEditorTest.php`
 
 **Interfaces:**
-- Consumes: `ForumHtml`, `Smileys::replaceNew()`, `ForumCounters`, Policies.
+- Consumes: `ForumHtml`, `ForumCounters`, Policies.
 - Produces:
   - **Routen** (Gruppe `member`):
     - `forum.threads.create` GET `/forum/{forum:slug}/neues-thema`.
@@ -502,7 +503,7 @@
     - Werkzeuge: fett, kursiv, unterstrichen, durchgestrichen, Liste, nummerierte Liste, Zitat, Link, Code, Codeblock, „Bild (URL)“, rückgängig/wiederholen.
     - Kein Upload (`fileAttachments` aus).
   - **`ImageUrlPlugin`:** ein `RichContentPlugin` mit dem Werkzeug „Bild (URL)“. Es öffnet einen Dialog mit URL (Pflicht, `https://`) und Alternativtext und fügt per Editor-Befehl ein Bild ein. API in `vendor/filament/forms/docs` bzw. im Quelltext von `RichEditor` nachlesen.
-  - **Speicher-Pipeline** (alle Actions): Editor-HTML → `Smileys::replaceNew()` → Cast `ForumHtmlCast`. Ist der Inhalt nach dem Filtern ohne Text und ohne Bild, gilt das Formular als leer („Bitte schreib einen Beitrag.“).
+  - **Speicher-Pipeline** (alle Actions): Editor-HTML → Cast `ForumHtmlCast`. Keine Smiley-Umwandlung; Emojis tippen Mitglieder direkt (Tastatur bzw. Emoji-Auswahl des Systems). Ist der Inhalt nach dem Filtern ohne Text und ohne Bild, gilt das Formular als leer („Bitte schreib einen Beitrag.“).
   - **`event(new ForumPostCreated($post))`** nach jedem neuen Beitrag. **`event(new ForumPostDeleted($post, $by))`** nach jedem Löschen. 2c hängt hier die Punkte an.
 
 **Regeln:**
@@ -533,7 +534,7 @@
   - Bearbeiten des eigenen Beitrags setzt `edited_at`. Fremder Beitrag → 403.
   - Eigenen letzten Beitrag löschen → soft-gelöscht, `ForumPostDeleted`. Nach einer fremden Antwort → nicht erlaubt.
   - Leerer Inhalt (`<p></p>`) → Validierungsfehler.
-  - `:lol` im Text → Smiley-Bild im gespeicherten HTML.
+  - `:lol` im Text bleibt Text, kein Bild. `Hallo 🖖` wird mit Emoji gespeichert und angezeigt.
 - [ ] **Step 2:** Test → FAIL.
 - [ ] **Step 3:** Prüf-Durchstich, dann Implementierung.
 - [ ] **Step 4:** Test → PASS. Browser `ForumEditorTest`:
