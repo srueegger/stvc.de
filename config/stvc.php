@@ -70,6 +70,10 @@ return [
     ],
 
     'community' => [
+        // Einladung der Altmitglieder (stvc:invite-legacy-members): echter Versand nur mit true.
+        // Gesperrt, bis die Community freigegeben ist; der Test-Versand (--test) braucht ihn nicht.
+        'invitations_enabled' => env('STVC_INVITATIONS_ENABLED', false),
+
         // Unternavigation des Community-Bereichs (x-layouts.community). "auth" => true: nur fuer
         // Angemeldete; "{profile}" wird zur Profil-Adresse des Angemeldeten; "route" statt "url"
         // nennt eine benannte Route (die Config wird vor den Routen geladen). Forum und

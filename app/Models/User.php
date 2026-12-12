@@ -138,6 +138,12 @@ class User extends Authenticatable implements FilamentUser, HasMedia, LegacyMapp
         $this->notify(new ResetPasswordNotification($token));
     }
 
+    /** @return HasOne<MemberInvitation, $this> */
+    public function invitation(): HasOne
+    {
+        return $this->hasOne(MemberInvitation::class);
+    }
+
     /** @return HasOne<Profile, $this> */
     public function profile(): HasOne
     {

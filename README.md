@@ -123,6 +123,10 @@ Der Import (`stvc:import`) liest die alte Website-Datenbank über die Verbindung
 
 Der Mitglieder-Import (`members`) legt Altkonten ohne Passwort und ohne bestätigte E-Mail-Adresse an (`is_legacy`, nicht zurückgeholt). Avatare kommen aus `community/graphics/usergraphics/` unter `STVC_LEGACY_PUBLIC_HTML`. Gelöschte Mitglieder (`users_geloescht`) werden übersprungen. Gehört ein Altnickname einem bestehenden Team-Konto mit derselben E-Mail-Adresse, wird das Altkonto mit dem Team-Konto zusammengeführt (Profil, Altwerte, Avatar; Passwort und Rollen bleiben), sonst wird es übersprungen. `stvc:team-member` lehnt den Nickname eines nicht zurückgeholten Altkontos ab: Konto zurückholen und Rolle im Backend vergeben; zurückgeholte Konten überschreibt der Import nie. Altrollen (Administration, Forenmoderation) landen nur in `pending_roles`.
 
+### Einladung der Altmitglieder
+
+`ddev artisan stvc:invite-legacy-members [--since-login-year=2010] [--limit=100] [--dry-run]` lädt nicht zurückgeholte, nicht anonymisierte Altkonten mit E-Mail-Adresse einmalig per Mail ein (Link zum Zurückholen, 7 Tage gültig; Text: `resources/views/mail/legacy-invitation.blade.php`). Der echte Versand ist gesperrt, bis in `.env` `STVC_INVITATIONS_ENABLED=true` steht (`config('stvc.community.invitations_enabled')`); ohne den Schalter bricht der Befehl mit Exit-Code 1 ab. `--dry-run` zählt nur. `--test=<adresse>` schickt eine Einladung mit Beispiel-Nickname und einem nicht einlösbaren Platzhalter-Link an diese Adresse, unabhängig vom Schalter, ohne Token und ohne Protokoll. Pro Lauf gehen höchstens `--limit` Mails über die Queue (Queue-Worker nötig); jede Einladung steht in `member_invitations`, ein weiterer Lauf schreibt niemanden doppelt an. Die Ausgabe nennt nur Zahlen.
+
 ### Import ausführen
 
 Der Import läuft auf einer Datenbank **ohne Demodaten**: der `DemoSeeder` (läuft bei `db:seed` mit `APP_ENV=local`) legt Serien an, die echte Serien doppeln (z. B. `farscape-2`). Deshalb nicht `migrate:fresh --seed`, sondern nur Rollen und Struktur seeden:
