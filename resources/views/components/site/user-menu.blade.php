@@ -12,13 +12,7 @@
     $isBar = $variant === 'bar';
 
     if ($user !== null) {
-        $avatar = $user->getFirstMedia('avatar');
-        $avatarUrl = match (true) {
-            $avatar === null => null,
-            $avatar->hasGeneratedConversion('thumb') => $avatar->getUrl('thumb'),
-            $avatar->mime_type === 'image/gif' => $avatar->getUrl(),
-            default => null,
-        };
+        $avatarUrl = \App\Members\ProfilePresenter::avatar($user, 'thumb');
         $name = $user->displayName();
         // Bis zum Rangsystem (Plan 2c) zählt der importierte Rang, sonst "Kadett".
         $rank = filled($user->legacy_rank) ? $user->legacy_rank : 'Kadett';

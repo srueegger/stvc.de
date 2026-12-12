@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Account;
 
+use App\Members\AvatarFiles;
 use App\Members\BirthdayDisplay;
 use App\Members\ProfilePresenter;
 use App\Members\Visibility;
@@ -35,6 +36,9 @@ class ProfileSettings extends Component
     public const LONG_FIELDS = ['hobbies', 'motto'];
 
     public const AVATAR_MAX_KB = 2048;
+
+    /** Width and height limit: very large images would exhaust the conversion worker. */
+    public const AVATAR_MAX_PIXELS = 4000;
 
     public string $hobbies = '';
 
@@ -131,15 +135,15 @@ class ProfileSettings extends Component
         $this->notice = null;
 
         $this->validate([
-            'avatar' => ['required', 'file', 'image', 'mimes:jpg,jpeg,png,gif,webp', 'mimetypes:image/jpeg,image/png,image/gif,image/webp', 'max:'.self::AVATAR_MAX_KB],
+            'avatar' => ['required', 'file', 'image', 'mimes:jpg,jpeg,png,gif,webp', 'mimetypes:image/jpeg,image/png,image/gif,image/webp', 'max:'.self::AVATAR_MAX_KB, 'dimensions:max_width='.self::AVATAR_MAX_PIXELS.',max_height='.self::AVATAR_MAX_PIXELS],
         ], [
             'avatar.required' => 'Bitte wähle ein Bild aus.',
             'avatar.max' => 'Das Bild darf höchstens 2 MB gross sein.',
+            'avatar.dimensions' => 'Das Bild darf höchstens '.self::AVATAR_MAX_PIXELS.' × '.self::AVATAR_MAX_PIXELS.' Pixel gross sein.',
             'avatar.*' => 'Erlaubt sind Bilder im Format JPG, PNG, GIF oder WebP.',
         ]);
 
-        $this->user()->addMedia($this->avatar->getRealPath())
-            ->usingFileName('avatar.'.$this->avatar->guessExtension())
+        AvatarFiles::prepare($this->user()->addMedia($this->avatar->getRealPath()), (string) $this->avatar->guessExtension())
             ->toMediaCollection('avatar');
 
         $this->avatar = null;

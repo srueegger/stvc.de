@@ -103,8 +103,9 @@ final class ProfilePresenter
     }
 
     /**
-     * Avatar URL of a conversion (animated GIFs as original), or null. Uses the loaded
-     * media relation, so lists can eager load it.
+     * Public avatar URL of a conversion (animated GIFs: their single unchanged copy), or
+     * null. Never the original, it is private (P13). Uses the loaded media relation, so
+     * lists can eager load it.
      */
     public static function avatar(User $user, string $conversion): ?string
     {
@@ -114,12 +115,13 @@ final class ProfilePresenter
 
         $media = $user->getFirstMedia('avatar');
 
-        return match (true) {
-            $media === null => null,
-            $media->hasGeneratedConversion($conversion) => $media->getUrl($conversion),
-            $media->mime_type === 'image/gif' => $media->getUrl(),
-            default => null,
-        };
+        if ($media === null) {
+            return null;
+        }
+
+        $name = $media->mime_type === 'image/gif' ? AvatarFiles::ANIMATED_CONVERSION : $conversion;
+
+        return $media->hasGeneratedConversion($name) ? $media->getUrl($name) : null;
     }
 
     /** @return list<array{name: string, image: string}> awards with a graphic, in the member's order */

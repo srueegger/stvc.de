@@ -5,6 +5,7 @@ namespace App\Import\Importers;
 use App\Import\ImportReport;
 use App\Import\Legacy\LegacyNickname;
 use App\Import\Legacy\LegacyText;
+use App\Members\AvatarFiles;
 use App\Models\Profile;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -315,7 +316,8 @@ class MemberImporter extends Importer
         }
 
         try {
-            $user->addMedia($absolute)
+            // P13: random file and media name, never the nickname of the legacy file.
+            AvatarFiles::prepare($user->addMedia($absolute), pathinfo($absolute, PATHINFO_EXTENSION))
                 ->preservingOriginal()
                 ->withCustomProperties(['legacy_path' => $path, 'legacy_hash' => $hash])
                 ->toMediaCollection('avatar');

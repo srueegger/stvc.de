@@ -37,7 +37,7 @@
                     <label for="profile-avatar" class="font-semibold text-text2">Neues Bild</label>
                     <input id="profile-avatar" type="file" wire:model="avatar" accept="image/jpeg,image/png,image/gif,image/webp" class="max-w-full"
                         aria-describedby="profile-avatar-hint @error('avatar') profile-avatar-error @enderror" @error('avatar') aria-invalid="true" @enderror>
-                    <p id="profile-avatar-hint" class="m-0 text-sm text-muted">JPG, PNG, GIF oder WebP, höchstens 2 MB.</p>
+                    <p id="profile-avatar-hint" class="m-0 text-sm text-muted">JPG, PNG, GIF oder WebP, höchstens 2 MB und 4000 × 4000 Pixel.</p>
                     @error('avatar')
                         <p id="profile-avatar-error" class="m-0 text-sm font-semibold text-accent" role="alert">{{ $message }}</p>
                     @enderror

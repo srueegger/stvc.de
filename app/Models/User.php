@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Members\AvatarFiles;
 use App\Notifications\ResetPasswordNotification;
 use App\Notifications\VerifyMemberEmail;
 use App\Support\HasLegacyId;
@@ -186,18 +187,29 @@ class User extends Authenticatable implements FilamentUser, HasMedia, LegacyMapp
 
     public function registerMediaCollections(): void
     {
+        // Ruling P13: original private, only the conversions on the public media disk.
         $this->addMediaCollection('avatar')
             ->singleFile()
+            ->useDisk(AvatarFiles::DISK)
+            ->storeConversionsOnDisk((string) config('media-library.disk_name'))
             ->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/gif', 'image/webp']);
     }
 
     public function registerMediaConversions(?Media $media = null): void
     {
-        // Animated GIF avatars are shown as original.
+        // Animated GIF avatars: one unchanged copy (GIF has no EXIF block), shown for
+        // every size. Exactly one conversion: without manipulations the media library
+        // moves its temporary copy instead of copying it.
         if ($media?->mime_type === 'image/gif') {
+            $this->addMediaConversion(AvatarFiles::ANIMATED_CONVERSION)
+                ->performOnCollections('avatar')
+                ->withoutManipulations()
+                ->keepOriginalImageFormat();
+
             return;
         }
 
+        // Re-encoded to WebP: EXIF and GPS data of the original do not survive.
         foreach (['thumb' => 96, 'profile' => 256] as $name => $size) {
             $this->addMediaConversion($name)
                 ->performOnCollections('avatar')

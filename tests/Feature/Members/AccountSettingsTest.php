@@ -5,7 +5,9 @@ use App\Livewire\Account\ProfileSettings;
 use App\Livewire\Auth\Login;
 use App\Livewire\Auth\Register;
 use App\Members\AnonymizeMember;
+use App\Members\AvatarFiles;
 use App\Members\Events\MemberAnonymized;
+use App\Members\ProfilePresenter;
 use App\Members\Visibility;
 use App\Models\Award;
 use App\Models\User;
@@ -48,6 +50,31 @@ function accountTestSettings(User $user): Testable
 function accountTestPasswordHash(?string $hash): string
 {
     return Auth::guard('web')->hashPasswordForCookie($hash);
+}
+
+/**
+ * JPEG with an EXIF block: camera make "STVC-EXIF-MARKER" and GPS latitude (invented).
+ */
+function accountTestJpegWithGps(): string
+{
+    $image = imagecreatetruecolor(300, 300);
+    ob_start();
+    imagejpeg($image);
+    $jpeg = (string) ob_get_clean();
+
+    $make = "STVC-EXIF-MARKER\0";
+    $ifd0 = pack('v', 2)
+        .pack('vvVV', 0x010F, 2, strlen($make), 38)
+        .pack('vvVV', 0x8825, 4, 1, 56)
+        .pack('V', 0);
+    $gps = pack('v', 2)
+        .pack('vvV', 0x0001, 2, 2)."N\0\0\0"
+        .pack('vvVV', 0x0002, 5, 3, 86)
+        .pack('V', 0);
+    $tiff = 'II'.pack('vV', 42, 8).$ifd0.$make."\0".$gps.pack('V6', 47, 1, 22, 1, 1234, 100);
+    $app1 = 'Exif'."\0\0".$tiff;
+
+    return substr($jpeg, 0, 2)."\xFF\xE1".pack('n', strlen($app1) + 2).$app1.substr($jpeg, 2);
 }
 
 // --- Seiten -------------------------------------------------------------------
@@ -203,6 +230,7 @@ it('rejects an avatar larger than 2 MB or of another type', function (UploadedFi
     'zu gross' => fn () => UploadedFile::fake()->image('gross.jpg', 400, 400)->size(3072),
     'pdf' => fn () => UploadedFile::fake()->create('datei.pdf', 10, 'application/pdf'),
     'svg' => fn () => UploadedFile::fake()->createWithContent('bild.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>'),
+    'zu viele Pixel' => fn () => UploadedFile::fake()->image('riesig.png', 4001, 20),
 ]);
 
 it('stores a valid avatar with conversions and removes it again', function (string $name) {
@@ -224,6 +252,57 @@ it('stores a valid avatar with conversions and removes it again', function (stri
 
     expect($user->fresh()->getFirstMedia('avatar'))->toBeNull();
 })->with(['bild.jpg', 'bild.png', 'bild.webp']);
+
+it('stores the original privately under a random name, only conversions are public (I2)', function (string $name) {
+    Storage::fake('public');
+    $user = accountTestMember();
+    $this->actingAs($user);
+
+    livewire(ProfileSettings::class)
+        ->set('avatar', UploadedFile::fake()->image($name, 300, 300))
+        ->call('saveAvatar')
+        ->assertHasNoErrors();
+
+    $user = $user->fresh();
+    $media = $user->getFirstMedia('avatar');
+    $url = ProfilePresenter::avatar($user, 'profile');
+
+    expect($media->disk)->toBe(AvatarFiles::DISK)
+        ->and($media->conversions_disk)->toBe('public')
+        ->and($media->file_name)->toMatch('/^[0-9a-f]{32}\.[a-z]+$/')
+        ->and($media->name)->toBe('avatar')
+        ->and(Storage::disk(AvatarFiles::DISK)->exists($media->getPathRelativeToRoot()))->toBeTrue()
+        ->and(Storage::disk('public')->exists($media->getPathRelativeToRoot()))->toBeFalse()
+        ->and($url)->not->toBeNull()
+        ->and($url)->toContain('/conversions/')
+        ->and(ProfilePresenter::avatar($user, 'thumb'))->toContain('/conversions/');
+
+    $this->get('/mitglieder/Kirk')->assertOk()->assertSee($url, false);
+})->with(['bild.jpg', 'bild.png', 'bild.webp', 'bild.gif']);
+
+it('removes exif and gps data in the public conversions (I2)', function () {
+    Storage::fake('public');
+    $user = accountTestMember();
+    $this->actingAs($user);
+
+    livewire(ProfileSettings::class)
+        ->set('avatar', UploadedFile::fake()->createWithContent('foto.jpg', accountTestJpegWithGps()))
+        ->call('saveAvatar')
+        ->assertHasNoErrors();
+
+    $media = $user->fresh()->getFirstMedia('avatar');
+    $original = Storage::disk(AvatarFiles::DISK)->path($media->getPathRelativeToRoot());
+
+    // The fixture really carries GPS data, the original keeps it (private).
+    expect(exif_read_data($original)['GPSLatitudeRef'] ?? null)->toBe('N');
+
+    foreach (['thumb', 'profile'] as $conversion) {
+        $bytes = Storage::disk('public')->get($media->getPathRelativeToRoot($conversion));
+        expect($bytes)->not->toBeNull()
+            ->and($bytes)->not->toContain('Exif')
+            ->and($bytes)->not->toContain('STVC-EXIF-MARKER');
+    }
+});
 
 // --- E-Mail ------------------------------------------------------------------
 
@@ -547,20 +626,22 @@ it('removes the avatar file and its conversions from the disk', function () {
     $user->addMedia(UploadedFile::fake()->image('avatar.jpg', 300, 300))->toMediaCollection('avatar');
     $media = $user->getFirstMedia('avatar');
 
-    expect(Storage::disk('public')->exists($media->getPathRelativeToRoot()))->toBeTrue()
+    expect(Storage::disk(AvatarFiles::DISK)->exists($media->getPathRelativeToRoot()))->toBeTrue()
         ->and(Storage::disk('public')->exists($media->getPathRelativeToRoot('thumb')))->toBeTrue()
         ->and(Storage::disk('public')->exists($media->getPathRelativeToRoot('profile')))->toBeTrue();
 
     app(AnonymizeMember::class)->handle($user);
 
-    expect(Storage::disk('public')->allFiles())->toBe([]);
+    expect(Storage::disk('public')->allFiles())->toBe([])
+        ->and(Storage::disk(AvatarFiles::DISK)->allFiles())->toBe([]);
 });
 
 it('keeps avatar and data when a listener rolls the anonymization back', function () {
     Storage::fake('public');
     $user = accountTestMember();
     $user->addMedia(UploadedFile::fake()->image('avatar.jpg', 300, 300))->toMediaCollection('avatar');
-    $path = $user->getFirstMedia('avatar')->getPathRelativeToRoot();
+    $media = $user->getFirstMedia('avatar');
+    $path = $media->getPathRelativeToRoot();
 
     Event::listen(MemberAnonymized::class, fn () => throw new RuntimeException('Listener fehlgeschlagen'));
 
@@ -569,7 +650,7 @@ it('keeps avatar and data when a listener rolls the anonymization back', functio
     $user = User::query()->find($user->id);
     expect($user->anonymized_at)->toBeNull()
         ->and($user->getFirstMedia('avatar'))->not->toBeNull()
-        ->and(Storage::disk('public')->exists($path))->toBeTrue();
+        ->and(Storage::disk($media->disk)->exists($path))->toBeTrue();
 });
 
 it('does not let team accounts delete themselves (P12)', function () {

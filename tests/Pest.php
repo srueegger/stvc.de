@@ -2,9 +2,11 @@
 
 use App\Import\ImporterRegistry;
 use App\Import\ImportReport;
+use App\Members\AvatarFiles;
 use App\Support\SiteCache;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\PendingCommand;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
@@ -25,8 +27,10 @@ pest()->extend(TestCase::class)
     ->in('Feature', 'Browser');
 
 // Feature-Tests brauchen keinen Asset-Build; Browser-Tests laufen mit echtem Build.
+// Avatar-Originale (private Disk, P13) landen nie im echten Speicher.
 pest()->beforeEach(function () {
     $this->withoutVite();
+    Storage::fake(AvatarFiles::DISK);
 })->in('Feature');
 
 /*

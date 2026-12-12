@@ -2,6 +2,7 @@
 
 use App\Import\Importers\MemberImporter;
 use App\Import\Legacy\LegacyNickname;
+use App\Members\AvatarFiles;
 use App\Models\Profile;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -215,6 +216,12 @@ it('attaches the avatar regardless of the file name case', function () {
     expect($media)->not->toBeNull()
         ->and($media->getCustomProperty('legacy_path'))->toBe('community/graphics/usergraphics/Kirk.JPG')
         ->and(User::findByLegacy(MemberImporter::SOURCE, $other)->getFirstMedia('avatar'))->toBeNull();
+
+    // P13: private original, random file name, never the nickname.
+    expect($media->disk)->toBe(AvatarFiles::DISK)
+        ->and($media->file_name)->toMatch('/^[0-9a-f]{32}\.jpg$/')
+        ->and($media->name)->toBe('avatar')
+        ->and(Storage::disk('public')->allFiles())->each->not->toContain('irk');
 });
 
 it('replaces the avatar only when the file changed', function () {
