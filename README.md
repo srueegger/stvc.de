@@ -107,16 +107,21 @@ Das Verzeichnis `DATEN/` (Altdaten) darf **niemals** committet werden.
 
 ### Altdaten laden
 
-Der Import (`stvc:import`) liest die alte Datenbank über die Verbindung `legacy` und die alten Dateien aus einem `public_html`-Verzeichnis.
+Der Import (`stvc:import`) liest die alte Website-Datenbank über die Verbindung `legacy`, die alte Community-Datenbank (Mitglieder) über die Verbindung `legacy_community` und die alten Dateien aus einem `public_html`-Verzeichnis.
 
 1. Das Backup ausserhalb von Git entpacken, z. B. unter `DATEN/legacy/` (von Git ignoriert, im ddev-Container als `/var/www/html/DATEN/legacy/...` erreichbar).
-2. Die alte Datenbank laden:
+2. Die alten Datenbanken laden:
 
    ```sh
    ddev import-db --database=legacy_stvcwebsite --file=<pfad>/mysql/stvcwebsite.sql
+   ddev import-db --database=legacy_stvc --file=<pfad>/mysql/stvc.sql
    ```
 
-3. In `.env` setzen: `LEGACY_DB_DATABASE=legacy_stvcwebsite` (Standard) und `STVC_LEGACY_PUBLIC_HTML` auf das entpackte `homedir/public_html` (absoluter Pfad, im Container erreichbar, z. B. `/var/www/html/DATEN/legacy/homedir/public_html`).
+3. In `.env` setzen: `LEGACY_DB_DATABASE=legacy_stvcwebsite` (Standard), `LEGACY_COMMUNITY_DB_DATABASE=legacy_stvc` (Standard, `LEGACY_COMMUNITY_DB_PREFIX` leer lassen) und `STVC_LEGACY_PUBLIC_HTML` auf das entpackte `homedir/public_html` (absoluter Pfad, im Container erreichbar, z. B. `/var/www/html/DATEN/legacy/homedir/public_html`).
+
+   In den Tests liegen die Community-Alttabellen mit dem Präfix `legacy_stvc_` in der Test-Datenbank (`phpunit.xml`), weil `users` sonst mit der eigenen Tabelle kollidiert.
+
+Der Mitglieder-Import (`members`) legt Altkonten ohne Passwort und ohne bestätigte E-Mail-Adresse an (`is_legacy`, nicht zurückgeholt). Avatare kommen aus `community/graphics/usergraphics/` unter `STVC_LEGACY_PUBLIC_HTML`. Gelöschte Mitglieder (`users_geloescht`) und Nicknames bestehender Team-Konten werden übersprungen; zurückgeholte Konten überschreibt der Import nie. Altrollen (Administration, Forenmoderation) landen nur in `pending_roles`.
 
 ### Import ausführen
 

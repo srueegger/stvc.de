@@ -37,6 +37,8 @@
         <env name="DB_PASSWORD" value="db"/>
         <env name="DB_URL" value=""/>
         <env name="LEGACY_DB_DATABASE" value="test" force="true"/>
+        <env name="LEGACY_COMMUNITY_DB_DATABASE" value="test" force="true"/>
+        <env name="LEGACY_COMMUNITY_DB_PREFIX" value="legacy_stvc_" force="true"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>

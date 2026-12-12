@@ -11,6 +11,7 @@ use App\Import\Importers\EpisodeImporter;
 use App\Import\Importers\FileArchiveImporter;
 use App\Import\Importers\Importer;
 use App\Import\Importers\MediaImporter;
+use App\Import\Importers\MemberImporter;
 use App\Import\Importers\RedirectImporter;
 use App\Import\Importers\ReviewImporter;
 use App\Import\Importers\SeriesImporter;
@@ -24,12 +25,13 @@ class ImporterRegistry
 {
     /** @var list<string> */
     public const ORDER = [
-        'authors', 'series', 'episodes', 'viewerships', 'characters', 'articles',
+        'members', 'authors', 'series', 'episodes', 'viewerships', 'characters', 'articles',
         'reviews', 'archive', 'files', 'media', 'comments', 'redirects',
     ];
 
     /** @var array<string, class-string<Importer>> */
     private const MAP = [
+        'members' => MemberImporter::class,
         'authors' => AuthorImporter::class,
         'series' => SeriesImporter::class,
         'episodes' => EpisodeImporter::class,

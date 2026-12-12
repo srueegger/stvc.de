@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Import\Importers\MemberImporter;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
@@ -67,7 +68,7 @@ class UserFactory extends Factory
             'is_legacy' => true,
             'legacy_registered_at' => now()->subYears(5),
         ])->afterCreating(function (User $user) {
-            $user->assignLegacyId('stvcwebsite.mitglieder', fake()->unique()->numberBetween(1, 1_000_000));
+            $user->assignLegacyId(MemberImporter::SOURCE, fake()->unique()->numberBetween(1, 1_000_000));
         });
     }
 
@@ -81,7 +82,7 @@ class UserFactory extends Factory
             'is_legacy' => true,
             'legacy_registered_at' => now()->subYears(5),
         ])->afterCreating(function (User $user) {
-            $user->assignLegacyId('stvcwebsite.mitglieder', fake()->unique()->numberBetween(1, 1_000_000));
+            $user->assignLegacyId(MemberImporter::SOURCE, fake()->unique()->numberBetween(1, 1_000_000));
         });
     }
 
