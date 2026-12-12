@@ -121,7 +121,7 @@ Der Import (`stvc:import`) liest die alte Website-Datenbank über die Verbindung
 
    In den Tests liegen die Community-Alttabellen mit dem Präfix `legacy_stvc_` in der Test-Datenbank (`phpunit.xml`), weil `users` sonst mit der eigenen Tabelle kollidiert.
 
-Der Mitglieder-Import (`members`) legt Altkonten ohne Passwort und ohne bestätigte E-Mail-Adresse an (`is_legacy`, nicht zurückgeholt). Avatare kommen aus `community/graphics/usergraphics/` unter `STVC_LEGACY_PUBLIC_HTML`. Gelöschte Mitglieder (`users_geloescht`) und Nicknames bestehender Team-Konten werden übersprungen; zurückgeholte Konten überschreibt der Import nie. Altrollen (Administration, Forenmoderation) landen nur in `pending_roles`.
+Der Mitglieder-Import (`members`) legt Altkonten ohne Passwort und ohne bestätigte E-Mail-Adresse an (`is_legacy`, nicht zurückgeholt). Avatare kommen aus `community/graphics/usergraphics/` unter `STVC_LEGACY_PUBLIC_HTML`. Gelöschte Mitglieder (`users_geloescht`) werden übersprungen. Gehört ein Altnickname einem bestehenden Team-Konto mit derselben E-Mail-Adresse, wird das Altkonto mit dem Team-Konto zusammengeführt (Profil, Altwerte, Avatar; Passwort und Rollen bleiben), sonst wird es übersprungen. `stvc:team-member` lehnt den Nickname eines nicht zurückgeholten Altkontos ab: Konto zurückholen und Rolle im Backend vergeben; zurückgeholte Konten überschreibt der Import nie. Altrollen (Administration, Forenmoderation) landen nur in `pending_roles`.
 
 ### Import ausführen
 

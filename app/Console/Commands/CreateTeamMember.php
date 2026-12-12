@@ -29,6 +29,15 @@ class CreateTeamMember extends Command
             'role' => $this->option('role'),
         ];
 
+        // Ruling P6: the owner reclaims the legacy account (keeps its history), then gets the role.
+        $legacy = User::query()->where('name', $data['name'])->first();
+
+        if ($legacy?->isLegacyUnclaimed()) {
+            $this->error('Altkonto vorhanden: Konto zurückholen und Rolle im Backend vergeben');
+
+            return self::FAILURE;
+        }
+
         $validator = Validator::make($data, [
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')],
             'name' => ['required', 'string', 'max:255', Rule::unique('users', 'name')],

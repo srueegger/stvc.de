@@ -106,6 +106,16 @@ it('rejects a duplicate nickname in the team member command', function () {
     $this->artisan('stvc:team-member', ['email' => 'x@example.test', 'name' => 'kirk'])->assertFailed();
 });
 
+it('refers to reclaiming when the team member command hits an unclaimed legacy account', function () {
+    User::factory()->legacyUnclaimed()->create(['name' => 'Kirk']);
+
+    $this->artisan('stvc:team-member', ['email' => 'x@example.test', 'name' => 'KIRK'])
+        ->expectsOutputToContain('Altkonto vorhanden: Konto zurückholen und Rolle im Backend vergeben')
+        ->assertFailed();
+
+    expect(User::query()->count())->toBe(1);
+});
+
 it('derives legacy-unclaimed state from the is_legacy flag without queries', function () {
     $user = User::factory()->legacyUnclaimed()->create();
     DB::enableQueryLog();

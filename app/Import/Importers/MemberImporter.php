@@ -20,8 +20,9 @@ use Throwable;
  * forum moderator flags are only noted in pending_roles. Not taken over: passwords,
  * ip, body data, gender, reset tokens and all chat, quarter, lotto and TrekCards fields.
  * Members listed in users_geloescht are skipped, so are nicknames of existing accounts
- * that are not mapped to the legacy row (team accounts). Reclaimed or anonymized
- * accounts are never overwritten. Warnings name the legacy id only, never an address.
+ * that are not mapped to the legacy row, except a team account with the same address:
+ * it is merged with the legacy account (ruling P6). Reclaimed or anonymized
+ * accounts are never overwritten. Warnings name the legacy id only, never an address or nickname.
  */
 class MemberImporter extends Importer
 {
@@ -82,7 +83,7 @@ class MemberImporter extends Importer
             return;
         }
 
-        if (isset($deleted[mb_strtolower($nickname)])) {
+        if (isset($deleted[LegacyNickname::normalize((string) $row->nickname)])) {
             $this->report->skipped($this->key(), 'geloescht');
 
             return;
@@ -96,9 +97,11 @@ class MemberImporter extends Importer
             return;
         }
 
-        if ($existing === null && User::query()->where('name', $nickname)->exists()) {
-            $this->report->warn($this->key(), $ref, 'Nickname gehoert einem bestehenden Konto, Altkonto nicht importiert');
-            $this->report->skipped($this->key(), 'nickname_vergeben');
+        // Same rule as users.name itself: its collation (case-insensitive, accents count).
+        $holder = $existing === null ? User::query()->where('name', $nickname)->first() : null;
+
+        if ($holder !== null) {
+            $this->collision($holder, $row, $nickname, $ref);
 
             return;
         }
@@ -120,15 +123,7 @@ class MemberImporter extends Importer
                 'email_verified_at' => null,
                 'claimed_at' => null,
                 'is_legacy' => true,
-                'legacy_registered_at' => LegacyText::timestamp($row->zeit),
-                'last_login_at' => LegacyText::timestamp($row->letzterlogin),
-                'points' => max(0, (int) $row->punkte),
-                'bonus_points' => max(0, (int) $row->bonuspunkte),
-                'family_points' => max(0, (int) $row->familiepunkte),
-                'activity_rate' => max(0, (int) round((float) $row->aktivitaetsquote)),
-                'legacy_character_points' => max(0, (int) $row->charakterpunkte),
-                'legacy_rank' => $rank,
-                'pending_roles' => $this->pendingRoles($row),
+                ...$this->legacyValues($row, $rank),
             ]);
         }, function (User $user) use ($profile, $nickname, $ref): bool {
             $model = $user->profile ?? new Profile(['user_id' => $user->getKey()]);
@@ -141,6 +136,81 @@ class MemberImporter extends Importer
 
             return $this->attachAvatar($user, $nickname, $ref) || $changed;
         });
+    }
+
+    /**
+     * The nickname is taken by an account that is not mapped to this legacy row.
+     * A team account with the same (normalized) address is the same person (ruling P6):
+     * the legacy account is merged into it. Otherwise the legacy account is skipped.
+     */
+    private function collision(User $holder, object $row, string $nickname, string $ref): void
+    {
+        $email = mb_strtolower(trim((string) $row->email));
+
+        if ($holder->is_legacy) {
+            $this->report->warn($this->key(), $ref, 'Nickname kollidiert mit einem anderen Altkonto, nicht importiert');
+            $this->report->skipped($this->key(), 'nickname_altkonto');
+
+            return;
+        }
+
+        if (! $holder->isTeamMember() || $email === '' || $email !== mb_strtolower(trim((string) $holder->email))) {
+            $this->report->warn($this->key(), $ref, 'Nickname gehoert einem bestehenden Konto, Altkonto nicht importiert');
+            $this->report->skipped($this->key(), 'nickname_vergeben');
+
+            return;
+        }
+
+        $profile = $this->profileValues($row, $ref);
+        $rank = LegacyText::plain($row->rang);
+        $this->warnRemovedEmails($this->report, $ref);
+
+        try {
+            DB::transaction(function () use ($holder, $row, $profile, $rank, $nickname, $ref) {
+                // Name, address, password, verification and roles stay as they are.
+                $holder->forceFill([
+                    ...$this->legacyValues($row, $rank),
+                    'is_legacy' => true,
+                    'claimed_at' => $holder->claimed_at ?? now(),
+                ])->save();
+                $holder->assignLegacyId(self::SOURCE, (int) $row->id);
+
+                if ($holder->profile === null) {
+                    Profile::query()->create(['user_id' => $holder->getKey(), ...$profile]);
+                }
+
+                if ($holder->getFirstMedia('avatar') === null) {
+                    $this->attachAvatar($holder, $nickname, $ref);
+                }
+            });
+        } catch (Throwable $e) {
+            $this->report->error($this->key(), $ref, $e);
+
+            return;
+        }
+
+        $this->report->updated($this->key());
+        $this->report->metric($this->key(), 'mit_teamkonto_zusammengefuehrt', 1);
+    }
+
+    /**
+     * Legacy figures, dates and pending roles (shared by import and merge).
+     *
+     * @return array<string, mixed>
+     */
+    private function legacyValues(object $row, ?string $rank): array
+    {
+        return [
+            'legacy_registered_at' => LegacyText::timestamp($row->zeit),
+            'last_login_at' => LegacyText::timestamp($row->letzterlogin),
+            'points' => max(0, (int) $row->punkte),
+            'bonus_points' => max(0, (int) $row->bonuspunkte),
+            'family_points' => max(0, (int) $row->familiepunkte),
+            'activity_rate' => max(0, (int) round((float) $row->aktivitaetsquote)),
+            'legacy_character_points' => max(0, (int) $row->charakterpunkte),
+            'legacy_rank' => $rank,
+            'pending_roles' => $this->pendingRoles($row),
+        ];
     }
 
     /**
@@ -233,7 +303,7 @@ class MemberImporter extends Importer
         $hash = @sha1_file($absolute);
 
         if ($hash === false) {
-            $this->report->warn($this->key(), $ref, "Avatar nicht lesbar: {$path}");
+            $this->report->warn($this->key(), $ref, 'Avatar nicht lesbar');
 
             return false;
         }
@@ -250,7 +320,8 @@ class MemberImporter extends Importer
                 ->withCustomProperties(['legacy_path' => $path, 'legacy_hash' => $hash])
                 ->toMediaCollection('avatar');
         } catch (Throwable $e) {
-            $this->report->warn($this->key(), $ref, "Avatar nicht importiert: {$path} (".$e->getMessage().')');
+            // Neither path nor exception message: both contain the nickname.
+            $this->report->warn($this->key(), $ref, 'Avatar nicht importiert ('.class_basename($e).')');
 
             return false;
         }
@@ -292,7 +363,7 @@ class MemberImporter extends Importer
         $files = [];
 
         if ($dir === null || ! is_dir($dir)) {
-            $this->report->skipped($this->key(), 'ohne_avatarordner');
+            $this->report->warn($this->key(), 'users', 'Avatarordner fehlt, keine Avatare importiert');
 
             return $this->avatarFiles = [];
         }
@@ -317,7 +388,7 @@ class MemberImporter extends Importer
             $nickname = LegacyNickname::decode($row->nickname);
 
             if ($nickname !== null) {
-                $deleted[mb_strtolower($nickname)] = true;
+                $deleted[LegacyNickname::normalize((string) $row->nickname)] = true;
             }
         }
 
@@ -339,7 +410,7 @@ class MemberImporter extends Importer
             $nickname = LegacyNickname::decode($row->nickname);
             $email = mb_strtolower(trim((string) $row->email));
 
-            if ($nickname === null || isset($deleted[mb_strtolower($nickname)]) || $email === '') {
+            if ($nickname === null || isset($deleted[LegacyNickname::normalize((string) $row->nickname)]) || $email === '') {
                 continue;
             }
 

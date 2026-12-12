@@ -81,9 +81,9 @@ it('imports a member with all fields and leaves sensitive fields out', function 
         'administration' => '0',
         'forummoderation' => '1',
         'ip' => 'raw:203.0.113.77',
-        'groesse' => 187,
-        'gewicht' => 93,
-        'bmi' => 26.6,
+        'groesse' => 18731,
+        'gewicht' => 9377,
+        'bmi' => 26.613,
         'geschlecht' => 'raw:maennlich',
         'reset_token' => 'raw:tok3n4711xyz',
         'original_passwort' => 'raw:altesKlartext99',
@@ -133,7 +133,7 @@ it('imports a member with all fields and leaves sensitive fields out', function 
         DB::table('profiles')->get()->all(),
     ]);
 
-    foreach (['203.0.113.77', '187', '93', '26.6', 'maennlich', 'tok3n4711xyz', 'altesKlartext99', 'xyGeheimHash', 'kirk.mid'] as $secret) {
+    foreach (['203.0.113.77', '18731', '9377', '26.61', 'maennlich', 'tok3n4711xyz', 'altesKlartext99', 'xyGeheimHash', 'kirk.mid'] as $secret) {
         expect($stored)->not->toContain($secret);
     }
 
@@ -193,7 +193,7 @@ it('drops invalid birthdays with a warning that does not name them', function ()
     DB::connection('legacy_community')->statement("SET SESSION sql_mode = ''");
     DB::connection('legacy_community')->table('users')->where('id', $zero)->update(['alter_angabe' => '0000-00-00']);
     // Das Altsystem setzt bei der Anmeldung das Anmeldedatum als Geburtsdatum.
-    $placeholder = memberImportLegacyUser('Platzhalter', ['zeit' => 1_000_000_000, 'alter_angabe' => 'raw:'.date('Y-m-d', 1_000_000_000)]);
+    $placeholder = memberImportLegacyUser('Platzhalter', ['zeit' => 1_000_000_000, 'alter_angabe' => 'raw:'.CarbonImmutable::createFromTimestamp(1_000_000_000, config('app.timezone'))->format('Y-m-d')]);
 
     $report = memberImportRun();
 
@@ -272,7 +272,7 @@ it('leaves a reclaimed account untouched', function () {
         ->and($user->claimed_at)->not->toBeNull();
 });
 
-it('skips a legacy account whose nickname belongs to a team account', function () {
+it('skips a legacy account whose nickname belongs to a team account with another address', function () {
     $admin = User::factory()->withRole('admin')->create(['name' => 'Admin', 'email' => 'team@example.test']);
     $id = memberImportLegacyUser('aDMIN', ['email' => 'raw:alt@example.test', 'motto' => 'Altes Motto']);
 
@@ -284,6 +284,67 @@ it('skips a legacy account whose nickname belongs to a team account', function (
         ->and($admin->fresh()->is_legacy)->toBeFalse()
         ->and($admin->fresh()->profile)->toBeNull()
         ->and(memberImportWarnings($report, $id))->toHaveCount(1);
+});
+
+it('merges a legacy account into the team account with the same nickname and address', function () {
+    $admin = User::factory()->withRole('admin')->create(['name' => 'Admin', 'email' => 'team@example.test', 'claimed_at' => null]);
+    $password = $admin->password;
+    $id = memberImportLegacyUser('aDMIN', [
+        'email' => 'raw: Team@Example.TEST',
+        'motto' => 'Altes Motto',
+        'punkte' => 777,
+        'forummoderation' => '1',
+    ]);
+
+    $report = memberImportRun();
+
+    $merged = User::findByLegacy(MemberImporter::SOURCE, $id);
+    expect($merged?->id)->toBe($admin->id)
+        ->and(User::query()->count())->toBe(1)
+        ->and($merged->name)->toBe('Admin')
+        ->and($merged->email)->toBe('team@example.test')
+        ->and($merged->password)->toBe($password)
+        ->and($merged->email_verified_at)->not->toBeNull()
+        ->and($merged->is_legacy)->toBeTrue()
+        ->and($merged->claimed_at)->not->toBeNull()
+        ->and($merged->points)->toBe(777)
+        ->and($merged->pending_roles)->toBe(['moderator'])
+        ->and($merged->getRoleNames()->all())->toBe(['admin'])
+        ->and($merged->profile->motto)->toBe('Altes Motto')
+        ->and($report['metrics']['members']['mit_teamkonto_zusammengefuehrt'])->toBe(1);
+
+    $second = memberImportRun();
+
+    expect($second['counts']['members']['created'])->toBe(0)
+        ->and($second['counts']['members']['updated'])->toBe(0)
+        ->and($second['counts']['members']['errors'])->toBe(0)
+        ->and(User::query()->count())->toBe(1)
+        ->and(Profile::query()->count())->toBe(1);
+});
+
+it('merges the avatar into the team account', function () {
+    User::factory()->withRole('redakteur')->create(['name' => 'Kirk', 'email' => 'kirk@example.test']);
+    $id = memberImportLegacyUser('kirk', ['email' => 'raw:kirk@example.test']);
+
+    memberImportRun();
+
+    expect(User::findByLegacy(MemberImporter::SOURCE, $id)->getFirstMedia('avatar'))->not->toBeNull();
+});
+
+it('names no nickname in avatar warnings', function () {
+    $root = storage_path('framework/testing/member-avatars-broken');
+    File::deleteDirectory($root);
+    File::ensureDirectoryExists("{$root}/community/graphics/usergraphics");
+    File::put("{$root}/community/graphics/usergraphics/Pillenknick.jpg", 'kein Bild');
+    config(['stvc.legacy.public_html' => $root]);
+    $id = memberImportLegacyUser('Pillenknick');
+
+    $report = memberImportRun();
+
+    expect(memberImportWarnings($report, $id))->toHaveCount(1)
+        ->and(strtolower(json_encode($report)))->not->toContain('pillenknick');
+
+    File::deleteDirectory($root);
 });
 
 it('resolves legacy nicknames to imported accounts', function () {
