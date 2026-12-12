@@ -58,11 +58,18 @@ vorher mit `migrate --force` nachgezogen; `users.name` hat danach die Kollation
 Die Schätzung im Plan (etwa 1'855 = 1'947 minus Gelöschte) ging davon aus, dass gelöschte
 Mitglieder noch in `users` stehen. Das ist nicht so: `users_geloescht` ist disjunkt zu `users`.
 
-Zweiter Lauf: Mitglieder 0 angelegt, 0 aktualisiert, 1'947 übersprungen; Awards 0/0/2'003.
+Zweiter Lauf: Mitglieder 0 angelegt, 0 aktualisiert, 1'947 übersprungen; Awards 0 angelegt,
+0 aktualisiert, 2'003 übersprungen. Der Award-Importer zählt unter „übersprungen“ zwei Dinge
+zusammen: 56 unveränderte Award-Grafiken (`unchanged`) und 1'947 Mitglieder, deren Zuordnung
+unverändert ist (`zuordnung_unveraendert`; auch Mitglieder ohne Awards zählen hier mit, jedes
+Altkonto genau einmal). 56 + 1'947 = 2'003. Geänderte Zuordnungen erscheinen nicht als
+„aktualisiert“, sondern in den Metriken `zuordnungen_neu`, `zuordnungen_entfernt` und
+`mitglieder_mit_aenderung`.
 Nach dem Zurückholen eines Altkontos und dessen Zurücksetzen (siehe unten) ebenfalls 0 Änderungen.
 
 Die 412 Bildaufträge (Avatar-Varianten) liefen danach über `queue:work --stop-when-empty` ohne
-Fehler durch.
+Fehler durch. Diese Avatare lagen damals noch öffentlich unter dem Nickname; zur Umstellung
+siehe „Fix-Welle nach dem Abschluss-Review“.
 
 ### Offene Punkte aus dem Ledger, geprüft
 
@@ -107,6 +114,35 @@ Web-Container und leitet nichts weiter.
 (letzter Login ab 2010, nicht zurückgeholt, mit Adresse), davon 100 im nächsten Lauf (`--limit`).
 Ohne Jahresfilter: 1'943. Nichts versendet, `member_invitations` leer.
 
+## Fix-Welle nach dem Abschluss-Review
+
+- **Sichtbarkeit „Nur Mitglieder“** gilt nur noch für `User::isVerifiedMember()`: bestätigte
+  Adresse, nicht anonymisiert, kein offenes Altkonto. Unbestätigte Konten dürfen sich weiter
+  anmelden (P7: Bestätigungsmail erneut anfordern), zählen sonst aber überall als Gast.
+  Dieselbe Prüfung steckt in `canAccessPanel`: eine Team-Rolle auf einem unbestätigten Konto
+  öffnet das Backend nicht. 2b–2d sollen für Mitgliederrechte `isVerifiedMember()` benutzen,
+  nicht „angemeldet“.
+- **Avatare (Ruling P13):** Originale liegen auf der privaten Disk `avatars`
+  (`storage/app/private/avatars`), öffentlich sind nur die Konversionen auf der Medien-Disk.
+  Datei- und Medienname sind zufällig (`App\Members\AvatarFiles`), nie der Nickname, bei
+  Uploads und beim Import. JPG/PNG/WebP werden nach WebP neu kodiert (EXIF und GPS entfernt,
+  per Test belegt); animierte GIFs bekommen eine unveränderte Kopie als einzige Konversion
+  `animated`. Upload höchstens 2 MB und 4000 × 4000 Pixel.
+  Umstellung bestehender Avatare: `stvc:secure-avatars` (idempotent). Lokal einmal gelaufen:
+  **439 umgestellt** (412 JPG, 27 GIF), 0 fehlgeschlagen; zweiter Lauf 0 umgestellt,
+  439 bereits umgestellt. Danach kein Avatar-Original mehr auf der öffentlichen Disk.
+- **Login-Sperre:** Der Limit-Schlüssel hängt nur noch von der eingegebenen Kennung und der IP
+  ab, nie vom gefundenen Konto. Die Kennung wird gefaltet, wie die Datenbank vergleicht
+  (`App\Members\LoginThrottleKey`: E-Mail nach `utf8mb4_unicode_ci`, Nickname nach
+  `utf8mb4_uca1400_as_ci`, über `WEIGHT_STRING`), im Cache steht nur ein Hash. Dazu ein Limit
+  pro IP (20 Fehlversuche in 10 Minuten).
+- **Dashboard „Letzte Änderungen“:** Einträge der Mitgliederverwaltung (Log `members`) sehen nur
+  Admins.
+- **Reset-Tokens:** Passwortwechsel in den Konto-Einstellungen und Anonymisierung löschen offene
+  Links beider Broker (`users`, `reclaim`).
+- **1d:** Die Disk `avatars` muss auf Produktion privat bleiben und ins Backup; der Queue-Worker
+  erzeugt die öffentlichen Konversionen.
+
 ## Entscheidung vor dem Livegang: Einladungsversand
 
 Der echte Versand ist gesperrt (`STVC_INVITATIONS_ENABLED`). Vor dem Freischalten zu entscheiden:
@@ -144,16 +180,15 @@ Zurückgestellte Kleinigkeiten aus den Reviews (Auswahl, vor dem Livegang ansehe
   einführen); kurzes Sperrfenster beim Passwort-Limit.
 - Letzter-Admin-Sperre im Backend ohne `lockForUpdate` (Gleichzeitigkeit); ein offenes Altkonto
   mit Admin-Rolle zählt als Admin.
-- Reset-Tokens bleiben nach einem Passwortwechsel gültig; Einladungslink nur 5 Minuten vor dem
-  Ersetzen geschützt.
+- Einladungslink nur 5 Minuten vor dem Ersetzen geschützt.
 - Beim E-Mail-Wechsel: Maskierung kurzer Adressen praktisch ablesbar; Hinweis geht auch an
   Altadressen.
 - Nach der Anonymisierung bleiben Zeit- und Punktefelder stehen; Dateilöschen nach dem Commit
   kann scheitern (Dateien bleiben liegen).
 - Im Worker gescheiterter Einladungsversand lässt den Protokolleintrag stehen (die Person gilt
   als eingeladen).
-- Avatar ohne Pixel-Limit; eine einzelne gescheiterte Award-Grafik löst die Zuordnung bei nicht
-  zurückgeholten Konten bis zum nächsten Lauf.
+- Eine einzelne gescheiterte Award-Grafik löst die Zuordnung bei nicht zurückgeholten Konten bis
+  zum nächsten Lauf.
 - `/Mitglieder` (gross) gibt 404 statt 301; Sortierung „Neueste“ (`COALESCE`) ohne Index.
 - ZWNJ in persischen Namen wird bei der Registrierung abgewiesen.
 - Kein Test für `Cache-Control: private` auf Seiten mit Benutzermenü; das Benutzermenü schliesst
