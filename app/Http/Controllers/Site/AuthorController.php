@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Site;
 
 use App\Models\Article;
 use App\Routing\ContentResolver;
+use App\Routing\ContentUrl;
 use App\View\Excerpt;
 use App\View\PageMeta;
 use Illuminate\Contracts\View\View;
@@ -39,6 +40,7 @@ class AuthorController
                 index: $articles->currentPage() === 1,
                 breadcrumbs: [
                     ['label' => 'Startseite', 'url' => '/'],
+                    ['label' => 'Team', 'url' => ContentUrl::overview('team')],
                     ['label' => $name, 'url' => null],
                 ],
             ),

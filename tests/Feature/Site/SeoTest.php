@@ -3,6 +3,7 @@
 use App\Models\Article;
 use App\Models\Author;
 use App\Models\Episode;
+use App\Models\Page;
 use App\Models\Series;
 use App\Routing\ContentUrl;
 use Illuminate\Support\Facades\Storage;
@@ -117,4 +118,26 @@ it('canonicalises magazine pages to themselves with a cleaned query', function (
         ->assertSee($link(url('/magazin?serie=voyager&page=2')), false)
         ->assertDontSee('utm_source', false)->assertDontSee('evil=1', false);
     $this->get('/magazin?page=99')->assertOk()->assertSee('noindex', false)->assertDontSee('rel="canonical"', false);
+});
+
+/** Namen und Ziele der BreadcrumbList einer Antwort. */
+function seoBreadcrumbItems(string $html): array
+{
+    $list = collect(seoJsonLd($html))->firstWhere('@type', 'BreadcrumbList');
+
+    return array_map(fn (array $item) => [$item['name'], $item['item'] ?? null], $list['itemListElement'] ?? []);
+}
+
+it('uses the same breadcrumb wording on pages and author pages', function () {
+    Page::factory()->published()->create(['slug' => 'kontakt', 'title' => 'Kontakt']);
+    $author = Author::factory()->publicProfile()->create(['name' => 'Testautorin']);
+    Article::factory()->published(now()->subDay()->toDateTimeString())->create()->authors()->attach($author);
+
+    $page = $this->get('/kontakt')->assertOk()
+        ->assertSeeInOrder(['aria-label="Brotkrumen"', '<a href="/">Startseite</a>', 'Kontakt'], false);
+    expect(seoBreadcrumbItems($page->getContent()))->toBe([['Startseite', url('/')], ['Kontakt', null]]);
+
+    $profile = $this->get(ContentUrl::for($author))->assertOk()
+        ->assertSeeInOrder(['aria-label="Brotkrumen"', '<a href="/">Startseite</a>', '<a href="/team">Team</a>', 'Testautorin'], false);
+    expect(seoBreadcrumbItems($profile->getContent()))->toBe([['Startseite', url('/')], ['Team', url('/team')], ['Testautorin', null]]);
 });
