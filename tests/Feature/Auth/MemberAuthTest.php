@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\VerifyEmailController;
 use App\Livewire\Auth\Login;
 use App\Livewire\Auth\Register;
+use App\Members\LoginThrottleKey;
 use App\Models\Page;
 use App\Models\User;
 use App\Notifications\RegistrationAttemptForExistingEmail;
@@ -10,6 +11,7 @@ use App\Notifications\VerifyMemberEmail;
 use App\Routing\RedirectResolver;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Route;
@@ -153,14 +155,84 @@ it('counts zero-width variants on the same login limit', function (string $varia
     $this->assertGuest();
 })->with(['trailing' => "Kirk\u{200B}", 'inside' => "Ki\u{200B}rk", 'bom' => "\u{FEFF}Kirk"]);
 
-it('counts spelling variants of a found account on its own key', function () {
-    User::factory()->create(['name' => 'Kirk', 'email' => 'kirk@example.test']);
+/**
+ * Error messages of five failed logins with $variants, then one with $final and the
+ * right password of an existing account; numbers (seconds) neutralized.
+ *
+ * @param  list<string>  $variants
+ * @return list<string>
+ */
+function memberAuthLoginAnswers(array $variants, string $final): array
+{
+    $answers = [];
 
-    foreach (['Kirk', 'kirk@example.test', 'KIRK', 'Kirk@Example.test', 'kIrK'] as $identifier) {
-        livewire(Login::class)->set('identifier', $identifier)->set('password', 'falsch')->call('login');
+    foreach ([...$variants, $final] as $identifier) {
+        $errors = livewire(Login::class)->set('identifier', $identifier)->set('password', $identifier === $final ? 'password' : 'falsch')
+            ->call('login')->errors();
+        $answers[] = (string) preg_replace('/\d+/', '#', (string) $errors->first('identifier'));
     }
 
-    livewire(Login::class)->set('identifier', 'KIRK@EXAMPLE.TEST')->set('password', 'password')->call('login')
+    return $answers;
+}
+
+it('answers accent variants of an existing and an unknown email identically (I3)', function () {
+    User::factory()->create(['name' => 'Kirk', 'email' => 'kirk@example.test', 'password' => Hash::make('password')]);
+
+    // Accents as combining marks: the rate limiter's own HTML-entity folding only covers
+    // precomposed Latin letters, the collation of users.email ignores both.
+    $marks = ["\u{0301}", "\u{0300}", "\u{0302}", "\u{0308}", "\u{0303}"];
+
+    $existing = memberAuthLoginAnswers(array_map(fn ($m) => "ki{$m}rk@example.test", $marks), 'kirk@example.test');
+    $unknown = memberAuthLoginAnswers(array_map(fn ($m) => "spo{$m}ck@example.test", $marks), 'spock@example.test');
+
+    expect($existing)->toBe($unknown)
+        ->and($existing[4])->toBe(Login::FAILED_MESSAGE)
+        ->and($existing[5])->toContain('Zu viele Anmeldeversuche');
+    $this->assertGuest();
+});
+
+it('keeps the nickname and the email of one account on separate limits (I3)', function () {
+    User::factory()->create(['name' => 'Kirk', 'email' => 'kirk@example.test']);
+
+    foreach (['Kirk', 'KIRK', 'kirk', 'kIrK', 'Kirk'] as $identifier) {
+        livewire(Login::class)->set('identifier', $identifier)->set('password', 'falsch')->call('login')
+            ->assertSee(Login::FAILED_MESSAGE);
+    }
+
+    // Case variants of the nickname share one key; the email and an accented nickname do not.
+    livewire(Login::class)->set('identifier', 'KIRK')->set('password', 'password')->call('login')
+        ->assertSee('Zu viele Anmeldeversuche');
+    livewire(Login::class)->set('identifier', 'Kírk')->set('password', 'falsch')->call('login')
+        ->assertSee(Login::FAILED_MESSAGE);
+    livewire(Login::class)->set('identifier', 'kirk@example.test')->set('password', 'password')->call('login')
+        ->assertHasNoErrors();
+    $this->assertAuthenticated();
+});
+
+it('folds identifiers like the columns compare them (I3)', function () {
+    $collations = collect(DB::select(
+        'select column_name as c, collation_name as k from information_schema.columns where table_schema = database() and table_name = ? and column_name in (?, ?)',
+        ['users', 'name', 'email'],
+    ))->pluck('k', 'c');
+
+    expect($collations['email'])->toBe(LoginThrottleKey::EMAIL_COLLATION)
+        ->and($collations['name'])->toBe(LoginThrottleKey::NAME_COLLATION)
+        ->and(LoginThrottleKey::for('Kírk@Example.test'))->toBe(LoginThrottleKey::for('kirk@example.test'))
+        ->and(LoginThrottleKey::for("ki\u{0301}rk@example.test"))->toBe(LoginThrottleKey::for('kirk@example.test'))
+        ->and(LoginThrottleKey::for('ｋｉｒｋ@example.test'))->toBe(LoginThrottleKey::for('kirk@example.test'))
+        ->and(LoginThrottleKey::for("ki\u{200B}rk@example.test"))->toBe(LoginThrottleKey::for('kirk@example.test'))
+        ->and(LoginThrottleKey::for('KIRK'))->toBe(LoginThrottleKey::for('kirk'))
+        ->and(LoginThrottleKey::for('Kírk'))->not->toBe(LoginThrottleKey::for('Kirk'))
+        ->and(LoginThrottleKey::for('kirk@example.test'))->not->toContain('kirk');
+});
+
+it('limits failed logins per IP across identifiers (I3)', function () {
+    foreach (range(1, Login::MAX_IP_ATTEMPTS) as $attempt) {
+        livewire(Login::class)->set('identifier', "probe{$attempt}@example.test")->set('password', 'falsch')->call('login')
+            ->assertSee(Login::FAILED_MESSAGE);
+    }
+
+    livewire(Login::class)->set('identifier', 'noch-eine@example.test')->set('password', 'falsch')->call('login')
         ->assertSee('Zu viele Anmeldeversuche');
 });
 

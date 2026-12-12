@@ -3,6 +3,7 @@
 namespace App\Livewire\Auth;
 
 use App\Members\InvisibleCharacters;
+use App\Members\LoginThrottleKey;
 use App\View\PageMeta;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -23,6 +24,11 @@ class Login extends Component
     public const FAILED_MESSAGE = 'Nickname/E-Mail oder Passwort falsch.';
 
     public const MAX_ATTEMPTS = 5;
+
+    /** Failed logins per IP across all identifiers, against wide guessing. */
+    public const MAX_IP_ATTEMPTS = 20;
+
+    public const IP_DECAY_SECONDS = 600;
 
     /**
      * Ruling P8: checked when no password hash exists (unknown identifier, legacy
@@ -46,18 +52,16 @@ class Login extends Component
         $ip = (string) request()->ip();
         $identifier = trim($this->identifier);
 
-        // Invisible characters are never part of a valid identifier: same generic failure.
-        $candidate = InvisibleCharacters::contains($identifier) ? null : $this->candidate($identifier);
+        // Limits depend on the identifier as typed (folded like the database compares it)
+        // and on the IP only, never on whether an account exists: spelling variants share
+        // one key, and the lockout reveals nothing about registered addresses (I3).
+        $limits = [
+            'member-login:'.LoginThrottleKey::for($identifier).'|'.$ip => [self::MAX_ATTEMPTS, 60],
+            'member-login-ip:'.$ip => [self::MAX_IP_ATTEMPTS, self::IP_DECAY_SECONDS],
+        ];
 
-        // Per identifier and IP; a found account also counts on its own key, so spelling
-        // variants of the same identifier never get fresh attempts.
-        $keys = ['member-login:'.InvisibleCharacters::throttleKey($identifier).'|'.$ip];
-        if ($candidate !== null) {
-            $keys[] = 'member-login-user:'.$candidate->getAuthIdentifier().'|'.$ip;
-        }
-
-        foreach ($keys as $key) {
-            if (RateLimiter::tooManyAttempts($key, self::MAX_ATTEMPTS)) {
+        foreach ($limits as $key => [$max]) {
+            if (RateLimiter::tooManyAttempts($key, $max)) {
                 event(new Lockout(request()));
 
                 throw ValidationException::withMessages([
@@ -65,6 +69,9 @@ class Login extends Component
                 ]);
             }
         }
+
+        // Invisible characters are never part of a valid identifier: same generic failure.
+        $candidate = InvisibleCharacters::contains($identifier) ? null : $this->candidate($identifier);
 
         // Legacy accounts have no password (null), despite the contract's string type.
         $hasPassword = $candidate !== null && filled($candidate->getAuthPassword());
@@ -75,17 +82,16 @@ class Login extends Component
         }
 
         if (! $hasPassword || ! Auth::attempt($this->credentials($identifier), $this->remember)) {
-            foreach ($keys as $key) {
-                RateLimiter::hit($key, 60);
+            foreach ($limits as $key => [, $decay]) {
+                RateLimiter::hit($key, $decay);
             }
             $this->reset('password');
 
             throw ValidationException::withMessages(['identifier' => self::FAILED_MESSAGE]);
         }
 
-        foreach ($keys as $key) {
-            RateLimiter::clear($key);
-        }
+        // The IP counter stays: one valid account must not reset wide guessing.
+        RateLimiter::clear(array_key_first($limits));
         session()->regenerate();
 
         $user = Auth::user();
