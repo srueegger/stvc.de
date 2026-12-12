@@ -7,14 +7,24 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
+    private const NAME_COLLATION = 'utf8mb4_uca1400_as_ci';
+
     public function up(): void
     {
+        $this->assertNoDuplicateNames();
+
+        // Gross/Klein egal, Akzente zaehlen ("Müller" und "Muller" sind verschieden).
+        DB::statement('ALTER TABLE users MODIFY name VARCHAR(255) COLLATE '.self::NAME_COLLATION.' NOT NULL');
+
         Schema::table('users', function (Blueprint $table) {
-            // Der Nickname ist `name`; die Kollation (utf8mb4_unicode_ci) macht ihn case-insensitiv eindeutig.
             $table->unique('name');
+        });
+
+        Schema::table('users', function (Blueprint $table) {
             $table->string('email')->nullable()->change();
             $table->string('password')->nullable()->change();
 
+            $table->boolean('is_legacy')->default(false);
             $table->dateTime('claimed_at')->nullable();
             $table->dateTime('legacy_registered_at')->nullable();
             $table->dateTime('last_login_at')->nullable();
@@ -32,6 +42,23 @@ return new class extends Migration
         });
 
         $this->verifyTeamAccounts();
+    }
+
+    /** Bricht mit den betroffenen IDs ab, statt den Index halb angelegt zu hinterlassen. */
+    public function assertNoDuplicateNames(): void
+    {
+        $groups = DB::table('users')
+            ->selectRaw('GROUP_CONCAT(id ORDER BY id) AS ids')
+            ->groupByRaw('TRIM(name) COLLATE '.self::NAME_COLLATION)
+            ->havingRaw('COUNT(*) > 1')
+            ->pluck('ids');
+
+        if ($groups->isNotEmpty()) {
+            throw new RuntimeException(
+                'users.name enthaelt Duplikate (Gross/Klein, Leerzeichen); bitte zuerst bereinigen. Betroffene IDs: '
+                .$groups->implode('; ')
+            );
+        }
     }
 
     /** MustVerifyEmail: bestehende Team-Konten gelten als verifiziert. */
@@ -52,12 +79,16 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('users', function (Blueprint $table) {
+            $table->dropUnique(['name']);
+        });
+
+        Schema::table('users', function (Blueprint $table) {
             $table->dropColumn([
+                'is_legacy',
                 'claimed_at', 'legacy_registered_at', 'last_login_at', 'last_seen_at',
                 'pending_roles', 'anonymized_at', 'points', 'bonus_points',
                 'family_points', 'activity_rate', 'legacy_character_points', 'legacy_rank',
             ]);
-            $table->dropUnique(['name']);
         });
 
         // email/password bleiben nullable: ein Zurueck auf NOT NULL scheitert an importierten Altkonten.

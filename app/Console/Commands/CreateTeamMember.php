@@ -25,13 +25,13 @@ class CreateTeamMember extends Command
     {
         $data = [
             'email' => $this->argument('email'),
-            'name' => $this->argument('name'),
+            'name' => trim((string) $this->argument('name')),
             'role' => $this->option('role'),
         ];
 
         $validator = Validator::make($data, [
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')],
-            'name' => ['required', 'string', 'max:255'],
+            'name' => ['required', 'string', 'max:255', Rule::unique('users', 'name')],
             'role' => ['required', Rule::in(User::TEAM_ROLES)],
         ]);
 

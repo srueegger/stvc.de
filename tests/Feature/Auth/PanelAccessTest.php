@@ -45,11 +45,11 @@ it('seeds the team and member roles idempotently', function () {
         ->toBe(['admin', 'chefredaktion', 'mitglied', 'moderator', 'redakteur']);
 });
 
-it('keeps nickname and roles out of mass assignment', function () {
+it('keeps roles out of mass assignment', function () {
     $user = new User;
-    $user->fill(['name' => 'A', 'nickname' => 'nick', 'roles' => 'admin']);
+    $user->fill(['name' => 'A', 'roles' => 'admin']);
 
-    expect($user->nickname)->toBeNull();
+    expect($user->getAttributes())->not->toHaveKey('roles');
 });
 
 it('creates a team member and sends a Filament reset link', function () {

@@ -10,6 +10,7 @@ use Filament\Panel;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -52,6 +53,12 @@ class User extends Authenticatable implements FilamentUser, HasMedia, LegacyMapp
 
     public const ANONYMIZED_NAME = 'Ehemaliges Mitglied';
 
+    /** @return Attribute<string, string> */
+    protected function name(): Attribute
+    {
+        return Attribute::set(fn (string $value): string => trim($value));
+    }
+
     public function isClaimed(): bool
     {
         return $this->claimed_at !== null;
@@ -60,7 +67,7 @@ class User extends Authenticatable implements FilamentUser, HasMedia, LegacyMapp
     /** An imported legacy account whose owner has not reclaimed it yet. */
     public function isLegacyUnclaimed(): bool
     {
-        return $this->claimed_at === null && $this->legacyIds()->exists();
+        return $this->is_legacy && $this->claimed_at === null;
     }
 
     public function isAnonymized(): bool
@@ -126,6 +133,7 @@ class User extends Authenticatable implements FilamentUser, HasMedia, LegacyMapp
             'last_seen_at' => 'datetime',
             'anonymized_at' => 'datetime',
             'pending_roles' => 'array',
+            'is_legacy' => 'boolean',
         ];
     }
 }

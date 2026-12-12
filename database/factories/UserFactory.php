@@ -64,6 +64,7 @@ class UserFactory extends Factory
             'email_verified_at' => null,
             'password' => null,
             'claimed_at' => null,
+            'is_legacy' => true,
             'legacy_registered_at' => now()->subYears(5),
         ])->afterCreating(function (User $user) {
             $user->assignLegacyId('stvcwebsite.mitglieder', fake()->unique()->numberBetween(1, 1_000_000));
@@ -77,6 +78,7 @@ class UserFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'claimed_at' => now(),
+            'is_legacy' => true,
             'legacy_registered_at' => now()->subYears(5),
         ])->afterCreating(function (User $user) {
             $user->assignLegacyId('stvcwebsite.mitglieder', fake()->unique()->numberBetween(1, 1_000_000));

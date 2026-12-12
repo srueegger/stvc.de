@@ -7,6 +7,7 @@ use App\Support\LegacyMapped;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Schema;
 use Spatie\MediaLibrary\HasMedia;
@@ -86,18 +87,62 @@ it('seeds the member and moderator roles', function () {
     expect(Role::query()->whereIn('name', ['mitglied', 'moderator'])->count())->toBe(2);
 });
 
-it('marks existing team accounts as verified in the migration', function () {
+it('keeps accents significant but ignores case in nicknames', function () {
+    User::factory()->create(['name' => 'Müller']);
+    User::factory()->create(['name' => 'Muller']);
+
+    expect(User::query()->whereIn('name', ['Müller', 'Muller'])->count())->toBe(2)
+        ->and(fn () => User::factory()->create(['name' => 'MÜLLER']))
+        ->toThrow(UniqueConstraintViolationException::class);
+});
+
+it('trims nicknames on save', function () {
+    expect(User::factory()->create(['name' => ' kirk '])->fresh()->name)->toBe('kirk');
+});
+
+it('rejects a duplicate nickname in the team member command', function () {
+    User::factory()->create(['name' => 'Kirk']);
+
+    $this->artisan('stvc:team-member', ['email' => 'x@example.test', 'name' => 'kirk'])->assertFailed();
+});
+
+it('derives legacy-unclaimed state from the is_legacy flag without queries', function () {
+    $user = User::factory()->legacyUnclaimed()->create();
+    DB::enableQueryLog();
+
+    expect($user->isLegacyUnclaimed())->toBeTrue()
+        ->and(DB::getQueryLog())->toBeEmpty()
+        ->and(User::factory()->create()->isLegacyUnclaimed())->toBeFalse();
+});
+
+it('drops the old nickname column', function () {
+    expect(Schema::hasColumn('users', 'nickname'))->toBeFalse()
+        ->and(Schema::hasColumn('users', 'is_legacy'))->toBeTrue();
+});
+
+it('runs the team verification and duplicate check of the migration', function () {
     $team = User::factory()->unverified()->withRole('redakteur')->create();
     $other = User::factory()->unverified()->create();
 
     $migration = require database_path('migrations/2026_12_12_100000_extend_users_for_members.php');
-    // Only the data fix is re-run: the schema part would fail on existing columns.
-    $reflection = new ReflectionMethod($migration, 'verifyTeamAccounts');
-    $reflection->invoke($migration);
+    $migration->verifyTeamAccounts();
+    $migration->assertNoDuplicateNames();
 
     expect($team->fresh()->email_verified_at)->not->toBeNull()
-        ->and($other->fresh()->email_verified_at)->toBeNull()
-        ->and(Schema::hasColumn('users', 'claimed_at'))->toBeTrue();
+        ->and($other->fresh()->email_verified_at)->toBeNull();
+
+    // Same collation as the unique index, applied to data that predates it.
+    Schema::table('users', fn ($t) => $t->dropUnique(['name']));
+    User::factory()->create(['name' => 'dupe']);
+    DB::table('users')->insert(['name' => 'DUPE', 'email' => 'dupe2@example.test']);
+
+    try {
+        expect(fn () => $migration->assertNoDuplicateNames())->toThrow(RuntimeException::class, 'Betroffene IDs');
+    } finally {
+        // DDL commits implicitly in MariaDB: restore the schema and data by hand.
+        DB::table('users')->delete();
+        Schema::table('users', fn ($t) => $t->unique('name'));
+    }
 });
 
 it('marks team members created by the command as verified', function () {
