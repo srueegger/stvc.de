@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Auth\VerifyEmailController;
 use App\Livewire\Auth\Login;
 use App\Livewire\Auth\Register;
 use App\Models\Page;
@@ -8,6 +9,7 @@ use App\Notifications\RegistrationAttemptForExistingEmail;
 use App\Routing\RedirectResolver;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\URL;
@@ -104,6 +106,19 @@ it('rejects an unknown identifier with the same message', function () {
         ->assertSee('Nickname/E-Mail oder Passwort falsch');
 });
 
+it('checks a dummy hash when there is no password to compare (equal timing)', function (string $identifier) {
+    User::factory()->legacyUnclaimed()->create(['name' => 'Altmitglied']);
+    Hash::spy();
+
+    livewire(Login::class)
+        ->set('identifier', $identifier)
+        ->set('password', 'irgendwas')
+        ->call('login')
+        ->assertSee('Nickname/E-Mail oder Passwort falsch');
+
+    Hash::shouldHaveReceived('check')->once()->with('irgendwas', Login::DUMMY_HASH);
+})->with(['unknown identifier' => 'niemand@example.test', 'legacy account without password' => 'Altmitglied']);
+
 it('always shows the reclaim hint on the login page', function () {
     $this->get('/anmelden')
         ->assertOk()
@@ -168,10 +183,10 @@ it('registers a member, sends the verification mail and redirects to the notice'
         ->and($user->is_legacy)->toBeFalse()
         ->and($user->hasVerifiedEmail())->toBeFalse()
         ->and($user->profile)->not->toBeNull()
-        ->and(Auth::id())->toBe($user->id)
         ->and(session('status'))->toBe(Register::SUCCESS_MESSAGE);
 
     Notification::assertSentTo($user, VerifyEmail::class);
+    $this->assertGuest();
 });
 
 it('rejects a nickname that exists in another case with a reclaim link', function () {
@@ -224,8 +239,8 @@ it('answers a known email exactly like a new one and notifies the owner', functi
     $knownStatus = session('status');
 
     expect(User::count())->toBe(1)
-        ->and(Auth::check())->toBeFalse()
         ->and($knownStatus)->toBe(Register::SUCCESS_MESSAGE);
+    $this->assertGuest();
 
     Notification::assertSentTo($owner, RegistrationAttemptForExistingEmail::class);
     Notification::assertNotSentTo($owner, VerifyEmail::class);
@@ -235,7 +250,10 @@ it('answers a known email exactly like a new one and notifies the owner', functi
         ->assertHasNoErrors()
         ->assertRedirect('/email-bestaetigen');
 
-    expect(session('status'))->toBe($knownStatus);
+    // Ruling P7: same text, same target and the same auth state (not logged in) for both.
+    expect(session('status'))->toBe($knownStatus)
+        ->and(User::where('email', 'unbekannt@example.test')->exists())->toBeTrue();
+    $this->assertGuest();
 });
 
 it('links the existing-email mail to reclaiming the account', function () {
@@ -291,12 +309,9 @@ it('throttles the fourth registration per hour and IP', function () {
     Notification::fake();
 
     foreach (range(1, 3) as $i) {
-        session()->flush();
-        Auth::logout();
         memberAuthRegister(['name' => "Mitglied {$i}x", 'email' => "m{$i}@example.test"])->assertHasNoErrors();
     }
 
-    Auth::logout();
     memberAuthRegister(['name' => 'Mitglied 4x', 'email' => 'm4@example.test'])
         ->assertHasErrors(['form'])
         ->assertSee('Zu viele Registrierungen');
@@ -313,39 +328,105 @@ it('serves the registration page with noindex', function () {
 
 // --- E-Mail bestaetigen ------------------------------------------------------
 
-it('verifies the email with the signed link', function () {
+/**
+ * Signed verification link as the VerifyEmail notification builds it.
+ */
+function memberAuthVerifyUrl(User $user, ?string $hash = null, int $minutes = 60): string
+{
+    return URL::temporarySignedRoute('verification.verify', now()->addMinutes($minutes), [
+        'id' => $user->id,
+        'hash' => $hash ?? sha1($user->email),
+    ]);
+}
+
+it('verifies the email with the signed link and logs in without a session', function () {
     $user = User::factory()->unverified()->create();
 
-    $url = URL::temporarySignedRoute('verification.verify', now()->addHour(), [
-        'id' => $user->id,
-        'hash' => sha1($user->email),
-    ]);
-
-    $this->actingAs($user)->get($url)->assertRedirect('/email-bestaetigen');
+    $this->get(memberAuthVerifyUrl($user))->assertRedirect('/');
 
     expect($user->fresh()->hasVerifiedEmail())->toBeTrue();
+    $this->assertAuthenticatedAs($user);
 });
 
-it('rejects an unsigned verification link', function () {
+it('rejects a tampered hash, an unsigned and an expired link with a clear message', function (string $case) {
     $user = User::factory()->unverified()->create();
 
-    $this->actingAs($user)->get("/email-bestaetigen/{$user->id}/".sha1($user->email))->assertForbidden();
+    $url = match ($case) {
+        'tampered hash' => memberAuthVerifyUrl($user, sha1('andere@example.test')),
+        'unsigned' => "/email-bestaetigen/{$user->id}/".sha1($user->email),
+        'expired' => memberAuthVerifyUrl($user, minutes: 60),
+    };
+
+    if ($case === 'expired') {
+        $this->travel(61)->minutes();
+    }
+
+    $this->get($url)->assertForbidden()->assertSee(VerifyEmailController::INVALID_LINK_MESSAGE)->assertSee('name="email"', false);
 
     expect($user->fresh()->hasVerifiedEmail())->toBeFalse();
+    $this->assertGuest();
+})->with(['tampered hash', 'unsigned', 'expired']);
+
+it('rejects a signed link of a manipulated id', function () {
+    $user = User::factory()->unverified()->create();
+    $other = User::factory()->unverified()->create();
+
+    $this->get(memberAuthVerifyUrl($other, sha1($user->email)))->assertForbidden();
+
+    expect($user->fresh()->hasVerifiedEmail())->toBeFalse()
+        ->and($other->fresh()->hasVerifiedEmail())->toBeFalse();
 });
 
-it('resends the verification mail', function () {
+it('resends the verification mail to a signed-in unverified account with the button', function () {
     Notification::fake();
     $user = User::factory()->unverified()->create();
 
+    $this->actingAs($user)->get('/email-bestaetigen')->assertOk()
+        ->assertSee('Bestätigungslink erneut senden')
+        ->assertDontSee('name="email"', false);
     $this->actingAs($user)->post('/email-bestaetigen/senden')->assertRedirect();
 
     Notification::assertSentTo($user, VerifyEmail::class);
 });
 
-it('shows the verification notice to guests and members', function () {
-    $this->get('/email-bestaetigen')->assertOk()->assertSee('<meta name="robots" content="noindex">', false);
-    $this->actingAs(User::factory()->unverified()->create())->get('/email-bestaetigen')->assertOk()->assertSee('erneut senden');
+it('resends for guests with a generic answer, only to existing unverified accounts', function () {
+    Notification::fake();
+    $unverified = User::factory()->unverified()->create(['email' => 'offen@example.test']);
+    $verified = User::factory()->create(['email' => 'fertig@example.test']);
+
+    $answers = [];
+    foreach (['OFFEN@example.test', 'fertig@example.test', 'niemand@example.test'] as $email) {
+        $response = $this->from('/email-bestaetigen')->post('/email-bestaetigen/senden', ['email' => $email]);
+        $response->assertRedirect('/email-bestaetigen')->assertSessionHasNoErrors();
+        $answers[] = session('status');
+    }
+
+    expect(array_unique($answers))->toBe([VerifyEmailController::RESEND_MESSAGE]);
+    Notification::assertSentTo($unverified, VerifyEmail::class);
+    Notification::assertSentToTimes($unverified, VerifyEmail::class, 1);
+    Notification::assertNotSentTo($verified, VerifyEmail::class);
+    $this->assertGuest();
+});
+
+it('throttles guest resends to three per hour per email and IP', function () {
+    Notification::fake();
+    $user = User::factory()->unverified()->create(['email' => 'offen@example.test']);
+
+    foreach (range(1, 3) as $i) {
+        $this->from('/email-bestaetigen')->post('/email-bestaetigen/senden', ['email' => 'offen@example.test'])->assertSessionHasNoErrors();
+        $this->travel(61)->seconds();
+    }
+
+    $this->from('/email-bestaetigen')->post('/email-bestaetigen/senden', ['email' => 'offen@example.test'])
+        ->assertSessionHasErrors('email');
+
+    Notification::assertSentToTimes($user, VerifyEmail::class, 3);
+});
+
+it('shows the verification notice with the resend form to guests', function () {
+    $this->get('/email-bestaetigen')->assertOk()
+        ->assertSee('<meta name="robots" content="noindex">', false)
+        ->assertSee('name="email"', false);
 });
 
 it('sends unverified members from member routes to the notice', function () {

@@ -7,6 +7,7 @@ use Illuminate\Auth\Events\Lockout;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -21,6 +22,12 @@ class Login extends Component
     public const FAILED_MESSAGE = 'Nickname/E-Mail oder Passwort falsch.';
 
     public const MAX_ATTEMPTS = 5;
+
+    /**
+     * Ruling P8: checked when no password hash exists (unknown identifier, legacy
+     * account), so every failed login costs the same bcrypt time.
+     */
+    public const DUMMY_HASH = '$2y$12$sLqSsjrfbtdQ1qApSaU4F.7DV/hVU5Xpqpb0OYvIkH4gFKA7y7uYO';
 
     public string $identifier = '';
 
@@ -52,7 +59,16 @@ class Login extends Component
             'password' => $this->password,
         ];
 
-        if (! Auth::attempt($credentials, $this->remember)) {
+        $candidate = Auth::getProvider()->retrieveByCredentials($credentials);
+
+        // Legacy accounts have no password (null), despite the contract's string type.
+        $hasPassword = $candidate !== null && filled($candidate->getAuthPassword());
+
+        if (! $hasPassword) {
+            Hash::check($this->password, self::DUMMY_HASH);
+        }
+
+        if (! $hasPassword || ! Auth::attempt($credentials, $this->remember)) {
             RateLimiter::hit($key, 60);
             $this->reset('password');
 

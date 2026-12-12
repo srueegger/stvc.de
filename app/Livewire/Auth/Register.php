@@ -8,7 +8,6 @@ use App\View\PageMeta;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Contracts\View\View;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -114,10 +113,8 @@ class Register extends Component
             return $user;
         });
 
+        // Ruling P7: no login here, so a known and a new address leave the same session state.
         event(new Registered($user));
-
-        Auth::login($user);
-        session()->regenerate();
 
         $this->succeed();
     }

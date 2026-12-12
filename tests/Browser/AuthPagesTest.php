@@ -6,6 +6,10 @@ it('is accessible', function (string $path) {
     assertAccessible($path);
 })->with(['/anmelden', '/registrieren', '/email-bestaetigen']);
 
+it('shows an invalid confirmation link accessibly with the resend form', function () {
+    assertAccessible('/email-bestaetigen/1/'.sha1('x'));
+});
+
 it('shows the verification notice accessibly to an unverified member', function () {
     $this->actingAs(User::factory()->unverified()->create());
 
@@ -62,6 +66,7 @@ it('registers and shows the notice, and shows a taken nickname accessibly', func
         ->click('@register-submit')
         ->waitForText('Wir haben dir eine E-Mail geschickt')
         ->assertPathIs('/email-bestaetigen')
+        ->assertDontSee('Abmelden')
         ->assertSee('Bestätigungslink erneut senden')
         ->assertNoJavaScriptErrors();
 

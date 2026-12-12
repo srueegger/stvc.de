@@ -80,6 +80,7 @@ Route::get('/team', TeamController::class)->name('team');
 Route::get('/suche', SearchController::class)->name('search');
 
 // Mitglieder: Anmelden, Registrieren, E-Mail bestaetigen (Gruppe "member" = auth + verified, bootstrap/app.php).
+// Bestaetigen und erneut senden gehen ohne Anmeldung (Ruling P7); die Signatur prueft der Controller.
 Route::middleware('guest')->group(function () {
     Route::get('/anmelden', Login::class)->name('login');
     Route::get('/registrieren', Register::class)->name('register');
@@ -87,11 +88,11 @@ Route::middleware('guest')->group(function () {
 Route::post('/abmelden', LogoutController::class)->name('logout');
 Route::get('/email-bestaetigen', [VerifyEmailController::class, 'notice'])->name('verification.notice');
 Route::get('/email-bestaetigen/{id}/{hash}', [VerifyEmailController::class, 'verify'])
-    ->middleware(['auth', 'signed', 'throttle:6,1'])
+    ->middleware('throttle:6,1')
     ->where(['id' => '[0-9]+', 'hash' => '[0-9a-f]+'])
     ->name('verification.verify');
 Route::post('/email-bestaetigen/senden', [VerifyEmailController::class, 'send'])
-    ->middleware(['auth', 'throttle:6,1'])
+    ->middleware('throttle:6,1')
     ->name('verification.send');
 
 Route::get('/sitemap.xml', [SitemapController::class, 'sitemap'])->name('sitemap');
