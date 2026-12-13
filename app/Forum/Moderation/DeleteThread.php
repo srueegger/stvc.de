@@ -10,43 +10,60 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
-/** A moderator soft-deletes a thread with all its posts; ForumPostDeleted for each post (points). */
+/**
+ * A moderator soft-deletes a thread with all its posts; ForumPostDeleted for each post this
+ * call deleted (points). A thread deleted meanwhile (stale model, second moderator) is left
+ * alone: no second round of events.
+ */
 class DeleteThread
 {
+    /** Posts loaded at once for the events (the longest legacy threads hold 30,000 posts). */
+    private const EVENT_CHUNK = 500;
+
     public function handle(User $moderator, ForumThread $thread): void
     {
         Gate::forUser($moderator)->authorize('moderate', $thread);
 
-        $posts = $thread->posts()->get();
+        $postIds = DB::transaction(function () use ($thread): ?array {
+            if (! ForumThread::query()->whereKey($thread->id)->lockForUpdate()->exists()) {
+                return null;
+            }
 
-        DB::transaction(function () use ($thread, $posts): void {
+            // Locks the posts still there: exactly these are deleted below (and get an event).
+            $ids = ForumPost::query()->where('thread_id', $thread->id)->lockForUpdate()->pluck('id')
+                ->map(fn ($id): int => (int) $id)->all();
             $now = now();
 
-            // One statement for long threads; no body changes (no ForumHtml needed).
-            ForumPost::query()->whereKey($posts->modelKeys())
+            // One statement by thread for long threads; no body changes (no ForumHtml needed).
+            ForumPost::query()->where('thread_id', $thread->id)
                 ->update(['deleted_at' => $now, 'locally_modified_at' => $now]);
-
-            $posts->each(function (ForumPost $post) use ($now): void {
-                $post->forceFill(['deleted_at' => $now, 'locally_modified_at' => $now])->syncOriginal();
-            });
 
             $thread->forceFill(['locally_modified_at' => $now])->save();
             $thread->delete();
 
             ForumCounters::thread($thread);
             ForumCounters::forum($thread->forum);
+
+            return $ids;
         });
 
-        // The posts were deleted by a bulk update (no model events): remove them from the index.
-        $thread->syncPostsToSearch();
+        if ($postIds === null) {
+            return;
+        }
 
-        foreach ($posts as $post) {
-            event(new ForumPostDeleted($post, $moderator));
+        foreach (array_chunk($postIds, self::EVENT_CHUNK) as $chunk) {
+            foreach (ForumPost::onlyTrashed()->whereKey($chunk)->orderBy('id')->get() as $post) {
+                event(new ForumPostDeleted($post, $moderator));
+            }
         }
 
         ModerationLog::record($moderator, 'thread-deleted', $thread, [
             'thread_id' => $thread->id,
             'forum_id' => $thread->forum_id,
         ]);
+
+        // Last: the posts were deleted by a bulk update (no model events), remove them from
+        // the index; an engine error must not skip the events and the log.
+        $thread->syncPostsToSearch();
     }
 }

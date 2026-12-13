@@ -124,6 +124,26 @@ class ForumPost extends Model
         return $query->with('thread');
     }
 
+    /**
+     * Soft-deletes the post unless it is already deleted: locks the row and checks again, so
+     * racing calls (or a stale model) delete it only once. Call inside a transaction. Returns
+     * whether this call deleted the post (only then may ForumPostDeleted fire).
+     *
+     * @param  array<string, mixed>  $attributes  saved together with the deletion
+     */
+    public function deleteOnce(array $attributes = []): bool
+    {
+        if (! static::query()->whereKey($this->getKey())->lockForUpdate()->exists()) {
+            return false;
+        }
+
+        if ($attributes !== []) {
+            $this->forceFill($attributes)->save();
+        }
+
+        return (bool) $this->delete();
+    }
+
     /** Relative permalink; the route resolves it to the thread page and anchor. */
     public function url(): string
     {

@@ -65,10 +65,15 @@ class ForumPostPolicy
             ->exists();
     }
 
+    /** Not for deleted posts (also merged-away ones): a stale menu must not act on them again. */
     public function moderate(User $user, ForumPost $post): bool
     {
-        $forum = $post->thread?->forum;
+        $thread = $post->thread;
 
-        return $forum !== null && $forum->isVisibleTo($user) && $forum->isModeratedBy($user);
+        return ! $post->trashed()
+            && $thread !== null
+            && ! $thread->trashed()
+            && $thread->forum->isVisibleTo($user)
+            && $thread->forum->isModeratedBy($user);
     }
 }

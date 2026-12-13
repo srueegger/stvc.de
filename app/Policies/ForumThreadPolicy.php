@@ -26,8 +26,10 @@ class ForumThreadPolicy
         return ! $thread->is_closed || $thread->forum->isModeratedBy($user);
     }
 
+    /** Not for deleted threads: a stale menu must not act on them again. */
     public function moderate(User $user, ForumThread $thread): bool
     {
-        return $thread->forum->isVisibleTo($user) && $thread->forum->isModeratedBy($user);
+        return ! $thread->trashed()
+            && $thread->forum->isVisibleTo($user) && $thread->forum->isModeratedBy($user);
     }
 }

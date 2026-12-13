@@ -1,5 +1,6 @@
 <?php
 
+use App\Forum\Actions\DeleteOwnPost;
 use App\Forum\Events\ForumPostCreated;
 use App\Forum\Events\ForumPostDeleted;
 use App\Forum\ForumAccess;
@@ -514,4 +515,20 @@ it('edits a legacy post with quotes nested seven deep', function () {
         ->toContain('<details>')
         ->toContain('<p>Antwort darunter</p>')
         ->and($legacy->edited_at)->not->toBeNull();
+});
+
+it('fires ForumPostDeleted once when the own post is deleted twice at the same time', function () {
+    Event::fake([ForumPostDeleted::class]);
+    $forum = forumWriteTestForum();
+    $author = User::factory()->create();
+    $thread = forumWriteTestThread($forum, [User::factory()->create(), $author]);
+    $post = $thread->posts()->latest('id')->first();
+    $racing = ForumPost::query()->find($post->id);
+
+    app(DeleteOwnPost::class)->handle($author, $post);
+    app(DeleteOwnPost::class)->handle($author, $racing);
+
+    Event::assertDispatchedTimes(ForumPostDeleted::class, 1);
+    expect($thread->refresh()->posts_count)->toBe(1)
+        ->and($thread->trashed())->toBeFalse();
 });

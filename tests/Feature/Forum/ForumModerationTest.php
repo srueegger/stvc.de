@@ -6,6 +6,7 @@ use App\Forum\ForumAccess;
 use App\Forum\ForumCounters;
 use App\Forum\Moderation\CloseThread;
 use App\Forum\Moderation\DeletePost;
+use App\Forum\Moderation\DeleteThread;
 use App\Forum\Moderation\HidePost;
 use App\Forum\Moderation\MergePosts;
 use App\Forum\Moderation\MergeThreads;
@@ -27,6 +28,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
@@ -611,4 +613,61 @@ it('refuses to merge hidden with visible posts in both directions', function () 
     expect($middle->refresh()->body)->toBe('<p>Beitrag 3</p>')
         ->and($late->refresh()->trashed())->toBeFalse()
         ->and(forumModerationTestActivity('posts-merged'))->toBeNull();
+});
+
+it('fires no second ForumPostDeleted for a post that is already deleted', function () {
+    Event::fake([ForumPostDeleted::class]);
+    $forum = forumModerationTestForum();
+    $moderator = forumModerationTestModerator($forum);
+    $thread = forumModerationTestThread($forum, [User::factory()->create(), User::factory()->create(), User::factory()->create()]);
+    [, $second, $third] = forumModerationTestPosts($thread);
+
+    // Trashed model (as Livewire rehydrates it): the policy refuses.
+    $second->delete();
+    expect(Gate::forUser($moderator)->allows('moderate', $second))->toBeFalse()
+        ->and(fn () => app(DeletePost::class)->handle($moderator, $second))->toThrow(AuthorizationException::class);
+
+    // Stale model of a post another moderator deleted meanwhile: nothing happens.
+    $stale = ForumPost::query()->find($third->id);
+    ForumPost::query()->find($third->id)->delete();
+    app(DeletePost::class)->handle($moderator, $stale);
+
+    Event::assertNotDispatched(ForumPostDeleted::class);
+    expect(forumModerationTestActivity('post-deleted'))->toBeNull();
+});
+
+it('refuses a stale post menu once its post was merged into another one', function () {
+    Event::fake([ForumPostDeleted::class]);
+    $forum = forumModerationTestForum();
+    $moderator = forumModerationTestModerator($forum);
+    $author = User::factory()->create();
+    $thread = forumModerationTestThread($forum, [User::factory()->create(), $author, $author]);
+    [, $keeper, $absorbed] = forumModerationTestPosts($thread);
+
+    $menu = Livewire::actingAs($moderator)->test(ThreadModeration::class, ['thread' => $thread, 'post' => $absorbed]);
+    app(MergePosts::class)->handle($moderator, $thread, [$keeper->id, $absorbed->id]);
+
+    $menu->callAction('deletePost')->assertForbidden();
+
+    Event::assertNotDispatched(ForumPostDeleted::class);
+});
+
+it('refuses moderation of a deleted thread and deletes a thread only once', function () {
+    Event::fake([ForumPostDeleted::class]);
+    $forum = forumModerationTestForum();
+    $moderator = forumModerationTestModerator($forum);
+    $thread = forumModerationTestThread($forum, [User::factory()->create(), User::factory()->create()]);
+    $stale = ForumThread::query()->find($thread->id);
+
+    app(DeleteThread::class)->handle($moderator, $thread);
+    Event::assertDispatchedTimes(ForumPostDeleted::class, 2);
+
+    expect(Gate::forUser($moderator)->allows('moderate', $thread))->toBeFalse()
+        ->and(fn () => app(DeleteThread::class)->handle($moderator, $thread))->toThrow(AuthorizationException::class);
+
+    // A stale model of the deleted thread: no second round of events.
+    app(DeleteThread::class)->handle($moderator, $stale);
+
+    Event::assertDispatchedTimes(ForumPostDeleted::class, 2);
+    expect(Activity::query()->where('log_name', 'forum')->where('description', 'thread-deleted')->count())->toBe(1);
 });

@@ -23,8 +23,10 @@ class DeleteOwnPost
         /** @var ForumThread $thread policy: the thread exists */
         $thread = $post->thread;
 
-        DB::transaction(function () use ($post, $thread): void {
-            $post->delete();
+        $deleted = DB::transaction(function () use ($post, $thread): bool {
+            if (! $post->deleteOnce()) {
+                return false;
+            }
 
             if (! $thread->posts()->exists()) {
                 $thread->delete();
@@ -32,9 +34,14 @@ class DeleteOwnPost
 
             ForumCounters::thread($thread);
             ForumCounters::forum($thread->forum);
+
+            return true;
         });
 
-        event(new ForumPostDeleted($post, $author));
+        // Deleted by a racing request already: that one fired the event.
+        if ($deleted) {
+            event(new ForumPostDeleted($post, $author));
+        }
 
         return $thread;
     }

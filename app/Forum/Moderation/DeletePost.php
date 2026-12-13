@@ -33,13 +33,21 @@ class DeletePost
             throw ValidationException::withMessages(['post' => self::FIRST_POST_MESSAGE]);
         }
 
-        DB::transaction(function () use ($post, $thread): void {
-            $post->forceFill(['locally_modified_at' => now()])->save();
-            $post->delete();
+        $deleted = DB::transaction(function () use ($post, $thread): bool {
+            if (! $post->deleteOnce(['locally_modified_at' => now()])) {
+                return false;
+            }
 
             ForumCounters::thread($thread);
             ForumCounters::forum($thread->forum);
+
+            return true;
         });
+
+        // Deleted meanwhile (stale model, second moderator): no second event, no log.
+        if (! $deleted) {
+            return;
+        }
 
         event(new ForumPostDeleted($post, $moderator));
 
