@@ -519,8 +519,8 @@ it('logs only ids, never titles or contents', function () {
     $thread = forumModerationTestThread($forum, [$author, $author, $author], attributes: ['title' => 'Geheimer Titel']);
     [, $second, $third] = forumModerationTestPosts($thread);
 
-    app(HidePost::class)->handle($moderator, $second);
     app(MergePosts::class)->handle($moderator, $thread, [$second->id, $third->id]);
+    app(HidePost::class)->handle($moderator, $second->refresh());
     app(RenameThread::class)->handle($moderator, $thread, 'Noch geheimer', 'Beschreibung geheim');
     app(CloseThread::class)->handle($moderator, $thread);
 
@@ -588,4 +588,27 @@ it('keeps moderated threads and posts on a re-import', function () {
         ->and(ForumThread::query()->findOrFail(101)->merged_into_id)->toBe(100)
         ->and(ForumThread::query()->findOrFail(101)->title)->toBe('Thema 101')
         ->and($thread->posts_count)->toBe(3);
+});
+
+it('refuses to merge hidden with visible posts in both directions', function () {
+    $forum = forumModerationTestForum();
+    $moderator = forumModerationTestModerator($forum);
+    $author = User::factory()->create();
+    $thread = forumModerationTestThread($forum, [User::factory()->create(), $author, $author, $author]);
+    [, $early, $middle, $late] = forumModerationTestPosts($thread);
+    $early->forceFill(['is_hidden' => true])->saveQuietly();
+    $late->forceFill(['is_hidden' => true])->saveQuietly();
+    $merge = app(MergePosts::class);
+
+    // Hidden keeper, visible post merged in: the visible text would vanish.
+    expect($merge->problem($thread, [$early->id, $middle->id]))->toBe(MergePosts::VISIBILITY_MESSAGE)
+        // Visible keeper, hidden post merged in: the hidden text would become public.
+        ->and($merge->problem($thread, [$middle->id, $late->id]))->toBe(MergePosts::VISIBILITY_MESSAGE)
+        ->and(fn () => $merge->handle($moderator, $thread, [$middle->id, $late->id]))->toThrow(ValidationException::class)
+        ->and($merge->problem($thread, [$early->id, $late->id]))->toBeNull()
+        ->and(MergePosts::VISIBILITY_MESSAGE)->toBe('Ausgeblendete und sichtbare Beiträge lassen sich nicht zusammenfügen.');
+
+    expect($middle->refresh()->body)->toBe('<p>Beitrag 3</p>')
+        ->and($late->refresh()->trashed())->toBeFalse()
+        ->and(forumModerationTestActivity('posts-merged'))->toBeNull();
 });

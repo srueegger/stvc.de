@@ -25,6 +25,8 @@ class MergePosts
 
     public const AUTHORS_MESSAGE = 'Zusammenfügen lassen sich nur Beiträge desselben Autors.';
 
+    public const VISIBILITY_MESSAGE = 'Ausgeblendete und sichtbare Beiträge lassen sich nicht zusammenfügen.';
+
     /**
      * Why these posts cannot be merged, or null when they can.
      *
@@ -46,6 +48,11 @@ class MergePosts
 
         if ($posts->map(fn (ForumPost $post): string => self::authorKey($post))->unique()->count() !== 1) {
             return self::AUTHORS_MESSAGE;
+        }
+
+        // The keeper keeps its own is_hidden: mixing would publish hidden or hide visible text.
+        if ($posts->pluck('is_hidden')->unique()->count() !== 1) {
+            return self::VISIBILITY_MESSAGE;
         }
 
         return null;
