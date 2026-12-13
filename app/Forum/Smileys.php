@@ -22,20 +22,16 @@ class Smileys
         'verbunden' => 'Verbunden',
     ];
 
+    private static ?string $legacyPattern = null;
+
     /**
      * Legacy rule: ":name" case-insensitive, no word boundary, longest names first;
      * mod signs need ":name:". Output is an img tag; the text is expected to be escaped HTML.
      */
     public static function replaceLegacy(string $text): string
     {
-        $codes = self::CODES;
-        usort($codes, fn (string $a, string $b) => strlen($b) <=> strlen($a));
-
-        $signs = implode('|', array_keys(self::SIGNS));
-        $smileys = implode('|', array_map('preg_quote', $codes));
-
         return preg_replace_callback(
-            "/:(?:({$signs}):|({$smileys}))/i",
+            self::legacyPattern(),
             function (array $m): string {
                 if (($m[1] ?? '') !== '') {
                     $name = strtolower($m[1]);
@@ -49,5 +45,21 @@ class Smileys
             },
             $text,
         ) ?? $text;
+    }
+
+    /** Built once: the import calls replaceLegacy() for every text section of every post. */
+    private static function legacyPattern(): string
+    {
+        if (self::$legacyPattern !== null) {
+            return self::$legacyPattern;
+        }
+
+        $codes = self::CODES;
+        usort($codes, fn (string $a, string $b) => strlen($b) <=> strlen($a));
+
+        $signs = implode('|', array_keys(self::SIGNS));
+        $smileys = implode('|', array_map('preg_quote', $codes));
+
+        return self::$legacyPattern = "/:(?:({$signs}):|({$smileys}))/i";
     }
 }
