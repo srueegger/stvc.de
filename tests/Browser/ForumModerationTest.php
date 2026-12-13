@@ -41,6 +41,29 @@ function forumModerationBrowserTestFixture(): array
 
 const FORUM_MODERATION_TEST_MENU = '[data-test="thread-moderation"] .fi-dropdown-trigger button';
 
+/**
+ * JS expression that resolves once the element has finished fading in: axe measures
+ * colours mid-transition otherwise and reports a too low contrast on slow machines (CI).
+ */
+function forumModerationTestFadedIn(string $selector): string
+{
+    $selector = json_encode($selector, JSON_THROW_ON_ERROR);
+
+    return <<<JS
+        new Promise((resolve) => {
+            const check = () => {
+                const element = document.querySelector({$selector});
+                if (element && ! element.classList.contains('fi-opacity-0') && getComputedStyle(element).opacity === '1') {
+                    resolve(true);
+                } else {
+                    requestAnimationFrame(check);
+                }
+            };
+            check();
+        })
+        JS;
+}
+
 it('closes a thread with the keyboard through the moderation menu', function () {
     ['thread' => $thread, 'moderator' => $moderator] = forumModerationBrowserTestFixture();
     $this->actingAs($moderator);
@@ -117,9 +140,11 @@ it('keeps the open menu and the move dialog accessible in both themes', function
 
     $page->click(FORUM_MODERATION_TEST_MENU)
         ->assertVisible('[data-test="thread-moderation"] .fi-dropdown-panel')
+        ->assertScript(forumModerationTestFadedIn('[data-test="thread-moderation"] .fi-dropdown-panel'))
         ->assertNoAccessibilityIssues()
         ->click('Thema verschieben')
         ->waitForText('In das Forum')
+        ->assertScript(forumModerationTestFadedIn('.fi-modal-window'))
         ->assertScript("[...document.querySelectorAll('.fi-modal-window select option')].map((o) => o.textContent.trim()).includes('Technik')")
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
