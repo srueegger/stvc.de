@@ -219,3 +219,45 @@ eine Datei; anonymisierte Themen ohne `locally_modified_at` (Titel bei Re-Import
 - RF-1 [Flake-Fix] Ruling: Erhalt vor dem Livewire-Start getippter Eingaben site-weit im JS-Bundle für alle `wire:model`-Felder — betrifft auch Login und Registrierung — Kosten: ein kleines Skript im Bundle.
 - R12-1 [T12] Ruling: Forum-Seitenzahl alter Adressen ebenfalls auf die letzte Seite deckeln (sonst 301 auf 404) — Kosten: keine.
 - R13-1 [T13] Ruling: Ein `{.zt}` ohne offenes Zitat wird verworfen statt als Text gezeigt (Altseite: verwaistes `</cite>`, vom Browser ignoriert); `</zitat>` ohne Gegenstück bleibt Text wie in der Altdarstellung. Weicht vom Plan ab („`a{.zt}` → Text“) — echte Daten: 17 Beiträge zeigten sonst einen Code — Kosten: `LegacyPostConverter::VERSION` 2, einmaliger Re-Import.
+- RF-3 [Abschluss] Ruling: Alt-Forenmoderatoren werden unbestätigt importiert (`forum_moderator.confirmed_at` = null) und wirken erst nach Bestätigung durch einen Admin (Mitglieder-Backend, „Vorgemerkte Rollen bestätigen“, nur für zurückgeholte Konten). Der Spec verlangt das; Plan Task 4 wich ab — Kosten: Altmoderatoren brauchen eine Bestätigung. Stand Dev-DB: alle 57 Alt-Zuordnungen vorgemerkt.
+- RF-4 [Abschluss] Ruling: Alte `themaid-N-seite-M` eines zusammengeführten Themas führen auf Seite 1 des Ziels, wie die Themenseite selbst — bei verschränkten Beiträgen gibt es keine exakte alte Seite — Kosten: Besucher landen am Anfang statt an der alten Stelle.
+- RF-5 [Abschluss] Ruling: Das Forum-Formular im Backend zeigt und speichert nur bestätigte Moderatoren; wer dort ausgewählt wird, ist bestätigt. Vorgemerkte bleiben vorgemerkt, wenn das Forum aus anderem Grund gespeichert wird — Kosten: keine.
+
+## Abschluss-Review und Fix-Welle
+
+Die Gesamtprüfung des Branches fand drei wichtige Punkte, alle behoben (Tests rot→grün, danach Nachprüfung ohne Befund):
+
+- Zusammenfügen von ausgeblendeten und sichtbaren Beiträgen wird abgelehnt (sonst wurde Ausgeblendetes öffentlich).
+- Moderation an bereits gelöschten Beiträgen/Themen ist gesperrt; Löschen läuft bedingt in der Transaktion, `ForumPostDeleted` feuert genau einmal pro tatsächlich gelöschtem Beitrag (wichtig für die Punkte in 2c).
+- Alt-Forenmoderatoren erst nach Admin-Bestätigung wirksam (RF-3).
+
+Dazu: Zitieren nur aus dem eigenen Thema, `ForumCounters::forum()` ohne Sortierung aller Beiträge (grösstes Forum vorher bis 0,84 s pro Antwort), Thema löschen ohne alle Beiträge zu laden, feste Links zusammengefügter Beiträge führen zum verbleibenden Beitrag (`merged_into_post_id`), Suchindex-Abgleich nach Protokoll und Events, Anonymisieren friert Altbeiträge nicht mehr ein, erfundene Namen in den Test-Fixtures.
+
+Stand: Unit/Feature 1'367, Browser 114, alle grün.
+
+## Zurückgestellte Kleinigkeiten (aus den Reviews)
+
+Vor dem Livegang ansehen:
+
+- Moderation: Ein beim Zusammenführen älterer, ausgeblendeter Beitrag der Quelle kann erster Beitrag des Zielthemas werden; Thema nur mit ausgeblendeten Beiträgen bleibt indexierbar. Zusammenfügen von Beiträgen sperrt die Zeilen nicht (Wettlauf mit gleichzeitigem Löschen).
+- Abos: Abbestellen per GET-Link (Link-Scanner können Mails abschalten), kein `List-Unsubscribe`-Header. Abo-Import läuft je Mitglied nur einmal.
+- Suche: Route ohne Drosselung; pro Suche eine zweite Zählabfrage (bis 1'000 IDs, `maxTotalHits`). Import-Reindex schreibt nur (veraltete Einträge fängt die Datenbankprüfung ab).
+- Import: Im Backend gelöschte leere Altkategorie/-forum kommt beim nächsten Import wieder; Slug-Änderung eines Forums ohne Weiterleitung der neuen URL.
+- Rate-Limits für Antworten und Meldungen prüfen und zählen nicht atomar.
+- Verwarnungs-Import: `issued_at` fällt bei `zeit` = 0 auf „jetzt“ (in den echten Daten nicht vorgekommen).
+- Formular-Fix: Erfassung bleibt nach dem Start aktiv (hält Element-Referenzen); Inline-Skripte brauchen bei einer späteren CSP eine Nonce.
+- Sitemap: Änderungen erscheinen erst nach `stvc.cache.ttl` (600 s).
+
+Kosmetik und Wartung (ohne Wirkung auf die echten Daten):
+
+- Altformat: numerische cp1252-Referenzen, relative `beitragid`-Links, absolute Bild-URLs auf voyager-center.de (alle 0 in den echten Daten); Fehler von `preg_match_all` nicht geprüft; überkreuzte Codes können lange Ausgabe erzeugen.
+- Import-Bericht: lokal geändertes Forum als „unchanged“ gezählt; Häufigkeiten nicht zugeordneter Nicknames ohne übersprungene Beiträge; Themen-Hash ohne Version der Textdekodierung; Testlücken (`beitraege_nach_2019`, fehlendes Forum/Kategorie); Abo an gelöschtem Zielthema möglich.
+- Backend: Mehrfach-Löschen stapelt Meldungen; Löschen einer leeren Kategorie protokolliert mitgelöschte Foren nicht; Kategoriewechsel behält die Position; `ACCESS_LABELS` doppelt zum Enum; Umsortieren ohne Änderung wird protokolliert; Kategoriefilter beim Umsortieren nur in der Oberfläche.
+- Lesen: Filter für ausgeblendete Beiträge doppelt in zwei Controllern; untypisierte Closure; Liste gesehener Themen in der Sitzung unbegrenzt; Browser-Fixture umgeht den Filter.
+- Schreiben: `edited_at` auch ohne Änderung; 50'000-Zeichen-Grenze misst HTML; Kommentar zu `max_nesting_depth` ungenau (100 Segmente ≈ 49 Ebenen); ein Test prüft `ForumPostDeleted` beim Löschen des einzigen Beitrags nicht.
+- Moderation: unbekannte Fehlerschlüssel in `ThreadModeration::finish()` unsichtbar; `ModerationLog` fast doppelt zu `ForumStructure::log`; `.fi-select-input`-Stil nicht eingegrenzt; eine Livewire-Komponente pro Beitrag für Moderatoren; Testlücken.
+- Meldungen: Zähler „Moderation“ erst nach Neuladen aktuell; `ReportQueue::$status` nicht gesperrt; Beitrags-URL im Backend fest verdrahtet; offene Meldungen zu später gelöschten Beiträgen bleiben „offen“.
+- Abos: „Alle als gelesen“ führt immer auf `/forum`; ein Test feuert das Event von Hand; `save()`/`saveQuietly()` uneinheitlich.
+- Suche: Filtersyntax-Test mit trivialer zweiter Erwartung; gemischte Kommentarsprache im Test-Suchtreiber; Themen-Import reindexiert alle Beiträge; Sitemap in einer Datei (≈2'900 Themen, Grenze 50'000).
+- Anonymisieren: Docblock eines Testhelfers falsch, Fall „anonymisierter Beitrag als letzter Beitrag eines fremden Themas“ ungetestet; anonymisierte Themen ohne `locally_modified_at`.
+- Tests aus 2a verwenden noch „Captain Test“ als Fixture-Name.
