@@ -51,8 +51,25 @@ it('resolves crossed nesting into well-formed html', function () {
     $html = legacyHtml('{f}{k}x{.f}y{.k}');
     $xpath = legacyDom($html);
 
-    expect($html)->toContain('<strong><em>x</em></strong>')
-        ->and($xpath->query('//strong/em[.="x"]')->length)->toBe(1);
+    expect($html)->toBe('<p><strong><em>x</em></strong><em>y</em></p>')
+        ->not->toContain('{.k}')
+        ->and($xpath->query('//strong/em[.="x"]')->length)->toBe(1)
+        ->and($xpath->query('//em[not(ancestor::strong)][.="y"]')->length)->toBe(1);
+});
+
+it('re-opens inner elements across several crossed closers', function () {
+    $html = legacyHtml('{zt}{f}{k}a{.zt}b{.f}c{.k}d');
+    $xpath = legacyDom($html);
+
+    expect($html)->not->toContain('{.')
+        ->and($xpath->query('//blockquote//strong//em[.="a"]')->length)->toBe(1)
+        ->and($xpath->query('//strong[not(ancestor::blockquote)]//em[.="b"]')->length)->toBe(1)
+        ->and($xpath->query('//em[not(ancestor::strong)][.="c"]')->length)->toBe(1)
+        ->and($html)->toEndWith('d</p>');
+});
+
+it('keeps a closer without any open element as text after crossed nesting', function () {
+    expect(legacyHtml('{f}x{.f}{.k}'))->toBe('<p><strong>x</strong>{.k}</p>');
 });
 
 it('drops links with forbidden schemes', function () {

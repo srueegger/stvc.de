@@ -55,7 +55,7 @@ class LegacyPostConverter
 
     private string $html = '';
 
-    /** @var list<array{0: string, 1: string}> open elements: [key, closing HTML] */
+    /** @var list<array{0: string, 1: string, 2: string, 3: bool}> open elements: [key, opening HTML, closing HTML, is block] */
     private array $stack = [];
 
     /** A top-level paragraph is open. */
@@ -114,7 +114,7 @@ class LegacyPostConverter
         }
 
         while ($this->stack !== []) {
-            $this->html .= array_pop($this->stack)[1];
+            $this->html .= array_pop($this->stack)[2];
         }
 
         $this->closeParagraph();
@@ -229,7 +229,7 @@ class LegacyPostConverter
     private function openInline(string $key, string $open, string $close): void
     {
         $this->inline($open);
-        $this->stack[] = [$key, $close];
+        $this->stack[] = [$key, $open, $close, false];
     }
 
     private function openBlock(string $key, string $open, string $close): void
@@ -239,19 +239,29 @@ class LegacyPostConverter
         }
 
         $this->html .= $open;
-        $this->stack[] = [$key, $close];
+        $this->stack[] = [$key, $open, $close, true];
     }
 
     /**
-     * Closes the innermost open element with this key and every element opened inside it
-     * (crossed nesting). Without an open element the code stays as text.
+     * Closes the innermost open element with this key. Elements opened inside it (crossed
+     * nesting) are closed first and re-opened afterwards, so their own closing codes still
+     * match. Without an open element the code stays as text.
      */
     private function close(string $key, string $code): void
     {
         for ($i = count($this->stack) - 1; $i >= 0; $i--) {
             if ($this->stack[$i][0] === $key) {
-                while (count($this->stack) > $i) {
-                    $this->html .= array_pop($this->stack)[1];
+                $inner = array_slice($this->stack, $i + 1);
+                $this->stack = array_slice($this->stack, 0, $i + 1);
+
+                foreach (array_reverse($inner) as $element) {
+                    $this->html .= $element[2];
+                }
+
+                $this->html .= array_pop($this->stack)[2];
+
+                foreach ($inner as [$innerKey, $open, $close, $block]) {
+                    $block ? $this->openBlock($innerKey, $open, $close) : $this->openInline($innerKey, $open, $close);
                 }
 
                 return;
