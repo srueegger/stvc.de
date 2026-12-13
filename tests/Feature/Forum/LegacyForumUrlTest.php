@@ -6,6 +6,7 @@ use App\Models\Forum;
 use App\Models\ForumCategory;
 use App\Models\ForumPost;
 use App\Models\ForumThread;
+use App\Models\User;
 
 /** A forum with the given (legacy) id in its own category. */
 function legacyForumUrlTestForum(int $id, array $attributes = []): Forum
@@ -86,6 +87,9 @@ it('treats threads that are not public like unknown ones', function (string $pat
     $deletedTarget = legacyForumUrlTestThread(25, $public, 1);
     $deletedTarget->delete();
     legacyForumUrlTestThread(26, $public, 0, ['merged_into_id' => $deletedTarget->id]);
+    $publicTarget = legacyForumUrlTestThread(27, $public, 1);
+    legacyForumUrlTestThread(28, $admins, 0, ['merged_into_id' => $publicTarget->id]);
+    legacyForumUrlTestThread(29, $moderators, 0, ['merged_into_id' => $publicTarget->id]);
 
     $this->get($path)->assertStatus(302)->assertHeader('Location', url('/forum'));
 })->with([
@@ -94,6 +98,8 @@ it('treats threads that are not public like unknown ones', function (string $pat
     'deleted thread' => '/community/forum/beitraege.php?themaid=22',
     'merged into a thread in an admins forum' => '/community/forum/themaid-24.stvc',
     'merged into a deleted thread' => '/community/forum/themaid-26.stvc',
+    'admins thread merged into a public thread' => '/community/forum/themaid-28.stvc',
+    'moderators thread merged into a public thread' => '/community/forum/beitraege.php?themaid=29&seite=2',
     'unknown thread' => '/community/forum/themaid-999.stvc',
     'no thread id' => '/community/forum/beitraege.php?themaid=abc',
 ]);
@@ -128,6 +134,8 @@ it('treats posts that are not public like unknown ones', function (string $path)
 
 it('sends old forum addresses to the forum with the converted page number', function (string $path, int $page) {
     $forum = legacyForumUrlTestForum(3, ['slug' => 'raumschiffe']);
+    // 61 listed threads: three pages of 30.
+    ForumThread::factory()->count(61)->for($forum)->createQuietly(['author_id' => User::factory()->create()->id]);
 
     $target = $page > 1 ? "/forum/raumschiffe?page={$page}" : '/forum/raumschiffe';
     $this->get($path)->assertStatus(301)->assertHeader('Location', url($target));
@@ -140,6 +148,25 @@ it('sends old forum addresses to the forum with the converted page number', func
     ['/community/forum/themen.php?forumid=3', 1],
     ['/community/forum/themen.php?forumid=3&seite=4&zeitraum=alle', 3],
 ]);
+
+it('never sends an old forum page beyond the last page of the forum', function () {
+    $forum = legacyForumUrlTestForum(3, ['slug' => 'raumschiffe']);
+    ForumThread::factory()->count(31)->for($forum)->createQuietly(['author_id' => User::factory()->create()->id]);
+    // Deleted and merged threads are not listed and do not count.
+    $author = User::factory()->create()->id;
+    ForumThread::factory()->count(20)->for($forum)->createQuietly(['author_id' => $author, 'deleted_at' => now()]);
+    $target = ForumThread::query()->where('forum_id', $forum->id)->value('id');
+    ForumThread::factory()->count(20)->for($forum)->createQuietly(['author_id' => $author, 'merged_into_id' => $target]);
+
+    $this->get('/community/forum/forumid-3-zeitraum-alle-seite-9.stvc')->assertStatus(301)->assertHeader('Location', url('/forum/raumschiffe?page=2'));
+    $this->get('/community/forum/themen.php?forumid=3&seite=4')->assertStatus(301)->assertHeader('Location', url('/forum/raumschiffe?page=2'));
+});
+
+it('sends every page of an empty forum to its first page', function () {
+    legacyForumUrlTestForum(3, ['slug' => 'raumschiffe']);
+
+    $this->get('/community/forum/forumid-3-zeitraum-alle-seite-5.stvc')->assertStatus(301)->assertHeader('Location', url('/forum/raumschiffe'));
+});
 
 it('treats forums that are not public like unknown ones', function (string $path) {
     legacyForumUrlTestForum(4, ['access' => ForumAccess::Admins]);

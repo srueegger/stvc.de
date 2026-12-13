@@ -74,17 +74,23 @@ final class LegacyForumUrl
             return self::FALLBACK;
         }
 
-        $page = self::convertPage($page, self::LEGACY_THREADS_PER_PAGE, (int) config('stvc.forum.threads_per_page'));
+        $perPage = (int) config('stvc.forum.threads_per_page');
+        // A page beyond the end would be a 404 (ForumController): cap at the last page.
+        $lastPage = max(1, (int) ceil($forum->threads()->listed()->count() / $perPage));
+        $page = min($lastPage, self::convertPage($page, self::LEGACY_THREADS_PER_PAGE, $perPage));
 
         return route('forum.show', $page > 1 ? ['forum' => $forum, 'page' => $page] : ['forum' => $forum], false);
     }
 
-    /** A merged thread leads to the first page of its final target (like ThreadController). */
+    /**
+     * A merged thread leads to the first page of its final target (like ThreadController):
+     * both the requested thread and the target must be public.
+     */
     private static function thread(?int $id, ?int $page): string
     {
-        $thread = $id === null ? null : ForumThread::withTrashed()->find($id);
+        $thread = $id === null ? null : ForumThread::withTrashed()->with('forum')->find($id);
 
-        if ($thread === null || $thread->trashed()) {
+        if ($thread === null || $thread->trashed() || ! $thread->forum->isVisibleTo(null)) {
             return self::FALLBACK;
         }
 
