@@ -15,6 +15,7 @@ use App\Http\Controllers\Site\EpisodeController;
 use App\Http\Controllers\Site\Forum\DeletePostController;
 use App\Http\Controllers\Site\Forum\ForumController;
 use App\Http\Controllers\Site\Forum\ForumIndexController;
+use App\Http\Controllers\Site\Forum\ForumSearchController;
 use App\Http\Controllers\Site\Forum\PostPermalinkController;
 use App\Http\Controllers\Site\Forum\SubscriptionController;
 use App\Http\Controllers\Site\Forum\ThreadController;
@@ -160,6 +161,7 @@ Route::middleware('member')->prefix('forum')->group(function () {
 // Forum (lesen). Die festen Unterpfade stehen vor /forum/{forum:slug}.
 Route::prefix('forum')->group(function () {
     Route::get('/', ForumIndexController::class)->name('forum.index');
+    Route::get('/suche', ForumSearchController::class)->name('forum.search');
     Route::get('/thema/{thread}-{slug?}', ThreadController::class)
         ->where(['thread' => '[0-9]+', 'slug' => '[^/]*'])
         ->name('forum.thread');

@@ -3,12 +3,15 @@
 namespace App\Seo;
 
 use App\Enums\ArticleType;
+use App\Forum\ForumAccess;
 use App\Models\ArchivePage;
 use App\Models\ArchiveSection;
 use App\Models\Article;
 use App\Models\Author;
 use App\Models\Character;
 use App\Models\Episode;
+use App\Models\Forum;
+use App\Models\ForumThread;
 use App\Models\Page;
 use App\Models\Season;
 use App\Models\Series;
@@ -26,6 +29,11 @@ use Illuminate\Database\Eloquent\Model;
  * public page. noindex pages (search, previews, list pages from page 2 on) never appear.
  * Large tables are read from the database in chunks (lazyById); the finished list of entries
  * is held in memory and stored as one cache value (a few thousand entries).
+ *
+ * Forum: the overview, forums open to everyone (access `all`) and their listed threads
+ * (lastmod = last post). No moderation, search or subscription pages, no profiles. Forum
+ * models do not raise the content version (a new post would empty the whole site cache), so
+ * forum changes reach the sitemap through the cache TTL (stvc.cache.ttl).
  */
 class Sitemap
 {
@@ -98,14 +106,36 @@ class Sitemap
         foreach (Page::query()->published()->whereNotIn('slug', Page::RESERVED_SLUGS)->lazyById(self::CHUNK) as $page) {
             yield $this->entry(ContentUrl::for($page), $page);
         }
+
+        yield from $this->forum();
+    }
+
+    /**
+     * @return Generator<int, array{loc: string, lastmod: string|null}>
+     */
+    private function forum(): Generator
+    {
+        yield $this->entry(route('forum.index', [], false));
+
+        $open = Forum::query()->where('access', ForumAccess::All->value);
+
+        foreach ($open->clone()->lazyById(self::CHUNK) as $forum) {
+            yield $this->entry(route('forum.show', $forum, false), $forum);
+        }
+
+        $threads = ForumThread::query()->listed()->whereIn('forum_id', $open->clone()->select('id'));
+
+        foreach ($threads->lazyById(self::CHUNK) as $thread) {
+            yield $this->entry($thread->url(), lastmod: $thread->last_posted_at);
+        }
     }
 
     /**
      * @return array{loc: string, lastmod: string|null}
      */
-    private function entry(string $path, ?Model $model = null): array
+    private function entry(string $path, ?Model $model = null, ?CarbonInterface $lastmod = null): array
     {
-        $updated = $model?->getAttribute('updated_at');
+        $updated = $lastmod ?? $model?->getAttribute('updated_at');
 
         return ['loc' => url($path), 'lastmod' => $updated instanceof CarbonInterface ? $updated->toAtomString() : null];
     }

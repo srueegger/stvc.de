@@ -9,6 +9,7 @@ use App\Models\ArchivePage;
 use App\Models\Article;
 use App\Models\Character;
 use App\Models\Episode;
+use App\Models\ForumPost;
 use App\Support\SiteCache;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -24,7 +25,7 @@ class ImportLegacy extends Command
      *
      * @var list<class-string>
      */
-    private const SEARCHABLE = [Episode::class, Article::class, ArchivePage::class, Character::class];
+    private const SEARCHABLE = [Episode::class, Article::class, ArchivePage::class, Character::class, ForumPost::class];
 
     /**
      * Importers that rewrite bodies; images and links in them are only restored by

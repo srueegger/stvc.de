@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Casts\ForumHtmlCast;
 use App\Models\Concerns\HasForumAuthor;
+use App\Support\PlainText;
 use Database\Factories\ForumPostFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -11,11 +12,18 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Laravel\Scout\Searchable;
 
+/**
+ * Search index (forum_posts): only visible posts of listed threads, without author (the index
+ * stores no nicknames, so anonymization never has to touch it). Scout's model observer keeps
+ * single posts in sync; changes to a whole thread (move, merge, rename, delete) go through
+ * ForumThread::syncPostsToSearch(), as those use bulk updates on the posts.
+ */
 class ForumPost extends Model
 {
     /** @use HasFactory<ForumPostFactory> */
-    use HasFactory, HasForumAuthor, SoftDeletes;
+    use HasFactory, HasForumAuthor, Searchable, SoftDeletes;
 
     /** Shown instead of the nickname when the member hid the authorship of the post. */
     public const HIDDEN_AUTHOR_LABEL = 'Anonymes Mitglied';
@@ -69,6 +77,51 @@ class ForumPost extends Model
         $query->where(fn (Builder $q) => $q
             ->where($hidden, false)
             ->orWhereHas('thread.forum.moderators', fn (Builder $m) => $m->whereKey($viewer->id)));
+    }
+
+    public function searchableAs(): string
+    {
+        return 'forum_posts';
+    }
+
+    /** Not hidden, not deleted, in a listed thread (not deleted, not merged). */
+    public function shouldBeSearchable(): bool
+    {
+        $thread = $this->thread;
+
+        return ! $this->is_hidden
+            && ! $this->trashed()
+            && $thread !== null
+            && ! $thread->trashed()
+            && $thread->merged_into_id === null;
+    }
+
+    /**
+     * Thread title and plain text of the body; forum_id for the visibility filter. No author.
+     *
+     * @return array{id: int, thread_id: int, forum_id: int|null, title: string|null, text: string, created_at: int|null}
+     */
+    public function toSearchableArray(): array
+    {
+        return [
+            'id' => $this->id,
+            'thread_id' => $this->thread_id,
+            'forum_id' => $this->thread?->forum_id,
+            'title' => $this->thread?->title,
+            'text' => PlainText::from((string) $this->body),
+            'created_at' => $this->created_at?->getTimestamp(),
+        ];
+    }
+
+    /**
+     * Eager-loads the thread for scout:import (title and forum without N+1).
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    protected function makeAllSearchableUsing(Builder $query): Builder
+    {
+        return $query->with('thread');
     }
 
     /** Relative permalink; the route resolves it to the thread page and anchor. */

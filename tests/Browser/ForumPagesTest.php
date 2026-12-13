@@ -101,3 +101,33 @@ it('works on 375 px without horizontal overflow, also with a long link and a wid
         ->assertScript('document.documentElement.scrollWidth <= window.innerWidth')
         ->assertNoAccessibilityIssues();
 })->with(['/forum', '/forum/allgemeines', 'thread']);
+
+it('shows the forum search with hits accessibly in both themes and on 375 px', function () {
+    $thread = forumPagesTestFixture()['thread'];
+    ForumPost::factory()->for($thread, 'thread')->count(22)->create(['body' => '<p>Blink of an Eye, noch einmal und mit einem sehr langen Wort Donaudampfschifffahrtsgesellschaftskapitänsmütze.</p>']);
+
+    visit('/forum')
+        ->fill('#forum-index-search', 'Blink')
+        ->click('form[action="/forum/suche"] button[type="submit"]')
+        ->assertPathIs('/forum/suche')
+        ->assertSee('Die beste Folge aller Zeiten')
+        ->assertNoJavaScriptErrors();
+
+    assertAccessible('/forum/suche?q=Blink');
+    assertAccessible('/forum/suche?q=Blink&page=2');
+
+    visit('/forum/suche?q=Blink')->on()->mobile()
+        ->assertScript('document.documentElement.scrollWidth <= window.innerWidth')
+        ->assertNoAccessibilityIssues();
+
+    visit('/forum/suche?q=Blink')->on()->mobile()->inDarkMode()
+        ->assertScript('document.documentElement.scrollWidth <= window.innerWidth')
+        ->assertNoAccessibilityIssues();
+});
+
+it('shows the empty forum search accessibly', function () {
+    forumPagesTestFixture();
+
+    assertAccessible('/forum/suche');
+    assertAccessible('/forum/suche?q=Nichtvorhanden');
+});

@@ -6,6 +6,7 @@ use App\Forum\Legacy\LegacyForumText;
 use App\Import\ImportReport;
 use App\Import\Legacy\LegacyNickname;
 use App\Models\Forum;
+use App\Models\ForumPost;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -30,6 +31,12 @@ class ForumThreadImporter extends Importer
     public function key(): string
     {
         return 'forum_threads';
+    }
+
+    /** The search index holds the thread title with every post. */
+    public function searchableModels(): array
+    {
+        return [ForumPost::class];
     }
 
     /**

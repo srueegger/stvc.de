@@ -1,13 +1,19 @@
 <?php
 
+use App\Forum\ForumAccess;
 use App\Models\ArchivePage;
 use App\Models\Article;
 use App\Models\Author;
 use App\Models\Character;
 use App\Models\Episode;
+use App\Models\Forum;
+use App\Models\ForumCategory;
+use App\Models\ForumThread;
 use App\Models\Page;
 use App\Models\Series;
 use App\Routing\ContentUrl;
+use App\Support\SiteCache;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 function seoSitemapLocs($test): array
@@ -138,4 +144,60 @@ it('serves robots.txt with an absolute sitemap line', function () {
         ->assertSee('Disallow: /vorschau', false)
         ->assertSee('Sitemap: '.url('/sitemap.xml'), false);
     expect(file_exists(public_path('robots.txt')))->toBeFalse();
+});
+
+it('lists the forum, open forums and their listed threads with the last post time', function () {
+    $category = ForumCategory::factory()->create();
+    $open = Forum::factory()->for($category, 'category')->create(['access' => ForumAccess::All, 'slug' => 'allgemeines']);
+    $mods = Forum::factory()->for($category, 'category')->create(['access' => ForumAccess::Moderators, 'slug' => 'moderation-intern']);
+    $admins = Forum::factory()->for($category, 'category')->create(['access' => ForumAccess::Admins, 'slug' => 'admin-intern']);
+    $public = ForumThread::factory()->for($open)->createQuietly(['title' => 'Oeffentliches Thema']);
+    $public->forceFill(['last_posted_at' => Carbon::parse('2026-11-02 10:00:00')])->saveQuietly();
+    $adminThread = ForumThread::factory()->for($admins)->createQuietly(['title' => 'Admin Thema']);
+    $modThread = ForumThread::factory()->for($mods)->createQuietly(['title' => 'Moderatoren Thema']);
+    $merged = ForumThread::factory()->for($open)->createQuietly(['title' => 'Zusammengefuehrtes Thema', 'merged_into_id' => $public->id]);
+    $deleted = ForumThread::factory()->for($open)->createQuietly(['title' => 'Geloeschtes Thema']);
+    $deleted->delete();
+
+    $xml = simplexml_load_string($this->get('/sitemap.xml')->assertOk()->getContent());
+    $lastmod = [];
+    foreach ($xml->url as $url) {
+        $lastmod[(string) $url->loc] = isset($url->lastmod) ? (string) $url->lastmod : null;
+    }
+    $locs = array_keys($lastmod);
+    $all = implode("\n", $locs);
+
+    expect($locs)->toContain(url('/forum'), url('/forum/allgemeines'), url($public->url()))
+        ->not->toContain(url('/forum/moderation-intern'))
+        ->not->toContain(url('/forum/admin-intern'))
+        ->not->toContain(url($adminThread->url()))
+        ->not->toContain(url($modThread->url()))
+        ->not->toContain(url($merged->url()))
+        ->not->toContain(url($deleted->url()))
+        ->and($lastmod[url($public->url())])->toBe(Carbon::parse('2026-11-02 10:00:00')->toAtomString())
+        ->and($all)->not->toContain('/forum/suche')->not->toContain('/forum/abo')->not->toContain('/forum/moderation/')
+        ->not->toContain('/forum/beitrag/')->not->toContain('/mitglieder/');
+});
+
+it('keeps the query count constant with more forum threads', function () {
+    $seed = function (int $n) {
+        $forum = Forum::factory()->for(ForumCategory::factory(), 'category')->create(['access' => ForumAccess::All]);
+        ForumThread::factory()->count($n)->for($forum)->createQuietly();
+    };
+    $count = function () {
+        $queries = 0;
+        DB::listen(function () use (&$queries) {
+            $queries++;
+        });
+        SiteCache::flush();
+        $this->get('/sitemap.xml')->assertOk();
+
+        return $queries;
+    };
+
+    $seed(2);
+    $before = $count();
+    $seed(6);
+
+    expect($count())->toBe($before);
 });

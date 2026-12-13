@@ -37,6 +37,9 @@ class MoveThread
             ForumCounters::forum($target);
         });
 
+        // The forum of the posts comes from the thread: the index needs the new forum_id.
+        $thread->syncPostsToSearch();
+
         ModerationLog::record($moderator, 'thread-moved', $thread, [
             'thread_id' => $thread->id,
             'from_forum_id' => $from->id,

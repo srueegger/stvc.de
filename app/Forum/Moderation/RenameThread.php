@@ -22,6 +22,9 @@ class RenameThread
 
         $thread->forceFill(['title' => $title, 'description' => $description, 'locally_modified_at' => now()])->save();
 
+        // The index holds the thread title with every post.
+        $thread->syncPostsToSearch();
+
         ModerationLog::record($moderator, 'thread-renamed', $thread, ['thread_id' => $thread->id]);
     }
 }

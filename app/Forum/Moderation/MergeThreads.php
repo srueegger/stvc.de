@@ -97,6 +97,9 @@ class MergeThreads
             }
         });
 
+        // The posts moved by a bulk update: the index needs the target's thread_id and title.
+        $target->syncPostsToSearch();
+
         ModerationLog::record($moderator, 'threads-merged', $source, [
             'source_thread_id' => $source->id,
             'target_thread_id' => $target->id,

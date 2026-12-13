@@ -5,11 +5,13 @@ namespace App\Models;
 use App\Models\Concerns\HasForumAuthor;
 use Database\Factories\ForumThreadFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class ForumThread extends Model
@@ -115,6 +117,26 @@ class ForumThread extends Model
         }
 
         return $current;
+    }
+
+    /**
+     * Brings the search index of all posts of this thread up to date (deleted ones included):
+     * searchable ones are written, the others removed. For changes that reach the posts
+     * through the thread or bulk updates (move, merge, rename, delete), which fire no model
+     * events. Runs after the commit, like Scout's own syncing (scout.after_commit).
+     */
+    public function syncPostsToSearch(): void
+    {
+        $threadId = $this->id;
+
+        DB::afterCommit(function () use ($threadId): void {
+            ForumPost::withTrashed()->where('thread_id', $threadId)->with('thread')
+                ->chunkById((int) config('scout.chunk.searchable', 500), function (Collection $posts): void {
+                    [$searchable, $unsearchable] = $posts->partition(fn (ForumPost $post): bool => $post->shouldBeSearchable());
+                    $searchable->searchable();
+                    $unsearchable->unsearchable();
+                });
+        });
     }
 
     /** The opening post: the oldest post that is not deleted (hidden ones included). */

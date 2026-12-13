@@ -6,6 +6,7 @@ use App\Forum\ForumCounters;
 use App\Forum\Legacy\LegacyForumText;
 use App\Forum\Legacy\LegacyPostConverter;
 use App\Import\ImportReport;
+use App\Models\ForumPost;
 use App\Models\ForumThread;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -38,13 +39,10 @@ class ForumPostImporter extends Importer
         return 'forum_posts';
     }
 
-    /**
-     * ForumPost becomes Searchable only in Task 11; until then reindexing it would make the
-     * import command fail (ruling PF2).
-     */
+    /** upsert() fires no model events: the posts reach the search index through the reindex after the run. */
     public function searchableModels(): array
     {
-        return [];
+        return [ForumPost::class];
     }
 
     /**

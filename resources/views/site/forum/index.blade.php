@@ -2,6 +2,13 @@
     <div class="flex flex-col gap-10">
         <header class="flex flex-col gap-2">
             <h1 class="m-0 text-4xl nav:text-5xl">Forum</h1>
+            <form role="search" aria-label="Forum durchsuchen" method="get" action="{{ route('forum.search', [], false) }}" class="mt-2 flex max-w-xl flex-col gap-1">
+                <label for="forum-index-search" class="text-sm font-semibold">Forum durchsuchen</label>
+                <div class="flex gap-2">
+                    <input id="forum-index-search" type="search" name="q" class="field min-w-0" autocomplete="off" maxlength="{{ \App\Search\GroupedSearch::MAX_LENGTH }}">
+                    <button type="submit" class="button-primary">Suchen</button>
+                </div>
+            </form>
             @if (auth()->user()?->isVerifiedMember())
                 <div class="mt-2 flex flex-wrap items-center gap-3">
                     <a href="{{ route('forum.subscriptions', [], false) }}" class="button-ghost" data-test="forum-subscriptions">Meine Abos</a>

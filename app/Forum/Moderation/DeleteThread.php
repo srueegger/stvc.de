@@ -37,6 +37,9 @@ class DeleteThread
             ForumCounters::forum($thread->forum);
         });
 
+        // The posts were deleted by a bulk update (no model events): remove them from the index.
+        $thread->syncPostsToSearch();
+
         foreach ($posts as $post) {
             event(new ForumPostDeleted($post, $moderator));
         }
