@@ -47,6 +47,8 @@ abstract class Importer
         $this->report = $report;
         LegacyText::takeRemovedEmails();
         LegacyNickname::flush();
+        // An unreadable or invalid alias list aborts the run (the command reports it, exit 1).
+        LegacyNickname::aliases();
         $this->run($report);
     }
 

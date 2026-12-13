@@ -17,8 +17,8 @@ use Throwable;
  * stvcforum.beitraege → ForumPost (legacy id as primary key), read in blocks of 1'000 and
  * written with upsert() without Eloquent events; afterwards all counters are rebuilt.
  *
- * Only new and changed posts (legacy_hash over the source columns and the resolved author)
- * are converted and written; posts with locally_modified_at or soft-deleted stay as they are.
+ * Only new and changed posts (legacy_hash over the source columns, the resolved author, the
+ * target thread and LegacyPostConverter::VERSION) are converted and written; posts with locally_modified_at or soft-deleted stay as they are.
  * Posts of a missing thread are skipped and counted; posts of a merged thread go to its final
  * target. The body is LegacyPostConverter::toHtml() (already ForumHtml::clean()ed: upsert()
  * bypasses the ForumHtmlCast).
@@ -45,6 +45,16 @@ class ForumPostImporter extends Importer
     public function searchableModels(): array
     {
         return [];
+    }
+
+    /**
+     * Change detection: source columns, resolved author, target thread and converter version.
+     */
+    public static function legacyHash(object $row, int $threadId, ?int $authorId, int $converterVersion = LegacyPostConverter::VERSION): string
+    {
+        return sha1(json_encode([
+            $threadId, $row->autor, $row->betreff, $row->beitrag, $row->zeit, $row->editieren, $authorId, $converterVersion,
+        ], JSON_THROW_ON_ERROR));
     }
 
     public function run(ImportReport $report): void
@@ -135,9 +145,7 @@ class ForumPostImporter extends Importer
                 $state['unresolved'][$authorName] = ($state['unresolved'][$authorName] ?? 0) + 1;
             }
 
-            $hash = sha1(json_encode([
-                $threadId, $row->autor, $row->betreff, $row->beitrag, $row->zeit, $row->editieren, $authorId,
-            ], JSON_THROW_ON_ERROR));
+            $hash = self::legacyHash($row, $threadId, $authorId);
 
             if ($current !== null && $current->legacy_hash === $hash) {
                 $report->skipped($type, 'unchanged');

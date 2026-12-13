@@ -1,7 +1,10 @@
 <?php
 
 use App\Forum\ForumAccess;
+use App\Forum\Legacy\LegacyPostConverter;
+use App\Import\Importers\ForumPostImporter;
 use App\Import\Importers\MemberImporter;
+use App\Import\Legacy\LegacyNickname;
 use App\Models\Forum;
 use App\Models\ForumCategory;
 use App\Models\ForumPost;
@@ -180,25 +183,37 @@ it('assigns forum moderators by nickname', function () {
     expect(Forum::query()->find(10)->moderators()->pluck('users.id')->all())->toBe([$kirk->id]);
 });
 
-it('keeps name, description, access, position and moderators of a locally modified forum', function () {
+it('keeps everything the backend edits on a locally modified forum, only counters change', function () {
     forumImportMember('kirk');
     forumImportBasics();
+    test()->legacyForumRow('kategorien', ['id' => 2, 'reihenfolge' => 1, 'kategoriename' => 'Andere']);
     forumImportRun();
 
     Forum::query()->whereKey(10)->update([
-        'name' => 'Neu benannt', 'access' => 'admins', 'position' => 9, 'locally_modified_at' => now(),
+        'name' => 'Neu benannt', 'description' => 'Lokal', 'access' => 'admins', 'position' => 9,
+        'category_id' => 2, 'polls_allowed' => true, 'points_per_post' => 70, 'locally_modified_at' => now(),
     ]);
     DB::table('forum_moderator')->delete();
-    DB::connection('legacy_forum')->table('foren')->where('id', 10)->update(['titel' => 'Anders', 'reihenfolge' => 5]);
+    DB::connection('legacy_forum')->table('foren')->where('id', 10)->update([
+        'titel' => 'Anders', 'beschreibung' => 'Alt', 'reihenfolge' => 5, 'kategorie_id' => 1,
+        'umfragen_erlauben' => '0', 'spezial' => 'moderation',
+    ]);
+    forumImportPost(1002, 100, 'Neuer Beitrag');
 
-    forumImportRun();
+    $report = forumImportRun();
 
     $forum = Forum::query()->find(10);
     expect($forum->name)->toBe('Neu benannt')
+        ->and($forum->description)->toBe('Lokal')
         ->and($forum->access)->toBe(ForumAccess::Admins)
         ->and($forum->position)->toBe(9)
+        ->and($forum->category_id)->toBe(2)
+        ->and($forum->polls_allowed)->toBeTrue()
+        ->and($forum->points_per_post)->toBe(70)
         ->and($forum->slug)->toBe('raumschiffe-technik')
-        ->and($forum->moderators()->count())->toBe(0);
+        ->and($forum->moderators()->count())->toBe(0)
+        ->and($forum->posts_count)->toBe(3)
+        ->and(forumImportCounts($report, 'forum_structure')['updated'])->toBe(0);
 });
 
 it('imports threads with state, points and author', function () {
@@ -315,6 +330,24 @@ it('changes nothing on a second run and updates exactly a changed post', functio
         ->and(ForumPost::query()->find(1001)->body)->toContain('Geändert');
 });
 
+it('re-converts an unchanged post written by an older converter version', function () {
+    forumImportBasics();
+    forumImportRun();
+
+    $row = DB::connection('legacy_forum')->table('beitraege')->find(1000);
+    $current = ForumPostImporter::legacyHash($row, 100, null);
+    $older = ForumPostImporter::legacyHash($row, 100, null, LegacyPostConverter::VERSION - 1);
+    expect(ForumPost::query()->find(1000)->legacy_hash)->toBe($current);
+
+    ForumPost::query()->whereKey(1000)->update(['legacy_hash' => $older, 'body' => '<p>Alt konvertiert</p>']);
+
+    $report = forumImportRun();
+
+    expect(forumImportCounts($report, 'forum_posts')['updated'])->toBe(1)
+        ->and(ForumPost::query()->find(1000)->legacy_hash)->toBe($current)
+        ->and(ForumPost::query()->find(1000)->body)->toContain('Erster Beitrag');
+});
+
 it('leaves locally modified and soft-deleted posts and threads alone', function () {
     forumImportBasics();
     forumImportRun();
@@ -378,7 +411,10 @@ it('imports deduplicated subscriptions once per member', function () {
 
 it('maps a legacy nickname to an account through the alias list', function () {
     $new = User::factory()->create(['name' => 'neunick']);
-    config(['stvc.legacy.nickname_aliases' => ['altnick' => 'neunick']]);
+    $path = storage_path('framework/testing/nickname-aliases.json');
+    @mkdir(dirname($path), 0777, true);
+    file_put_contents($path, json_encode(['altnick' => 'neunick']));
+    config(['stvc.legacy.nickname_aliases' => $path]);
     forumImportBasics();
     forumImportPost(1002, 100, 'Von altnick', ['autor' => 'raw:AltNick']);
 
@@ -386,4 +422,27 @@ it('maps a legacy nickname to an account through the alias list', function () {
 
     expect(ForumPost::query()->find(1002)->author_id)->toBe($new->id)
         ->and(ForumPost::query()->find(1002)->author_name)->toBeNull();
+});
+
+it('aborts the import with a clear error when the alias list is invalid', function () {
+    $path = storage_path('framework/testing/nickname-aliases-invalid.json');
+    @mkdir(dirname($path), 0777, true);
+    file_put_contents($path, '{kaputt');
+    config(['stvc.legacy.nickname_aliases' => $path]);
+    forumImportBasics();
+
+    runImport('forum_structure')
+        ->expectsOutputToContain('Zuordnungsliste STVC_NICKNAME_ALIASES')
+        ->assertFailed();
+
+    expect(Forum::query()->count())->toBe(0);
+});
+
+it('treats a missing alias file as an error and an empty setting as no aliases', function () {
+    config(['stvc.legacy.nickname_aliases' => storage_path('framework/testing/fehlt.json')]);
+    expect(fn () => LegacyNickname::aliases())->toThrow(RuntimeException::class);
+
+    LegacyNickname::flush();
+    config(['stvc.legacy.nickname_aliases' => '']);
+    expect(LegacyNickname::aliases())->toBe([]);
 });

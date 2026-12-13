@@ -5,14 +5,15 @@ namespace App\Import\Legacy;
 use App\Import\Importers\MemberImporter;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
 
 /**
  * Nicknames of the old community (stvc.users.nickname) and their imported accounts.
  *
  * Later importers (forum, guestbook, friends, ...) store authors as nickname, not as id;
  * resolve() maps such a nickname to the imported account via the legacy id, so a
- * renamed account is still found. The alias list config('stvc.legacy.nickname_aliases')
- * (legacy nickname => nickname in the new system) is applied first. Lookups are cached
+ * renamed account is still found. The alias list (JSON file config('stvc.legacy.nickname_aliases'),
+ * legacy nickname => nickname in the new system) is applied first. Lookups are cached
  * per run (flush() resets).
  */
 class LegacyNickname
@@ -82,9 +83,14 @@ class LegacyNickname
     }
 
     /**
+     * The alias list from the JSON file named by config('stvc.legacy.nickname_aliases'),
+     * normalized and cached per run; no file configured = no aliases.
+     *
      * @return array<string, string>
+     *
+     * @throws RuntimeException if the configured file is unreadable or not a JSON object of strings
      */
-    private static function aliases(): array
+    public static function aliases(): array
     {
         if (self::$aliases !== null) {
             return self::$aliases;
@@ -92,9 +98,9 @@ class LegacyNickname
 
         $aliases = [];
 
-        foreach ((array) config('stvc.legacy.nickname_aliases', []) as $legacy => $nickname) {
+        foreach (self::readAliasFile() as $legacy => $nickname) {
             $key = self::normalize((string) $legacy);
-            $nickname = trim((string) $nickname);
+            $nickname = trim($nickname);
 
             if ($key !== '' && $nickname !== '') {
                 $aliases[$key] = $nickname;
@@ -102,6 +108,42 @@ class LegacyNickname
         }
 
         return self::$aliases = $aliases;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private static function readAliasFile(): array
+    {
+        $path = config('stvc.legacy.nickname_aliases');
+
+        if (! is_string($path) || trim($path) === '') {
+            return [];
+        }
+
+        $json = is_file($path) && is_readable($path) ? file_get_contents($path) : false;
+        $data = $json === false ? null : json_decode($json, true);
+        $aliases = [];
+
+        if (is_array($data) && ($data === [] || ! array_is_list($data))) {
+            foreach ($data as $legacy => $nickname) {
+                if (! is_string($nickname)) {
+                    $aliases = null;
+
+                    break;
+                }
+
+                $aliases[(string) $legacy] = $nickname;
+            }
+        } else {
+            $aliases = null;
+        }
+
+        if ($aliases === null) {
+            throw new RuntimeException("Zuordnungsliste STVC_NICKNAME_ALIASES ({$path}) ist nicht lesbar oder kein JSON-Objekt \"Alt-Nickname\": \"Nickname\".");
+        }
+
+        return $aliases;
     }
 
     /**

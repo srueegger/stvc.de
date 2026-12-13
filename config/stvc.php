@@ -8,24 +8,9 @@ return [
         // Absoluter Pfad zum entpackten Alt-Webroot (homedir/public_html), fuer den Import (stvc:import).
         'public_html' => env('STVC_LEGACY_PUBLIC_HTML'),
 
-        // Alt-Nickname => Nickname im neuen System (LegacyNickname::resolve()), aus der
-        // git-ignorierten JSON-Datei STVC_NICKNAME_ALIASES; ohne Datei keine Zuordnung.
-        'nickname_aliases' => (static function (): array {
-            $path = env('STVC_NICKNAME_ALIASES');
-
-            if (! is_string($path) || $path === '') {
-                return [];
-            }
-
-            $json = is_readable($path) ? file_get_contents($path) : false;
-            $aliases = $json === false ? null : json_decode($json, true);
-
-            if (! is_array($aliases)) {
-                throw new RuntimeException("STVC_NICKNAME_ALIASES: '{$path}' ist keine lesbare JSON-Datei mit einem Objekt.");
-            }
-
-            return array_filter($aliases, fn (mixed $nick, mixed $alias) => is_string($alias) && is_string($nick), ARRAY_FILTER_USE_BOTH);
-        })(),
+        // Pfad der git-ignorierten JSON-Datei {"Alt-Nickname": "Nickname im neuen System"} fuer
+        // LegacyNickname::resolve(); leer = keine Zuordnung. Gelesen und geprueft wird sie erst im Import.
+        'nickname_aliases' => env('STVC_NICKNAME_ALIASES'),
     ],
 
     // Name und Claim der oeffentlichen Seite (Titel, Kopf, Fuss, Meta-Beschreibung der Startseite).

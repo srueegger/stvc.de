@@ -18,8 +18,9 @@ use Throwable;
  * both keeping the legacy id as primary key. Report types: forum_categories and forum_structure.
  *
  * Access from `spezial` (moderation → moderators; administration, schiffsrat → admins),
- * otherwise `exklusiv` = 1 → moderators, else all. A forum with locally_modified_at keeps
- * name, description, access, position and moderators; an existing slug is never changed.
+ * otherwise `exklusiv` = 1 → moderators, else all. A forum with locally_modified_at (set by
+ * the backend) keeps everything the backend edits; only the counters (ForumCounters) change.
+ * An existing slug is never changed.
  */
 class ForumStructureImporter extends Importer
 {
@@ -110,19 +111,16 @@ class ForumStructureImporter extends Importer
                 $name = LegacyForumText::decode($row->titel);
                 $name = $name === '' ? "Forum {$id}" : $name;
 
-                $forum->forceFill([
-                    'category_id' => (int) $row->kategorie_id,
-                    'polls_allowed' => (string) $row->umfragen_erlauben === '1',
-                    'is_legacy' => true,
-                ]);
-
                 if ($isNew) {
-                    $forum->slug = ForumSlug::for($name);
+                    $forum->forceFill(['slug' => ForumSlug::for($name), 'is_legacy' => true]);
                 }
 
                 if (! $keepLocal) {
                     $description = LegacyForumText::decode($row->beschreibung);
                     $forum->forceFill([
+                        'category_id' => (int) $row->kategorie_id,
+                        'polls_allowed' => (string) $row->umfragen_erlauben === '1',
+                        'is_legacy' => true,
                         'name' => $name,
                         'description' => $description === '' ? null : $description,
                         'access' => self::access($row->spezial, $row->exklusiv),

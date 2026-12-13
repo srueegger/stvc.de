@@ -52,6 +52,9 @@ class LegacyPostConverter
         'image', 'oldimage', 'url', 'mail', 'media', 'drop',
     ];
 
+    /** Output version; bump on any change of the generated HTML so the import re-converts unchanged posts. */
+    public const VERSION = 1;
+
     private static ?string $pattern = null;
 
     /**
