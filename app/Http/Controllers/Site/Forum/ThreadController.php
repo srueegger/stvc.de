@@ -64,14 +64,19 @@ class ThreadController
 
         $this->countView($request, $thread);
 
+        $subscription = null;
+
         if ($viewer?->isVerifiedMember()) {
             $reads->markRead($viewer, $thread);
-            // Task 10 mails a subscriber once until the next visit.
-            ForumSubscription::query()
+            $subscription = ForumSubscription::query()
                 ->where('user_id', $viewer->id)
                 ->where('thread_id', $thread->id)
-                ->whereNotNull('notified_at')
-                ->update(['notified_at' => null]);
+                ->first();
+
+            // NotifySubscribers mails a subscriber once until the next visit.
+            if ($subscription?->notified_at !== null) {
+                $subscription->update(['notified_at' => null]);
+            }
         }
 
         $title = $posts->currentPage() > 1 ? "{$thread->title} – Seite {$posts->currentPage()}" : $thread->title;
@@ -91,6 +96,8 @@ class ThreadController
             'forum' => $forum,
             'posts' => $posts,
             'canReply' => $canReply,
+            // Subscribe button for verified members (null: not a verified member).
+            'subscribed' => $viewer?->isVerifiedMember() ? $subscription !== null : null,
             'reportedPostIds' => $reported,
             // Moderation menus (and the Filament assets) only for moderators of the forum.
             'moderates' => $moderator,

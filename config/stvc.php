@@ -82,9 +82,11 @@ return [
         // Angemeldete; "{profile}" wird zur Profil-Adresse des Angemeldeten; "route" statt "url"
         // nennt eine benannte Route (die Config wird vor den Routen geladen). "moderation" => true:
         // nur fuer Mitglieder, die mindestens ein Forum moderieren, mit der Zahl offener Meldungen
-        // (je Anfrage gelesen, nie gecacht). Die Nachrichten kommen mit 2d als weiterer Eintrag hinzu.
+        // (je Anfrage gelesen, nie gecacht). "subscriptions" => true: fuer bestaetigte Mitglieder die
+        // Zahl abonnierter Themen mit ungelesenen Beitraegen (ebenso je Anfrage, eine Abfrage).
+        // Die Nachrichten kommen mit 2d als weiterer Eintrag hinzu.
         'nav' => [
-            ['label' => 'Forum', 'route' => 'forum.index', 'auth' => false],
+            ['label' => 'Forum', 'route' => 'forum.index', 'auth' => false, 'subscriptions' => true],
             ['label' => 'Mitglieder', 'url' => '/mitglieder', 'auth' => false],
             ['label' => 'Mein Profil', 'url' => '{profile}', 'auth' => true],
             ['label' => 'Konto', 'route' => 'account.show', 'auth' => true],

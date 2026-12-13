@@ -86,6 +86,60 @@ class ThreadReads
             ->all();
     }
 
+    /**
+     * Threads the member subscribed to, listed and in forums the member may still see, unread
+     * ones first (attribute is_unread), then by last post. Read per request, never cached.
+     *
+     * @return Builder<ForumThread>
+     */
+    public function subscribedThreads(User $user): Builder
+    {
+        [$condition, $bindings] = $this->unreadCondition($user);
+
+        return $this->subscribedQuery($user)
+            ->select('forum_threads.*')
+            ->selectRaw("case when {$condition} then 1 else 0 end as is_unread", $bindings)
+            ->orderByDesc('is_unread')
+            ->orderByDesc('forum_threads.last_posted_at')
+            ->orderByDesc('forum_threads.id');
+    }
+
+    /** Number of subscribed threads with unread posts (the "Forum" entry of the navigation). One query. */
+    public function unreadSubscriptionCount(User $user): int
+    {
+        [$condition, $bindings] = $this->unreadCondition($user);
+
+        return $this->subscribedQuery($user)->whereRaw($condition, $bindings)->count();
+    }
+
+    /** @return Builder<ForumThread> */
+    private function subscribedQuery(User $user): Builder
+    {
+        return ForumThread::query()
+            ->listed()
+            ->join('forum_subscriptions', fn (JoinClause $join) => $join
+                ->on('forum_subscriptions.thread_id', '=', 'forum_threads.id')
+                ->where('forum_subscriptions.user_id', '=', $user->id))
+            ->whereHas('forum', fn (Builder $forum) => $forum->visibleTo($user))
+            ->leftJoin('forum_thread_reads', fn (JoinClause $join) => $join
+                ->on('forum_thread_reads.thread_id', '=', 'forum_threads.id')
+                ->where('forum_thread_reads.user_id', '=', $user->id));
+    }
+
+    /**
+     * SQL condition (with bindings) for "has unread posts", on forum_threads left-joined with
+     * the member's forum_thread_reads.
+     *
+     * @return array{0: string, 1: list<string>}
+     */
+    private function unreadCondition(User $user): array
+    {
+        return [
+            '(forum_threads.last_posted_at > ? and (forum_thread_reads.last_read_at is null or forum_threads.last_posted_at > forum_thread_reads.last_read_at))',
+            [$this->baseline($user)->format('Y-m-d H:i:s')],
+        ];
+    }
+
     /** Posts up to this moment count as read regardless of thread visits. */
     private function baseline(User $user): CarbonInterface
     {

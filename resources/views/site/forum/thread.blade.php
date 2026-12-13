@@ -19,6 +19,17 @@
                     @endif
                 </p>
             @endif
+            @if ($subscribed !== null)
+                <form method="POST" action="{{ route('forum.subscribe', $thread, false) }}" class="m-0 mt-2">
+                    @csrf
+                    @if ($subscribed)
+                        @method('DELETE')
+                        <button type="submit" class="button-ghost" data-test="thread-unsubscribe">Abo beenden</button>
+                    @else
+                        <button type="submit" class="button-ghost" data-test="thread-subscribe">Abonnieren</button>
+                    @endif
+                </form>
+            @endif
             @if ($moderates)
                 <livewire:forum.thread-moderation :thread="$thread" :key="'moderation-thread-'.$thread->id" />
             @endif

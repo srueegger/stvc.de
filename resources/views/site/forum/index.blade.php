@@ -2,6 +2,15 @@
     <div class="flex flex-col gap-10">
         <header class="flex flex-col gap-2">
             <h1 class="m-0 text-4xl nav:text-5xl">Forum</h1>
+            @if (auth()->user()?->isVerifiedMember())
+                <div class="mt-2 flex flex-wrap items-center gap-3">
+                    <a href="{{ route('forum.subscriptions', [], false) }}" class="button-ghost" data-test="forum-subscriptions">Meine Abos</a>
+                    <form method="POST" action="{{ route('forum.read-all', [], false) }}" class="m-0">
+                        @csrf
+                        <button type="submit" class="button-ghost" data-test="forum-read-all">Alle als gelesen markieren</button>
+                    </form>
+                </div>
+            @endif
         </header>
 
         @if ($categories->isEmpty())

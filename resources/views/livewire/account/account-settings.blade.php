@@ -1,12 +1,21 @@
 <div class="flex flex-col gap-8">
     <header class="flex flex-col gap-2">
         <h1 class="m-0 text-4xl nav:text-5xl">Kontoeinstellungen</h1>
-        <p class="m-0 text-lg text-muted">Für jede Änderung brauchst du dein aktuelles Passwort.</p>
+        <p class="m-0 text-lg text-muted">Für Änderungen an E-Mail-Adresse, Passwort und Konto brauchst du dein aktuelles Passwort.</p>
     </header>
 
     @if ($notice)
         <p class="m-0 rounded border border-accent bg-accent-soft p-4 font-semibold text-text" role="status" data-test="settings-message">{{ $notice }}</p>
     @endif
+
+    <section class="flex flex-col gap-4 rounded border border-line bg-surface p-5" aria-labelledby="notifications-heading">
+        <h2 id="notifications-heading" class="m-0 text-2xl">Benachrichtigungen</h2>
+        <label class="flex items-start gap-2">
+            <input type="checkbox" wire:model.live="forum_notifications" class="mt-0.5 size-5 shrink-0 accent-accent-bg" aria-describedby="settings-forum-notifications-hint" data-test="forum-notifications">
+            <span class="font-semibold text-text2">E-Mail bei neuen Antworten in abonnierten Themen</span>
+        </label>
+        <p id="settings-forum-notifications-hint" class="m-0 text-sm text-muted">Pro Thema höchstens eine E-Mail, bis du es wieder besuchst. Deine Abos findest du unter <a href="{{ route('forum.subscriptions', [], false) }}" class="font-semibold">Meine Abos</a>.</p>
+    </section>
 
     <section class="flex flex-col gap-4 rounded border border-line bg-surface p-5" aria-labelledby="email-heading">
         <h2 id="email-heading" class="m-0 text-2xl">E-Mail-Adresse ändern</h2>

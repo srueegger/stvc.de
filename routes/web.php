@@ -16,6 +16,7 @@ use App\Http\Controllers\Site\Forum\DeletePostController;
 use App\Http\Controllers\Site\Forum\ForumController;
 use App\Http\Controllers\Site\Forum\ForumIndexController;
 use App\Http\Controllers\Site\Forum\PostPermalinkController;
+use App\Http\Controllers\Site\Forum\SubscriptionController;
 use App\Http\Controllers\Site\Forum\ThreadController;
 use App\Http\Controllers\Site\HomeController;
 use App\Http\Controllers\Site\MagazineController;
@@ -144,6 +145,13 @@ Route::middleware('member')->prefix('forum')->group(function () {
         ->name('forum.posts.destroy');
     // Meldeliste: nur wer mindestens ein Forum moderiert (sonst 403, prueft die Komponente).
     Route::get('/moderation/meldungen', ReportQueue::class)->name('forum.moderation.reports');
+    Route::get('/abos', [SubscriptionController::class, 'index'])->name('forum.subscriptions');
+    Route::post('/gelesen', [SubscriptionController::class, 'readAll'])->name('forum.read-all');
+    Route::post('/thema/{thread}/abo', [SubscriptionController::class, 'store'])
+        ->where('thread', '[0-9]+')
+        ->name('forum.subscribe');
+    Route::delete('/thema/{thread}/abo', [SubscriptionController::class, 'destroy'])
+        ->where('thread', '[0-9]+');
     Route::get('/{forum:slug}/neues-thema', NewThread::class)
         ->where('forum', '[a-z0-9-]+')
         ->name('forum.threads.create');
@@ -155,6 +163,11 @@ Route::prefix('forum')->group(function () {
     Route::get('/thema/{thread}-{slug?}', ThreadController::class)
         ->where(['thread' => '[0-9]+', 'slug' => '[^/]*'])
         ->name('forum.thread');
+    // Abbestell-Link der Antwort-Mail: ohne Anmeldung, signiert, ohne Ablauf.
+    Route::get('/abo/{subscription}/abbestellen', [SubscriptionController::class, 'unsubscribe'])
+        ->where('subscription', '[0-9]+')
+        ->middleware('signed')
+        ->name('forum.unsubscribe');
     Route::get('/beitrag/{post}', PostPermalinkController::class)
         ->where('post', '[0-9]+')
         ->name('forum.post');

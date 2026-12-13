@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Forum\Events\ForumPostCreated;
+use App\Forum\Listeners\NotifySubscribers;
 use App\Observers\ContentCacheObserver;
 use App\Routing\ContentResolver;
 use Illuminate\Auth\EloquentUserProvider;
@@ -9,6 +11,7 @@ use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
@@ -37,6 +40,9 @@ class AppServiceProvider extends ServiceProvider
             return (new EloquentUserProvider($app['hash'], $config['model']))
                 ->withQuery(fn (Builder $query) => $query->whereNull('anonymized_at'));
         });
+
+        // Forum: Abonnenten per Mail benachrichtigen (gebuendelt, Task 10).
+        Event::listen(ForumPostCreated::class, NotifySubscribers::class);
 
         // Seiten-Cache: jede Aenderung an oeffentlichen Inhalten (und deren Medien) erhoeht die Inhaltsversion.
         foreach ([...ContentCacheObserver::MODELS, Media::class] as $model) {

@@ -20,8 +20,8 @@ use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 
 /**
- * Email, password and deleting the account. Every action needs the current
- * password; wrong passwords count per account against a common limit.
+ * Forum mails, email, password and deleting the account. Every action except the mail
+ * switch needs the current password; wrong passwords count per account against a common limit.
  */
 class AccountSettings extends Component
 {
@@ -32,6 +32,10 @@ class AccountSettings extends Component
     public const EMAIL_LINK_INVALID_MESSAGE = 'Dieser Bestätigungslink ist ungültig oder abgelaufen. Fordere hier einen neuen an.';
 
     public const PASSWORD_CHANGED_MESSAGE = 'Dein Passwort ist geändert. Andere Geräte sind abgemeldet.';
+
+    public const FORUM_NOTIFICATIONS_ON_MESSAGE = 'Du bekommst wieder E-Mails zu neuen Antworten in abonnierten Themen.';
+
+    public const FORUM_NOTIFICATIONS_OFF_MESSAGE = 'Du bekommst keine E-Mails mehr zu neuen Antworten in abonnierten Themen.';
 
     public const DELETED_MESSAGE = 'Dein Konto ist gelöscht. Danke, dass du dabei warst.';
 
@@ -56,6 +60,23 @@ class AccountSettings extends Component
     public string $delete_password = '';
 
     public ?string $notice = null;
+
+    /** E-Mail bei neuen Antworten in abonnierten Themen (users.forum_notifications). */
+    public bool $forum_notifications = true;
+
+    public function mount(): void
+    {
+        $this->forum_notifications = (bool) $this->user()->forum_notifications;
+    }
+
+    /** Saved on change, without password: it only switches mails of the own account. */
+    public function updatedForumNotifications(): void
+    {
+        $user = $this->user();
+        $user->forceFill(['forum_notifications' => $this->forum_notifications])->save();
+
+        $this->notice = $this->forum_notifications ? self::FORUM_NOTIFICATIONS_ON_MESSAGE : self::FORUM_NOTIFICATIONS_OFF_MESSAGE;
+    }
 
     public function changeEmail(): void
     {
@@ -218,7 +239,7 @@ class AccountSettings extends Component
         ])->layout('components.layouts.community', [
             'meta' => new PageMeta(
                 title: 'Kontoeinstellungen',
-                description: 'E-Mail-Adresse, Passwort und Konto löschen.',
+                description: 'Benachrichtigungen, E-Mail-Adresse, Passwort und Konto löschen.',
                 index: false,
             ),
         ]);
