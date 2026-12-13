@@ -11,6 +11,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\HtmlString;
 
 /**
  * New reply in a subscribed thread (NotifySubscribers). Queued like all member mails; if the
@@ -68,11 +69,42 @@ class ForumReplyNotification extends Notification implements ShouldQueue
     }
 
     /**
-     * Member text as literal text in the Markdown mail: Markdown punctuation is escaped with a
-     * backslash (no links, emphasis or lists from a post). HTML is escaped by Blade ({{ }}).
+     * Whether the mail still applies when the queue sends it: post visible, thread listed, forum
+     * still visible to the member, member verified and still wanting the mail (subscription and
+     * account setting).
      */
-    private static function markdownText(string $text): string
+    public function shouldSend(User $notifiable, string $channel): bool
     {
-        return (string) preg_replace('/[\\\\`*_{}\[\]()#+\-.!|~]/', '\\\\$0', $text);
+        $post = ForumPost::query()->with('thread.forum')->find($this->post->id);
+        $thread = $post?->thread;
+
+        if ($post === null || $post->is_hidden || $thread === null || $thread->merged_into_id !== null) {
+            return false;
+        }
+
+        if (! $notifiable->isVerifiedMember() || ! $notifiable->forum_notifications || ! $thread->forum->isVisibleTo($notifiable)) {
+            return false;
+        }
+
+        return ForumSubscription::query()
+            ->whereKey($this->subscription->id)
+            ->where('user_id', $notifiable->id)
+            ->where('thread_id', $thread->id)
+            ->where('notify_by_email', true)
+            ->exists();
+    }
+
+    /**
+     * Member text as literal text in both parts of the Markdown mail. Every character that is
+     * Markdown or HTML syntax becomes a numeric entity: CommonMark shows entities literally in the
+     * HTML part (no links, emphasis or lists from a post), and the text part decodes them.
+     */
+    private static function markdownText(string $text): HtmlString
+    {
+        return new HtmlString((string) preg_replace_callback(
+            '/[\\\\`*_{}\[\]()#+\-.!|~<>&"\']/',
+            fn (array $m): string => '&#'.ord($m[0]).';',
+            $text,
+        ));
     }
 }

@@ -14,6 +14,11 @@ use App\Models\User;
 use App\Notifications\ForumReplyNotification;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Mail\Markdown;
+use Illuminate\Notifications\ChannelManager;
+use Illuminate\Notifications\Events\NotificationSent;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 
@@ -127,14 +132,9 @@ it('does not mail for a hidden post', function () {
     expect(ForumSubscription::query()->where('user_id', $member->id)->value('notified_at'))->toBeNull();
 });
 
-it('writes the mail with title, author, a plain-text excerpt and both links', function () {
-    $thread = forumSubscriptionTestThread(title: 'Q & A <Voyager>');
-    $member = forumSubscriptionTestSubscriber($thread);
-    $author = User::factory()->create(['name' => 'Seven']);
-    $body = '<p>Mail an a+b=c@example.org und [Link](https://example.org) <strong>fett</strong> '.str_repeat('Warpkern ', 60).'</p>';
-
-    $post = forumSubscriptionTestReply($thread, $body, $author);
-
+/** The notification the fake recorded for $member (the only one). */
+function forumSubscriptionTestSent(User $member): ForumReplyNotification
+{
     $notification = null;
     Notification::assertSentTo($member, ForumReplyNotification::class, function (ForumReplyNotification $n) use (&$notification) {
         $notification = $n;
@@ -142,25 +142,104 @@ it('writes the mail with title, author, a plain-text excerpt and both links', fu
         return true;
     });
 
+    return $notification;
+}
+
+/**
+ * Delivers $notification as the queue would (serialized, models restored from the database)
+ * through the real mail channel; returns the number of mails sent.
+ */
+function forumSubscriptionTestDeliver(User $member, ForumReplyNotification $notification): int
+{
+    $sent = 0;
+    Event::listen(NotificationSent::class, function () use (&$sent) {
+        $sent++;
+    });
+
+    try {
+        $restored = unserialize(serialize($notification));
+    } catch (ModelNotFoundException) {
+        // The queue drops the job (deleteWhenMissingModels): no mail.
+        expect($notification->deleteWhenMissingModels)->toBeTrue();
+
+        return 0;
+    }
+
+    (new ChannelManager(app()))->sendNow($member->fresh(), $restored);
+
+    return $sent;
+}
+
+const FORUM_SUBSCRIPTION_TEST_SPECIAL = 'Jean-Luc 1.5 [x](https://example.org) *a* _b_ #c <d> & e';
+
+it('writes the mail with title, author, a plain-text excerpt and both links, literally in both parts', function () {
+    $thread = forumSubscriptionTestThread(title: 'Titel '.FORUM_SUBSCRIPTION_TEST_SPECIAL);
+    $member = forumSubscriptionTestSubscriber($thread);
+    $author = User::factory()->create(['name' => 'Jean-Luc.P_1']);
+    // In the post a "<d>" would be markup (dropped from the excerpt); "3 < 4 > 2" stays text.
+    $special = 'Jean-Luc 1.5 [x](https://example.org) *a* _b_ #c 3 < 4 > 2 & e';
+    $body = '<p>Mail an a+b=c@example.org: '.e($special).' <strong>fett</strong> '.str_repeat('Warpkern ', 60).'</p>';
+
+    $post = forumSubscriptionTestReply($thread, $body, $author);
+    $notification = forumSubscriptionTestSent($member);
+
     expect($notification)->toBeInstanceOf(ShouldQueue::class);
 
     $mail = $notification->toMail($member);
     $html = (string) $mail->render();
+    $text = (string) app(Markdown::class)->renderText($mail->markdown, $mail->data());
+    $literalHtml = 'Jean-Luc 1.5 [x](https://example.org) *a* _b_ #c &lt;d&gt; &amp; e';
 
-    expect($mail->subject)->toBe('Neue Antwort in: Q & A <Voyager>')
-        ->and($html)->toContain('Seven')
-        ->and($html)->toContain('a+b=c@example.org')
-        ->and($html)->toContain('[Link](https://example.org)')
+    expect($mail->subject)->toBe('Neue Antwort in: Titel '.FORUM_SUBSCRIPTION_TEST_SPECIAL)
+        // HTML part: everything literal, no link, emphasis or markup from member text.
+        ->and($html)->toContain('Jean-Luc.P_1')
+        ->and($html)->toContain('Titel '.$literalHtml)
+        ->and($html)->toContain('Mail an a+b=c@example.org: Jean-Luc 1.5 [x](https://example.org) *a* _b_ #c 3 &lt; 4 &gt; 2 &amp; e fett Warpkern')
         ->and($html)->not->toContain('href="https://example.org"')
+        ->and($html)->not->toContain('<em>')
         ->and($html)->not->toContain('<strong>fett')
-        ->and($html)->toContain('Q &amp; A &lt;Voyager&gt;')
+        ->and($html)->not->toContain('&#')
         ->and($html)->toContain(e(url($post->url())))
-        ->and($html)->toContain('/forum/abo/');
+        ->and($html)->toContain('/forum/abo/')
+        // Text part: clean characters, no backslashes or entities.
+        ->and($text)->toContain('Jean-Luc.P_1')
+        ->and($text)->toContain('Titel '.FORUM_SUBSCRIPTION_TEST_SPECIAL)
+        ->and($text)->toContain('Mail an a+b=c@example.org: '.$special.' fett Warpkern')
+        ->and($text)->not->toContain('\\')
+        ->and($text)->not->toContain('&#')
+        ->and($text)->toContain(url($post->url()))
+        ->and($text)->toContain('/forum/abo/');
 
     $excerpt = $notification->excerpt();
     expect(mb_strlen($excerpt))->toBeLessThanOrEqual(300)
-        ->and($excerpt)->toStartWith('Mail an a+b=c@example.org und [Link](https://example.org) fett Warpkern');
+        ->and($excerpt)->toStartWith('Mail an a+b=c@example.org: '.$special.' fett Warpkern');
+
+    // Sent through the real mail channel as well.
+    expect(forumSubscriptionTestDeliver($member, $notification))->toBe(1);
 });
+
+it('checks again when the queue sends the mail', function (Closure $change) {
+    $forum = forumSubscriptionTestForum();
+    $thread = forumSubscriptionTestThread($forum);
+    $member = forumSubscriptionTestSubscriber($thread);
+    $post = forumSubscriptionTestReply($thread);
+    $notification = forumSubscriptionTestSent($member);
+
+    $change($post, $forum, $member);
+
+    expect(forumSubscriptionTestDeliver($member, $notification))->toBe(0);
+})->with([
+    // Typed Closure parameter: Pest passes the closures as they are.
+    'post hidden' => fn (ForumPost $post) => $post->update(['is_hidden' => true]),
+    'post deleted' => fn (ForumPost $post) => $post->delete(),
+    'thread deleted' => fn (ForumPost $post) => $post->thread->delete(),
+    'forum restricted' => fn (ForumPost $post, Forum $forum) => $forum->update(['access' => ForumAccess::Moderators]),
+    'mails of the subscription off' => fn (ForumPost $post, Forum $forum, User $member) => ForumSubscription::query()->where('user_id', $member->id)->update(['notify_by_email' => false]),
+    'subscription ended' => fn (ForumPost $post, Forum $forum, User $member) => ForumSubscription::query()->where('user_id', $member->id)->delete(),
+    'account setting off' => fn (ForumPost $post, Forum $forum, User $member) => $member->forceFill(['forum_notifications' => false])->save(),
+    'email unverified' => fn (ForumPost $post, Forum $forum, User $member) => $member->forceFill(['email_verified_at' => null])->save(),
+    'account anonymized' => fn (ForumPost $post, Forum $forum, User $member) => $member->forceFill(['anonymized_at' => now()])->save(),
+]);
 
 it('turns the mails of a subscription off with the signed link, without login', function () {
     $thread = forumSubscriptionTestThread(title: 'Abbestellen');
