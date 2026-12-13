@@ -76,7 +76,7 @@ class ReportQueue extends Component
     private function reports(): LengthAwarePaginator
     {
         return OpenReports::query($this->user())
-            ->with(['post.thread', 'post.author', 'reporter'])
+            ->with(['post.thread.forum', 'post.author.media', 'reporter'])
             ->oldest()
             ->oldest('id')
             ->paginate(self::PER_PAGE);

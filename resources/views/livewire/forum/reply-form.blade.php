@@ -1,11 +1,17 @@
-<section id="antworten" class="flex flex-col gap-4" aria-labelledby="reply-heading" data-test="reply-form">
-    <h2 id="reply-heading" class="m-0 text-2xl">Antworten</h2>
+<section id="antworten" class="forum-panel" aria-labelledby="reply-heading" data-test="reply-form">
+    <h2 id="reply-heading" class="forum-panel-head">
+        <x-heroicon-o-arrow-uturn-left aria-hidden="true" class="size-5" />
+        Antworten
+    </h2>
 
-    <form wire:submit="reply" class="flex flex-col gap-4" novalidate>
+    <form wire:submit="reply" class="forum-compose" novalidate>
         {{ $this->form }}
 
-        <div>
-            <button type="submit" class="button-primary" wire:loading.attr="disabled" data-test="reply-submit">Antwort senden</button>
+        <div class="forum-compose-foot">
+            <button type="submit" class="button-primary gap-2" wire:loading.attr="disabled" data-test="reply-submit">
+                <x-heroicon-m-paper-airplane aria-hidden="true" class="size-5" />
+                Antwort senden
+            </button>
         </div>
     </form>
 

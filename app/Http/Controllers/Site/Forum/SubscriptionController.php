@@ -25,7 +25,7 @@ class SubscriptionController
     public function index(Request $request, ThreadReads $reads): View
     {
         $threads = $reads->subscribedThreads($this->user($request))
-            ->with(['author', 'lastPost.author'])
+            ->with(['author', 'lastPost.author.media'])
             ->paginate((int) config('stvc.forum.threads_per_page'))
             ->onEachSide(1);
 

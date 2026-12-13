@@ -12,6 +12,7 @@ use App\Models\User;
 use App\View\Excerpt;
 use App\View\PageMeta;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\Paginator;
@@ -93,6 +94,7 @@ class ThreadController
 
         return view('site.forum.thread', [
             'thread' => $thread,
+            'postCounts' => $this->postCounts($posts->getCollection()),
             'forum' => $forum,
             'posts' => $posts,
             'canReply' => $canReply,
@@ -121,6 +123,30 @@ class ThreadController
                 ],
             ),
         ]);
+    }
+
+    /**
+     * Visible posts per author of this page, for the author column (one grouped query).
+     *
+     * @param  Collection<int, ForumPost>  $posts
+     * @return array<int, int>
+     */
+    private function postCounts(Collection $posts): array
+    {
+        $ids = $posts->pluck('author_id')->filter()->unique()->values()->all();
+
+        if ($ids === []) {
+            return [];
+        }
+
+        return ForumPost::query()
+            ->whereIn('author_id', $ids)
+            ->where('is_hidden', false)
+            ->selectRaw('author_id, COUNT(*) AS total')
+            ->groupBy('author_id')
+            ->pluck('total', 'author_id')
+            ->map(fn ($total): int => (int) $total)
+            ->all();
     }
 
     /** One view per session and thread; the counter never touches updated_at. */

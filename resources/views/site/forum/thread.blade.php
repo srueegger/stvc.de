@@ -4,34 +4,52 @@
     @endif
     {{-- Moderationsmodus: ausgewählte Beiträge zum Zusammenfügen (nur für Moderatoren). --}}
     <div class="flex flex-col gap-8" @if ($moderates) x-data="{ selecting: false, selected: [] }" @endif>
-        <header class="flex flex-col gap-2">
-            <h1 class="m-0 text-3xl nav:text-4xl">{{ $thread->title }}</h1>
-            @if (filled($thread->description))
-                <p class="m-0 text-muted">{{ $thread->description }}</p>
-            @endif
-            @if ($thread->is_pinned || $thread->is_closed)
-                <p class="m-0 flex flex-wrap gap-2">
+        <header class="forum-thread-head">
+            <div class="flex min-w-0 flex-col gap-2">
+                <h1 class="m-0 text-3xl nav:text-4xl [overflow-wrap:anywhere]">{{ $thread->title }}</h1>
+                @if (filled($thread->description))
+                    <p class="m-0 max-w-[65ch] text-muted">{{ $thread->description }}</p>
+                @endif
+                <p class="forum-thread-meta m-0">
                     @if ($thread->is_pinned)
-                        <span class="forum-badge">Angepinnt</span>
+                        <span class="forum-badge"><x-heroicon-s-bookmark aria-hidden="true" class="size-3.5" />Angepinnt</span>
                     @endif
                     @if ($thread->is_closed)
-                        <span class="forum-badge">Geschlossen</span>
+                        <span class="forum-badge"><x-heroicon-s-lock-closed aria-hidden="true" class="size-3.5" />Geschlossen</span>
                     @endif
+                    <span>{{ number_format(max(0, $thread->posts_count - 1), 0, ',', '.') }} Antworten</span>
+                    <span>{{ number_format($thread->views, 0, ',', '.') }} Aufrufe</span>
                 </p>
-            @endif
-            @if ($subscribed !== null)
-                <form method="POST" action="{{ route('forum.subscribe', $thread, false) }}" class="m-0 mt-2">
-                    @csrf
-                    @if ($subscribed)
-                        @method('DELETE')
-                        <button type="submit" class="button-ghost" data-test="thread-unsubscribe">Abo beenden</button>
-                    @else
-                        <button type="submit" class="button-ghost" data-test="thread-subscribe">Abonnieren</button>
-                    @endif
-                </form>
-            @endif
+            </div>
+            <div class="forum-actions">
+                @if ($subscribed !== null)
+                    <form method="POST" action="{{ route('forum.subscribe', $thread, false) }}" class="m-0">
+                        @csrf
+                        @if ($subscribed)
+                            @method('DELETE')
+                            <button type="submit" class="button-ghost" data-test="thread-unsubscribe" title="Abo beenden">
+                                <x-heroicon-s-bookmark aria-hidden="true" class="size-5 text-accent" />
+                                Abonniert<span class="sr-only">, Abo beenden</span>
+                            </button>
+                        @else
+                            <button type="submit" class="button-ghost" data-test="thread-subscribe">
+                                <x-heroicon-o-bookmark aria-hidden="true" class="size-5" />
+                                Abonnieren
+                            </button>
+                        @endif
+                    </form>
+                @endif
+                @if ($canReply)
+                    <a href="{{ $replyUrl }}#antworten" class="button-primary gap-2" data-test="thread-reply">
+                        <x-heroicon-m-arrow-uturn-left aria-hidden="true" class="size-5" />
+                        Antworten
+                    </a>
+                @endif
+            </div>
             @if ($moderates)
-                <livewire:forum.thread-moderation :thread="$thread" :key="'moderation-thread-'.$thread->id" />
+                <div class="w-full">
+                    <livewire:forum.thread-moderation :thread="$thread" :key="'moderation-thread-'.$thread->id" />
+                </div>
             @endif
         </header>
 
@@ -41,7 +59,7 @@
             {{ $posts->links() }}
             <ol class="m-0 flex list-none flex-col gap-6 p-0" data-test="post-list">
                 @foreach ($posts as $post)
-                    @include('site.forum.partials.post', ['post' => $post, 'deletable' => $loop->last && $posts->onLastPage()])
+                    @include('site.forum.partials.post', ['post' => $post, 'number' => $posts->firstItem() + $loop->index, 'deletable' => $loop->last && $posts->onLastPage()])
                 @endforeach
             </ol>
             {{ $posts->links() }}

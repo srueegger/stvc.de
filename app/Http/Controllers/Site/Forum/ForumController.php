@@ -23,7 +23,7 @@ class ForumController
 
         $threads = $forum->threads()
             ->listed()
-            ->with(['author', 'lastPost.author'])
+            ->with(['author', 'lastPost.author.media'])
             ->orderByDesc('is_pinned')
             ->orderByDesc('last_posted_at')
             ->orderByDesc('id')
