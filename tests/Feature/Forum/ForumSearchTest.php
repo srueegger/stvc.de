@@ -1,5 +1,6 @@
 <?php
 
+use App\Forum\Events\ForumPostDeleted;
 use App\Forum\ForumAccess;
 use App\Forum\ForumCounters;
 use App\Forum\Moderation\DeleteThread;
@@ -17,10 +18,12 @@ use App\Search\ForumSearch;
 use App\Search\SearchUnavailable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use Laravel\Scout\Builder as ScoutBuilder;
 use Laravel\Scout\EngineManager;
 use Laravel\Scout\Engines\CollectionEngine;
+use Spatie\Activitylog\Models\Activity;
 use Tests\Support\InMemorySearchEngine;
 
 function forumSearchTestForum(ForumAccess $access = ForumAccess::All, array $attributes = []): Forum
@@ -340,4 +343,44 @@ it('reindexes forum posts after an import and eager-loads threads', function () 
 
     expect($count())->toBe($few)
         ->and($engine->documents('forum_posts'))->toHaveCount(10);
+});
+
+it('logs moderation and fires events before syncing the index, so an engine error skips neither', function () {
+    Event::fake([ForumPostDeleted::class]);
+    InMemorySearchEngine::install();
+    $from = forumSearchTestForum();
+    $to = forumSearchTestForum();
+    $moderator = User::factory()->create();
+    $from->moderators()->attach($moderator);
+    $to->moderators()->attach($moderator);
+    $thread = forumSearchTestThread($from, 'Thema', ['<p>Eins</p>', '<p>Zwei</p>']);
+    $target = forumSearchTestThread($from, 'Ziel', ['<p>Drei</p>']);
+
+    $failing = new class extends InMemorySearchEngine
+    {
+        public function update($models): void
+        {
+            throw new RuntimeException('Suchmaschine nicht erreichbar');
+        }
+
+        public function delete($models): void
+        {
+            throw new RuntimeException('Suchmaschine nicht erreichbar');
+        }
+    };
+    app(EngineManager::class)->extend('stvc-failing', fn () => $failing);
+    config(['scout.driver' => 'stvc-failing']);
+
+    $logged = fn (string $event): int => Activity::query()->where('log_name', 'forum')->where('description', $event)->count();
+
+    expect(fn () => app(RenameThread::class)->handle($moderator, $thread, 'Neuer Titel', null))->toThrow(RuntimeException::class)
+        ->and($logged('thread-renamed'))->toBe(1)
+        ->and(fn () => app(MoveThread::class)->handle($moderator, $thread, $to))->toThrow(RuntimeException::class)
+        ->and($logged('thread-moved'))->toBe(1)
+        ->and(fn () => app(MergeThreads::class)->handle($moderator, $target->refresh(), (string) $thread->id))->toThrow(RuntimeException::class)
+        ->and($logged('threads-merged'))->toBe(1)
+        ->and(fn () => app(DeleteThread::class)->handle($moderator, $thread->refresh()))->toThrow(RuntimeException::class)
+        ->and($logged('thread-deleted'))->toBe(1);
+
+    Event::assertDispatchedTimes(ForumPostDeleted::class, 3);
 });
