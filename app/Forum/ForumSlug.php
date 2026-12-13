@@ -13,8 +13,9 @@ class ForumSlug
     /**
      * A unique forum slug for $name: not reserved and not used by another forum
      * ("thema" becomes "thema-1", a taken "raumschiffe" becomes "raumschiffe-1").
+     * $ignoreId is the forum being edited, whose own slug does not count as taken.
      */
-    public static function for(string $name): string
+    public static function for(string $name, ?int $ignoreId = null): string
     {
         $base = Str::slug($name);
         $base = $base === '' ? 'forum' : $base;
@@ -22,10 +23,19 @@ class ForumSlug
         $slug = $base;
         $suffix = 1;
 
-        while (in_array($slug, self::RESERVED, true) || Forum::query()->where('slug', $slug)->exists()) {
+        while (in_array($slug, self::RESERVED, true) || self::taken($slug, $ignoreId)) {
             $slug = $base.'-'.$suffix++;
         }
 
         return $slug;
+    }
+
+    /** Whether another forum (not $ignoreId) already uses $slug. */
+    public static function taken(string $slug, ?int $ignoreId = null): bool
+    {
+        return Forum::query()
+            ->where('slug', $slug)
+            ->when($ignoreId !== null, fn ($query) => $query->whereKeyNot($ignoreId))
+            ->exists();
     }
 }
