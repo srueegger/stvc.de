@@ -7,6 +7,10 @@ return [
     'legacy' => [
         // Absoluter Pfad zum entpackten Alt-Webroot (homedir/public_html), fuer den Import (stvc:import).
         'public_html' => env('STVC_LEGACY_PUBLIC_HTML'),
+
+        // Pfad der git-ignorierten JSON-Datei {"Alt-Nickname": "Nickname im neuen System"} fuer
+        // LegacyNickname::resolve(); leer = keine Zuordnung. Gelesen und geprueft wird sie erst im Import.
+        'nickname_aliases' => env('STVC_NICKNAME_ALIASES'),
     ],
 
     // Name und Claim der oeffentlichen Seite (Titel, Kopf, Fuss, Meta-Beschreibung der Startseite).
@@ -46,8 +50,10 @@ return [
             // Archiv
             'dossiers' => '/archiv',
             'technikcenter' => '/archiv',
-            // Community-Bereiche (Forum, Profile, Chat, Bruecke, Banner, Blogs, Padds): vorerst
-            // Startseite, bis Phase 2 sie ersetzt bzw. 1d sie auf die archivierte Alt-Seite leitet.
+            // Community-Bereiche (Chat, Bruecke, Banner, Blogs, Padds): vorerst Startseite, bis
+            // Phase 2 sie ersetzt bzw. 1d sie auf die archivierte Alt-Seite leitet. Alte Profile
+            // (RedirectResolver::legacyProfile) und alles unter /community/forum/ (LegacyForumUrl,
+            // Rest auf /forum) leitet der RedirectResolver vorher selbst weiter.
             'community' => '/',
             'blogs' => '/',
             'chat_insider' => '/',
@@ -76,12 +82,17 @@ return [
 
         // Unternavigation des Community-Bereichs (x-layouts.community). "auth" => true: nur fuer
         // Angemeldete; "{profile}" wird zur Profil-Adresse des Angemeldeten; "route" statt "url"
-        // nennt eine benannte Route (die Config wird vor den Routen geladen). Forum und
-        // Nachrichten kommen mit 2b/2d als weitere Eintraege hinzu.
+        // nennt eine benannte Route (die Config wird vor den Routen geladen). "moderation" => true:
+        // nur fuer Mitglieder, die mindestens ein Forum moderieren, mit der Zahl offener Meldungen
+        // (je Anfrage gelesen, nie gecacht). "subscriptions" => true: fuer bestaetigte Mitglieder die
+        // Zahl abonnierter Themen mit ungelesenen Beitraegen (ebenso je Anfrage, eine Abfrage).
+        // Die Nachrichten kommen mit 2d als weiterer Eintrag hinzu.
         'nav' => [
+            ['label' => 'Forum', 'route' => 'forum.index', 'auth' => false, 'subscriptions' => true],
             ['label' => 'Mitglieder', 'url' => '/mitglieder', 'auth' => false],
             ['label' => 'Mein Profil', 'url' => '{profile}', 'auth' => true],
             ['label' => 'Konto', 'route' => 'account.show', 'auth' => true],
+            ['label' => 'Moderation', 'route' => 'forum.moderation.reports', 'auth' => true, 'moderation' => true],
         ],
     ],
 
@@ -103,6 +114,13 @@ return [
         // Lebensdauer der Seiten-Fragmente (App\Support\SiteCache) in Sekunden. Aenderungen an
         // Inhalten wirken sofort (Inhaltsversion); die TTL begrenzt nur zeitgesteuerte Faelle.
         'ttl' => (int) env('STVC_CACHE_TTL', 600),
+    ],
+
+    'forum' => [
+        // Eintraege pro Seite (Pagination mit ?page=).
+        'posts_per_page' => 20,
+        'threads_per_page' => 30,
+        'search_per_page' => 20,
     ],
 
     'search' => [

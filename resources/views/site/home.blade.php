@@ -56,6 +56,7 @@
                         <x-section-heading id="home-community" :level="2">Community</x-section-heading>
                         <p class="m-0 text-muted">{{ Excerpt::from($community->body, 240) }}</p>
                         <p class="m-0"><a href="{{ ContentUrl::for($community) }}">Mehr zur Community</a></p>
+                        <p class="m-0"><a data-test="community-forum" class="font-semibold" href="{{ route('forum.index', [], false) }}">Zum Forum</a></p>
                         @auth
                             <p class="m-0"><a data-test="community-profile" class="font-semibold" href="{{ auth()->user()->profileUrl() ?? route('account.show', [], false) }}">Zu deinem Profil</a></p>
                         @else

@@ -2,6 +2,7 @@
 
 namespace App\Routing;
 
+use App\Forum\Legacy\LegacyForumUrl;
 use App\Models\Redirect;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -18,6 +19,8 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
  *   3. upper-case variant of an existing page => 301 to the lower-case path
  *   3b. old member profiles (/community/profil.stvc?usernickname=…, frameset with
  *      feature=benutzerprofil) => 301 to the profile, unknown members => 302 to the list
+ *   3c. old forum addresses below /community/forum (LegacyForumUrl) => 301 to the forum,
+ *      thread or post; everything else there, unknown and non-public targets => 302 /forum
  *   4. a page of the new site that exists but is not published (ruling P26, e.g.
  *      /impressum before launch) => 302 to its fallback (home page)
  *   5. real legacy paths only – ending from LEGACY_EXTENSIONS or first segment from
@@ -36,7 +39,7 @@ class RedirectResolver
     public const LEGACY_EXTENSIONS = ['php', 'stvc', 'htm', 'html', 'shtml'];
 
     /** First path segments that belong to the new site (unknown paths there stay 404). */
-    public const SITE_PREFIXES = ['serien', 'magazin', 'archiv', 'autoren', 'team', 'suche', 'vorschau', 'admin', 'livewire', 'build', 'storage', 'mitglieder', 'konto', 'anmelden', 'abmelden', 'registrieren', 'konto-zurueckholen', 'passwort-zuruecksetzen', 'email-bestaetigen'];
+    public const SITE_PREFIXES = ['serien', 'magazin', 'archiv', 'autoren', 'team', 'suche', 'vorschau', 'admin', 'livewire', 'build', 'storage', 'mitglieder', 'konto', 'anmelden', 'abmelden', 'registrieren', 'konto-zurueckholen', 'passwort-zuruecksetzen', 'email-bestaetigen', 'forum'];
 
     /**
      * Prefixes whose routes resolve upper/lower case themselves (profiles redirect to the
@@ -61,7 +64,8 @@ class RedirectResolver
 
         $response = $this->stored($this->candidates($normalized))
             ?? $this->lowercased($rawPath, $rawQuery)
-            ?? $this->legacyProfile($path, $rawQuery);
+            ?? $this->legacyProfile($path, $rawQuery)
+            ?? $this->legacyForum($path, $rawQuery);
 
         if ($response !== null) {
             return $response;
@@ -238,13 +242,7 @@ class RedirectResolver
             return null;
         }
 
-        $params = [];
-        foreach (explode('&', $rawQuery) as $pair) {
-            [$key, $value] = array_pad(explode('=', $pair, 2), 2, '');
-            // Old templates wrote "&amp;" into links; some crawlers kept it.
-            $key = mb_strtolower((string) preg_replace('/^(?:amp;)+/i', '', urldecode($key)));
-            $params[$key] ??= self::queryValue($value);
-        }
+        $params = self::legacyQuery($rawQuery);
 
         if ($m[1] !== 'profil' && mb_strtolower($params['feature'] ?? '') !== 'benutzerprofil') {
             return null;
@@ -255,6 +253,40 @@ class RedirectResolver
         return $user === null
             ? $this->temporary(route('members.index', [], false))
             : $this->redirectTo((string) $user->profileUrl(), 301);
+    }
+
+    /**
+     * Old forum addresses (LegacyForumUrl): real targets 301, the forum index as
+     * fallback 302. Other community pages fall through.
+     */
+    private function legacyForum(string $path, string $rawQuery): ?RedirectResponse
+    {
+        $target = LegacyForumUrl::resolve($path, self::legacyQuery($rawQuery));
+
+        if ($target === null) {
+            return null;
+        }
+
+        return $target === LegacyForumUrl::FALLBACK ? $this->temporary($target) : $this->redirectTo($target, 301);
+    }
+
+    /**
+     * Query parameters of an old link: lower-case keys, first value wins.
+     *
+     * @return array<string, string>
+     */
+    private static function legacyQuery(string $rawQuery): array
+    {
+        $params = [];
+
+        foreach (explode('&', $rawQuery) as $pair) {
+            [$key, $value] = array_pad(explode('=', $pair, 2), 2, '');
+            // Old templates wrote "&amp;" into links; some crawlers kept it.
+            $key = mb_strtolower((string) preg_replace('/^(?:amp;)+/i', '', urldecode($key)));
+            $params[$key] ??= self::queryValue($value);
+        }
+
+        return $params;
     }
 
     /**

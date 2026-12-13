@@ -430,6 +430,22 @@
         border-bottom-color: var(--accent);
     }
 
+    /* Zahl offener Meldungen am Eintrag „Moderation“ */
+    .community-nav-count {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 1.5rem;
+        margin-left: 0.5rem;
+        padding: 0 0.375rem;
+        border-radius: 999px;
+        background: var(--accent-bg);
+        color: var(--on-accent);
+        font-size: 0.8125rem;
+        font-weight: 700;
+        line-height: 1.5rem;
+    }
+
     /* Formulare */
     .field {
         flex: 1;
@@ -670,6 +686,238 @@
     .rich-text b {
         font-weight: 700;
         color: var(--text);
+    }
+
+    /* Forum: Listen (Übersicht, Themen) – mobil gestapelt, ab nav als Zeile mit Spalten */
+    .forum-list {
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        background: var(--surface);
+    }
+
+    .forum-row {
+        display: grid;
+        gap: 0.5rem;
+        padding: 0.875rem 1rem;
+
+        @variant nav {
+            grid-template-columns: minmax(0, 1fr) 11rem 15rem;
+            align-items: center;
+            gap: 1.25rem;
+        }
+    }
+
+    .forum-row + .forum-row {
+        border-top: 1px solid var(--line);
+    }
+
+    .forum-stats {
+        display: flex;
+        gap: 1rem;
+        margin: 0;
+        font-size: 0.875rem;
+        color: var(--muted);
+    }
+
+    .forum-stats div {
+        display: flex;
+        gap: 0.25rem;
+
+        @variant nav {
+            flex-direction: column-reverse;
+            gap: 0;
+            text-align: center;
+            min-width: 4.5rem;
+        }
+    }
+
+    .forum-stats dd {
+        margin: 0;
+        font-weight: 700;
+        color: var(--text2);
+    }
+
+    .forum-last {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .forum-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.0625rem 0.5rem;
+        border: 1px solid var(--line3);
+        border-radius: 3px;
+        font-family: var(--font-sans);
+        font-size: 0.75rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--text2);
+    }
+
+    .forum-badge-new {
+        border-color: var(--accent-bg);
+        background: var(--accent-bg);
+        color: var(--on-accent);
+    }
+
+    /* Forum: Beiträge */
+    .forum-post {
+        min-width: 0;
+        padding: 1rem;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        background: var(--surface);
+        scroll-margin-top: 1rem;
+
+        @variant nav {
+            padding: 1.25rem 1.5rem;
+        }
+    }
+
+    .forum-post-hidden {
+        border-style: dashed;
+        border-color: var(--line4);
+        background: var(--raised);
+    }
+
+    .forum-post:target {
+        border-color: var(--accent-bg);
+    }
+
+    /* Forum: Menü „Moderation“ am Thema und an Beiträgen, Auswahl zum Zusammenfügen */
+    .forum-moderation {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .forum-merge-select {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        min-height: 2.75rem;
+        font-weight: 600;
+        color: var(--text2);
+        cursor: pointer;
+    }
+
+    .forum-merge-select input {
+        width: 1.25rem;
+        height: 1.25rem;
+        accent-color: var(--accent-bg);
+    }
+
+    /* Forum: „Melden“ an Beiträgen (aufgeklappt über die ganze Breite) und Meldeliste */
+    .forum-report:has(details[open]) {
+        flex-basis: 100%;
+    }
+
+    .forum-report-details > summary {
+        list-style: none;
+    }
+
+    .forum-report-details > summary::-webkit-details-marker {
+        display: none;
+    }
+
+    .forum-report-form {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+        margin-top: 1rem;
+    }
+
+    .forum-report-item {
+        min-width: 0;
+        padding: 1rem;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        background: var(--surface);
+        overflow-wrap: anywhere;
+
+        @variant nav {
+            padding: 1.25rem 1.5rem;
+        }
+    }
+
+    .forum-report-excerpt {
+        padding-left: 1rem;
+        border-left: 3px solid var(--line3);
+        color: var(--text2);
+    }
+
+    .forum-author {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        min-width: 0;
+    }
+
+    /* Beitragsinhalt (ForumHtml): Zitate, Spoiler, Code, Smileys; nichts ragt über den Rand. */
+    .forum-body {
+        min-width: 0;
+        font-size: 1rem;
+    }
+
+    .forum-body blockquote {
+        font-style: normal;
+        background: var(--raised);
+        padding: 0.5em 0.75em 0.5em 1em;
+        border-radius: 0 3px 3px 0;
+    }
+
+    .forum-body blockquote > * + * {
+        margin-top: 0.75em;
+    }
+
+    .forum-body blockquote p {
+        margin: 0;
+    }
+
+    .forum-body details {
+        padding: 0.5em 0.75em;
+        border: 1px solid var(--line2);
+        border-radius: 3px;
+    }
+
+    .forum-body summary {
+        cursor: pointer;
+        font-weight: 600;
+        color: var(--text);
+    }
+
+    .forum-body details[open] > summary {
+        margin-bottom: 0.5em;
+    }
+
+    .forum-body hr {
+        border: 0;
+        border-top: 1px solid var(--line2);
+    }
+
+    .forum-body code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 0.9em;
+    }
+
+    .forum-body pre {
+        max-width: 100%;
+        overflow-x: auto;
+        padding: 0.75em;
+        border-radius: 3px;
+        background: var(--raised);
+        white-space: pre-wrap;
+    }
+
+    .forum-body img[src^='/images/forum/'] {
+        display: inline;
+        vertical-align: middle;
+        border-radius: 0;
     }
 }
 

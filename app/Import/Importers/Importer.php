@@ -47,6 +47,8 @@ abstract class Importer
         $this->report = $report;
         LegacyText::takeRemovedEmails();
         LegacyNickname::flush();
+        // An unreadable or invalid alias list aborts the run (the command reports it, exit 1).
+        LegacyNickname::aliases();
         $this->run($report);
     }
 
@@ -60,6 +62,21 @@ abstract class Importer
 
         if ($count > 0) {
             $report->warn($this->key(), $ref, "{$count} E-Mail-Adresse(n)/mailto-Link(s) entfernt");
+        }
+    }
+
+    /**
+     * One warning per legacy nickname without account, most frequent first. Names the
+     * nickname and its frequency only, never content.
+     *
+     * @param  array<string, int>  $counts  decoded nickname => occurrences
+     */
+    protected function warnUnresolvedNicknames(ImportReport $report, array $counts, string $unit): void
+    {
+        arsort($counts);
+
+        foreach ($counts as $nickname => $count) {
+            $report->warn($this->key(), "nickname:{$nickname}", "Nickname ohne Konto ({$count} {$unit})");
         }
     }
 

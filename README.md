@@ -182,6 +182,47 @@ Ablauf vor dem Livegang: zuerst `--dry-run` (zählt nur), dann `--test=<eigene a
 
 Altrollen (Administration, Forenmoderation) übernimmt der Import nur als Vormerkung (`pending_roles`), nie als Rolle. Hat das Mitglied sein Konto zurückgeholt, zeigt das Backend unter „Mitglieder“ die Aktion „Vorgemerkte Rollen bestätigen“ (nur Admins); erst dann bekommt das Konto die Rollen. Rollen lassen sich dort auch direkt vergeben; den letzten Admin und das eigene Konto schützt das Backend.
 
+## Community: Forum
+
+Forum unter `/forum` (Übersicht, Foren `/forum/{slug}`, Themen `/forum/thema/{id}-{slug}`, Beitrags-Permalinks `/forum/beitrag/{id}`, Suche `/forum/suche`, Abos `/forum/abos`, Meldeliste `/forum/moderation/meldungen`). Alte Adressen (`/community/forum/forumid-N.stvc`, `themaid-N(-seite-M).stvc`, `beitragid-N.stvc`) leiten mit 301 auf die neuen um; unbekannte oder nicht öffentliche Ziele mit 302 auf `/forum`. Antwort-Mails an Abonnenten und das Nachführen des Suchindex laufen über die Queue: ohne Worker gehen sie nicht raus (lokal in Mailpit).
+
+### Altdaten laden
+
+Die alte Forendatenbank liegt in `legacy_stvcforum` (Verbindung `legacy_forum`); die Mitglieder müssen vorher importiert sein (Autoren werden über den Nickname zugeordnet):
+
+```sh
+ddev import-db --database=legacy_stvcforum --file=DATEN/legacy/mysql/stvcforum.sql   # unkomprimiertes SQL, ohne USE-Anweisung
+# .env: LEGACY_FORUM_DB_DATABASE=legacy_stvcforum (Standard), LEGACY_FORUM_DB_PREFIX leer
+```
+
+### Import
+
+Auf einer bestehenden Datenbank (kein `migrate:fresh`):
+
+```sh
+ddev artisan migrate --force
+ddev artisan stvc:import forum_structure forum_threads forum_posts forum_subscriptions warnings --report=storage/logs/import-forum.json
+```
+
+Die Typen laufen immer in dieser Reihenfolge. Ohne `--no-reindex` baut der Befehl am Ende den Suchindex der Beiträge neu auf (`scout:import`). Ein zweiter Lauf ändert nichts (Stand Abnahme: 9 Kategorien, 45 Foren, 2'886 Themen, 383'053 Beiträge, 1'406 Abos, 48 Verwarnungen; Laufzeit lokal rund 20 Sekunden, Zahlen in `docs/superpowers/notes/2026-12-13-phase2b-uebergaben.md`). Was im neuen System geändert wurde (`locally_modified_at` gesetzt oder soft-gelöscht), überschreibt der Import nie. Die Beitragstexte wandelt `App\Forum\Legacy\LegacyPostConverter` aus dem Altformat in gefiltertes HTML um; ändert sich die Ausgabe, wird `LegacyPostConverter::VERSION` erhöht und der nächste Import wandelt alle unveränderten Altbeiträge neu um. Abos übernimmt der Import je Mitglied nur einmal (`users.forum_legacy_subscriptions_imported_at`), damit im neuen System gekündigte Abos nicht wiederkommen.
+
+### Suche indexieren
+
+Beiträge sind über Scout in Meilisearch indexiert (Index `forum_posts`, nur Text, Titel, Forum, Thema und Datum; die Suche prüft jeden Treffer erneut gegen Rechte und Sichtbarkeit):
+
+```sh
+ddev artisan scout:sync-index-settings
+ddev artisan scout:import "App\Models\ForumPost"   # lokal rund 20 Sekunden für 383'053 Beiträge
+```
+
+### Moderation und Rechte
+
+- **Sichtbarkeit pro Forum** (`forums.access`): `all` (auch Gäste), `moderators` (Moderatoren dieses Forums, globale Moderatoren, Admins) oder `admins`. Schreiben (Thema, Antwort, Melden, Abo) dürfen nur bestätigte Mitglieder (`isVerifiedMember()`); geschlossene Themen nur noch Moderatoren.
+- **Moderatoren:** Rolle `moderator` moderiert alle Foren, die das Konto sieht; Forenmoderatoren werden im Backend am Forum zugewiesen; `admin` sieht und moderiert alles.
+- **Aktionen im Thema** (Menü der Moderation): schliessen und öffnen, anpinnen, umbenennen, verschieben, mit anderem Thema zusammenfügen (das alte Thema leitet weiter), löschen; je Beitrag ausblenden, bearbeiten, löschen, verwarnen, mehrere eigene Beiträge eines Mitglieds zusammenfügen. Alle Aktionen landen im Protokoll (`activity_log`, Log `forum`).
+- **Meldungen** sammelt `/forum/moderation/meldungen`; Verwarnungen eines Mitglieds stehen im Backend unter „Mitglieder“.
+- **Struktur** (Kategorien, Foren, Reihenfolge, Zugriff, Punkte pro Beitrag) pflegen Admins im Backend.
+
 ## Suche (Meilisearch / Scout)
 
 Veröffentlichte Episoden, Artikel, Archivseiten und Charaktere werden über Laravel Scout in Meilisearch indexiert (Entwürfe nie). Der Index-Präfix kommt aus `SCOUT_PREFIX`.

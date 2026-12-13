@@ -1,12 +1,21 @@
 <div class="flex flex-col gap-8">
     <header class="flex flex-col gap-2">
         <h1 class="m-0 text-4xl nav:text-5xl">Kontoeinstellungen</h1>
-        <p class="m-0 text-lg text-muted">Für jede Änderung brauchst du dein aktuelles Passwort.</p>
+        <p class="m-0 text-lg text-muted">Für Änderungen an E-Mail-Adresse, Passwort, Forenbeiträgen und Konto brauchst du dein aktuelles Passwort.</p>
     </header>
 
     @if ($notice)
         <p class="m-0 rounded border border-accent bg-accent-soft p-4 font-semibold text-text" role="status" data-test="settings-message">{{ $notice }}</p>
     @endif
+
+    <section class="flex flex-col gap-4 rounded border border-line bg-surface p-5" aria-labelledby="notifications-heading">
+        <h2 id="notifications-heading" class="m-0 text-2xl">Benachrichtigungen</h2>
+        <label class="flex items-start gap-2">
+            <input type="checkbox" wire:model.live="forum_notifications" class="mt-0.5 size-5 shrink-0 accent-accent-bg" aria-describedby="settings-forum-notifications-hint" data-test="forum-notifications">
+            <span class="font-semibold text-text2">E-Mail bei neuen Antworten in abonnierten Themen</span>
+        </label>
+        <p id="settings-forum-notifications-hint" class="m-0 text-sm text-muted">Pro Thema höchstens eine E-Mail, bis du es wieder besuchst. Deine Abos findest du unter <a href="{{ route('forum.subscriptions', [], false) }}" class="font-semibold">Meine Abos</a>.</p>
+    </section>
 
     <section class="flex flex-col gap-4 rounded border border-line bg-surface p-5" aria-labelledby="email-heading">
         <h2 id="email-heading" class="m-0 text-2xl">E-Mail-Adresse ändern</h2>
@@ -59,6 +68,28 @@
             <button type="submit" class="button-primary self-start" wire:loading.attr="disabled" data-test="password-submit">Passwort ändern</button>
         </form>
     </section>
+
+    @if ($user->isVerifiedMember())
+        <section class="flex flex-col gap-4 rounded border border-line bg-surface p-5" aria-labelledby="anonymize-heading">
+            <h2 id="anonymize-heading" class="m-0 text-2xl">Meine Forenbeiträge anonymisieren</h2>
+            <p class="m-0 text-text3">
+                Alle Beiträge und Themen, die du bisher im Forum geschrieben hast, zeigen danach „Anonymes Mitglied“ statt deines Nicknames, ohne Link zu deinem Profil.
+                Der Schritt lässt sich nicht rückgängig machen. Zitate in Beiträgen anderer Mitglieder bleiben unverändert.
+                Neue Beiträge erscheinen wieder unter deinem Nickname.
+            </p>
+            <form wire:submit="anonymizeForumPosts" class="flex flex-col gap-4" novalidate>
+                <div class="grid gap-1">
+                    <label for="settings-anonymize-password" class="font-semibold text-text2">Passwort</label>
+                    <input id="settings-anonymize-password" type="password" wire:model="anonymize_password" class="field" autocomplete="current-password" required
+                        @error('anonymize_password') aria-invalid="true" aria-describedby="settings-anonymize-password-error" @enderror>
+                    @error('anonymize_password')
+                        <p id="settings-anonymize-password-error" class="m-0 text-sm font-semibold text-accent" role="alert">{{ $message }}</p>
+                    @enderror
+                </div>
+                <button type="submit" class="button-primary self-start" wire:loading.attr="disabled" data-test="anonymize-submit">Forenbeiträge anonymisieren</button>
+            </form>
+        </section>
+    @endif
 
     <section class="flex flex-col gap-4 rounded border border-accent bg-surface p-5" aria-labelledby="delete-heading">
         <h2 id="delete-heading" class="m-0 text-2xl">Konto löschen</h2>

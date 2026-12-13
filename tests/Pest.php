@@ -5,11 +5,25 @@ use App\Import\ImportReport;
 use App\Members\AvatarFiles;
 use App\Support\SiteCache;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\PendingCommand;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
+
+/**
+ * Hält das Livewire-Skript beim Laden um $seconds zurück (ohne den Server zu blockieren), sodass Eingaben
+ * nachweislich vor dem Livewire-Start geschehen. Wirkt für den Rest des Tests.
+ */
+function delayLivewireScript(float $seconds = 2.0): void
+{
+    app('router')->matched(function (RouteMatched $event) use ($seconds): void {
+        if (str_ends_with($event->request->path(), '/livewire.js') || str_ends_with($event->request->path(), '/livewire.min.js')) {
+            Amp\delay($seconds);
+        }
+    });
+}
 
 /*
 |--------------------------------------------------------------------------

@@ -12,6 +12,13 @@ use App\Http\Controllers\Site\AuthorController;
 use App\Http\Controllers\Site\CharacterController;
 use App\Http\Controllers\Site\CharacterIndexController;
 use App\Http\Controllers\Site\EpisodeController;
+use App\Http\Controllers\Site\Forum\DeletePostController;
+use App\Http\Controllers\Site\Forum\ForumController;
+use App\Http\Controllers\Site\Forum\ForumIndexController;
+use App\Http\Controllers\Site\Forum\ForumSearchController;
+use App\Http\Controllers\Site\Forum\PostPermalinkController;
+use App\Http\Controllers\Site\Forum\SubscriptionController;
+use App\Http\Controllers\Site\Forum\ThreadController;
 use App\Http\Controllers\Site\HomeController;
 use App\Http\Controllers\Site\MagazineController;
 use App\Http\Controllers\Site\MemberIndexController;
@@ -30,6 +37,9 @@ use App\Livewire\Auth\Login;
 use App\Livewire\Auth\Register;
 use App\Livewire\Auth\RequestReset;
 use App\Livewire\Auth\ResetPassword;
+use App\Livewire\Forum\EditPost;
+use App\Livewire\Forum\NewThread;
+use App\Livewire\Forum\ReportQueue;
 use App\Models\Page;
 use Illuminate\Support\Facades\Route;
 
@@ -125,6 +135,48 @@ Route::get('/mitglieder', MemberIndexController::class)->name('members.index');
 Route::get('/mitglieder/{nickname}', MemberProfileController::class)
     ->where('nickname', '.+')
     ->name('members.show');
+
+// Forum schreiben (Mitglieder). Antworten steht als Formular unter der letzten Seite des Themas.
+Route::middleware('member')->prefix('forum')->group(function () {
+    Route::get('/beitrag/{post}/bearbeiten', EditPost::class)
+        ->where('post', '[0-9]+')
+        ->name('forum.posts.edit');
+    Route::delete('/beitrag/{post}', DeletePostController::class)
+        ->where('post', '[0-9]+')
+        ->name('forum.posts.destroy');
+    // Meldeliste: nur wer mindestens ein Forum moderiert (sonst 403, prueft die Komponente).
+    Route::get('/moderation/meldungen', ReportQueue::class)->name('forum.moderation.reports');
+    Route::get('/abos', [SubscriptionController::class, 'index'])->name('forum.subscriptions');
+    Route::post('/gelesen', [SubscriptionController::class, 'readAll'])->name('forum.read-all');
+    Route::post('/thema/{thread}/abo', [SubscriptionController::class, 'store'])
+        ->where('thread', '[0-9]+')
+        ->name('forum.subscribe');
+    Route::delete('/thema/{thread}/abo', [SubscriptionController::class, 'destroy'])
+        ->where('thread', '[0-9]+');
+    Route::get('/{forum:slug}/neues-thema', NewThread::class)
+        ->where('forum', '[a-z0-9-]+')
+        ->name('forum.threads.create');
+});
+
+// Forum (lesen). Die festen Unterpfade stehen vor /forum/{forum:slug}.
+Route::prefix('forum')->group(function () {
+    Route::get('/', ForumIndexController::class)->name('forum.index');
+    Route::get('/suche', ForumSearchController::class)->name('forum.search');
+    Route::get('/thema/{thread}-{slug?}', ThreadController::class)
+        ->where(['thread' => '[0-9]+', 'slug' => '[^/]*'])
+        ->name('forum.thread');
+    // Abbestell-Link der Antwort-Mail: ohne Anmeldung, signiert, ohne Ablauf.
+    Route::get('/abo/{subscription}/abbestellen', [SubscriptionController::class, 'unsubscribe'])
+        ->where('subscription', '[0-9]+')
+        ->middleware('signed')
+        ->name('forum.unsubscribe');
+    Route::get('/beitrag/{post}', PostPermalinkController::class)
+        ->where('post', '[0-9]+')
+        ->name('forum.post');
+    Route::get('/{forum:slug}', ForumController::class)
+        ->where('forum', '[a-z0-9-]+')
+        ->name('forum.show');
+});
 
 Route::get('/sitemap.xml', [SitemapController::class, 'sitemap'])->name('sitemap');
 Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('robots');

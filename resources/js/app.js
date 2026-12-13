@@ -1,3 +1,5 @@
+import './keep-typed-input.js';
+
 // Theme-Umschalter und Menü-Button (ohne Framework). Das Inline-Skript im <head>
 // setzt data-theme aus localStorage['stvc-theme'] und die Klasse "js" schon vorher.
 

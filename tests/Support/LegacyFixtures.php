@@ -8,8 +8,8 @@ use RuntimeException;
 /**
  * Hilfsfunktionen, um Alttabellen der alten STVC-Datenbank in Tests nachzubilden.
  *
- * In Tests zeigen die Verbindungen "legacy" und "legacy_community" (Praefix legacy_stvc_)
- * auf die Test-Datenbank. Die Alttabellen
+ * In Tests zeigen die Verbindungen "legacy", "legacy_community" (Praefix legacy_stvc_) und
+ * "legacy_forum" (Praefix legacy_stvcforum_) auf die Test-Datenbank. Die Alttabellen
  * werden einmal pro Testprozess angelegt (eigene Verbindung, damit das DDL die
  * Transaktion von RefreshDatabase nicht beruehrt) und vor jedem Test geleert.
  */
@@ -23,11 +23,14 @@ trait LegacyFixtures
     /** Praefix der Community-Alttabellen in schema.sql (phpunit.xml: LEGACY_COMMUNITY_DB_PREFIX). */
     private const LEGACY_COMMUNITY_PREFIX = 'legacy_stvc_';
 
+    /** Praefix der Forum-Alttabellen in schema.sql (phpunit.xml: LEGACY_FORUM_DB_PREFIX). */
+    private const LEGACY_FORUM_PREFIX = 'legacy_stvcforum_';
+
     public function loadLegacySchema(): void
     {
         $testDatabase = config('database.connections.'.config('database.default').'.database');
 
-        foreach (['legacy', 'legacy_community'] as $name) {
+        foreach (['legacy', 'legacy_community', 'legacy_forum'] as $name) {
             $legacyDatabase = config("database.connections.{$name}.database");
 
             if ($legacyDatabase !== $testDatabase) {
@@ -43,6 +46,14 @@ trait LegacyFixtures
         if ($prefix !== self::LEGACY_COMMUNITY_PREFIX) {
             throw new RuntimeException(
                 "Die Verbindung 'legacy_community' hat das Praefix '{$prefix}', erwartet wird '".self::LEGACY_COMMUNITY_PREFIX."' (wie in tests/Fixtures/Legacy/schema.sql). Abbruch, damit keine eigenen Tabellen beschrieben werden."
+            );
+        }
+
+        $forumPrefix = config('database.connections.legacy_forum.prefix');
+
+        if ($forumPrefix !== self::LEGACY_FORUM_PREFIX) {
+            throw new RuntimeException(
+                "Die Verbindung 'legacy_forum' hat das Praefix '{$forumPrefix}', erwartet wird '".self::LEGACY_FORUM_PREFIX."' (wie in tests/Fixtures/Legacy/schema.sql). Abbruch, damit keine eigenen Tabellen beschrieben werden."
             );
         }
 
@@ -97,6 +108,21 @@ trait LegacyFixtures
         }
 
         return (int) DB::connection('legacy_community')->table($table)->insertGetId($this->legacyEncode($values));
+    }
+
+    /**
+     * Wie legacyRow(), aber fuer eine Tabelle der alten Forum-Datenbank
+     * (Verbindung legacy_forum, Tabellenname ohne Praefix, z. B. "beitraege").
+     *
+     * @param  array<string, mixed>  $values
+     */
+    public function legacyForumRow(string $table, array $values): int
+    {
+        if (config('database.connections.legacy_forum.prefix') !== self::LEGACY_FORUM_PREFIX) {
+            throw new RuntimeException("Die Verbindung 'legacy_forum' hat nicht das Test-Praefix, Abbruch.");
+        }
+
+        return (int) DB::connection('legacy_forum')->table($table)->insertGetId($this->legacyEncode($values));
     }
 
     /**

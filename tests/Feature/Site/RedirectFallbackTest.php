@@ -142,8 +142,8 @@ it('maps the known legacy folders to overview pages', function () {
 it('keeps endless legacy links of the old site on a page (review F5)', function (string $path, string $target) {
     $this->get($path)->assertStatus(302)->assertHeader('Location', url($target));
 })->with([
-    ['/community/forum/', '/'],
-    ['/Community/Forum', '/'],
+    ['/community/forum/', '/forum'],
+    ['/Community/Forum', '/forum'],
     ['/community/banner/xyz', '/'],
     ['/downloads/desktoptools/', '/'],
     ['/blogs/', '/'],
@@ -259,7 +259,7 @@ it('ignores non-GET requests', function () {
 it('exposes the lookup constants', function () {
     expect(RedirectResolver::KNOWN_PARAMS)->toBe(['id', 'ressortnummer', 'rubriknummer'])
         ->and(RedirectResolver::LEGACY_EXTENSIONS)->toBe(['php', 'stvc', 'htm', 'html', 'shtml'])
-        ->and(RedirectResolver::SITE_PREFIXES)->toBe(['serien', 'magazin', 'archiv', 'autoren', 'team', 'suche', 'vorschau', 'admin', 'livewire', 'build', 'storage', 'mitglieder', 'konto', 'anmelden', 'abmelden', 'registrieren', 'konto-zurueckholen', 'passwort-zuruecksetzen', 'email-bestaetigen']);
+        ->and(RedirectResolver::SITE_PREFIXES)->toBe(['serien', 'magazin', 'archiv', 'autoren', 'team', 'suche', 'vorschau', 'admin', 'livewire', 'build', 'storage', 'mitglieder', 'konto', 'anmelden', 'abmelden', 'registrieren', 'konto-zurueckholen', 'passwort-zuruecksetzen', 'email-bestaetigen', 'forum']);
 });
 
 it('checks redirect targets', function () {

@@ -31,6 +31,8 @@ class AccountController
 
         return view('site.account.show', [
             'user' => $user,
+            // Only the member sees the own warnings (and admins in the backend).
+            'warnings' => $user->warnings()->get(),
             'meta' => new PageMeta(
                 title: 'Dein Konto',
                 description: 'Profil, E-Mail-Adresse und Passwort deines STVC-Kontos.',

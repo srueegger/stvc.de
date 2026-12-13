@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Members;
 
 use App\Filament\Resources\Members\Pages\EditMember;
 use App\Filament\Resources\Members\Pages\ListMembers;
+use App\Filament\Resources\Members\RelationManagers\WarningsRelationManager;
 use App\Filament\Resources\Members\Schemas\MemberForm;
 use App\Filament\Resources\Members\Tables\MembersTable;
 use App\Models\User;
@@ -44,6 +45,13 @@ class MemberResource extends Resource
     public static function table(Table $table): Table
     {
         return MembersTable::configure($table);
+    }
+
+    public static function getRelations(): array
+    {
+        return [
+            WarningsRelationManager::class,
+        ];
     }
 
     public static function getPages(): array

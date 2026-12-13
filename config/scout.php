@@ -4,6 +4,7 @@ use App\Models\ArchivePage;
 use App\Models\Article;
 use App\Models\Character;
 use App\Models\Episode;
+use App\Models\ForumPost;
 
 // Shared by all content indexes (see App\Search\PublishedSearchable).
 $publishedIndexSettings = [
@@ -157,6 +158,12 @@ return [
             Article::class => $publishedIndexSettings,
             ArchivePage::class => $publishedIndexSettings,
             Character::class => $publishedIndexSettings,
+            // Index forum_posts (App\Models\ForumPost); no author is stored.
+            ForumPost::class => [
+                'searchableAttributes' => ['title', 'text'],
+                'filterableAttributes' => ['forum_id'],
+                'sortableAttributes' => ['created_at'],
+            ],
         ],
         'model-settings' => [
             // User::class => [

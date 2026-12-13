@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -58,6 +59,18 @@ class User extends Authenticatable implements FilamentUser, HasMedia, LegacyMapp
     public function isVerifiedMember(): bool
     {
         return $this->hasVerifiedEmail() && ! $this->isAnonymized() && ! $this->isLegacyUnclaimed();
+    }
+
+    /** Forum admin: role `admin` on a verified member (sees every forum). */
+    public function isForumAdmin(): bool
+    {
+        return $this->hasRole('admin') && $this->isVerifiedMember();
+    }
+
+    /** Global forum moderator: role `moderator` on a verified member (moderates every visible forum). */
+    public function isGlobalForumModerator(): bool
+    {
+        return $this->hasRole('moderator') && $this->isVerifiedMember();
     }
 
     public function isTeamMember(): bool
@@ -107,6 +120,12 @@ class User extends Authenticatable implements FilamentUser, HasMedia, LegacyMapp
 
         // Encoded here: route() would leave "/", "+" and similar characters of a nickname as they are.
         return route('members.show', ['nickname' => new EncodedParameter(rawurlencode($this->name))], false);
+    }
+
+    /** Same rule as the scope withPublicProfile, for a loaded account. */
+    public function hasPublicProfile(): bool
+    {
+        return ! $this->isAnonymized() && ($this->is_legacy || $this->email_verified_at !== null);
     }
 
     /**
@@ -185,6 +204,16 @@ class User extends Authenticatable implements FilamentUser, HasMedia, LegacyMapp
         return $this->belongsToMany(Award::class)->withPivot('position')->withTimestamps()->orderByPivot('position')->orderBy('awards.id');
     }
 
+    /**
+     * Warnings of this member (newest first). Only the member and admins see them.
+     *
+     * @return HasMany<MemberWarning, $this>
+     */
+    public function warnings(): HasMany
+    {
+        return $this->hasMany(MemberWarning::class)->latest('issued_at')->latest('id');
+    }
+
     public function registerMediaCollections(): void
     {
         // Ruling P13: original private, only the conversions on the public media disk.
@@ -235,6 +264,10 @@ class User extends Authenticatable implements FilamentUser, HasMedia, LegacyMapp
             'anonymized_at' => 'datetime',
             'pending_roles' => 'array',
             'is_legacy' => 'boolean',
+            'forum_notifications' => 'boolean',
+            'forum_marked_read_at' => 'datetime',
+            'forum_legacy_subscriptions_imported_at' => 'datetime',
+            'forum_posts_anonymized_at' => 'datetime',
         ];
     }
 }
