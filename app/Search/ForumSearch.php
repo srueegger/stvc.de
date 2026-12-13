@@ -23,7 +23,7 @@ use Laravel\Scout\Engines\DatabaseEngine;
 class ForumSearch
 {
     /**
-     * @return LengthAwarePaginator<int, ForumPost> hits with thread.forum loaded; ?q= in the links
+     * @return LengthAwarePaginator<int, ForumPost> hits with thread.forum and author.media loaded; ?q= in the links
      *
      * @throws SearchUnavailable when the search engine fails
      */
@@ -72,7 +72,7 @@ class ForumSearch
                 /** @var Builder<ForumThread> $thread */
                 $thread->listed();
             })
-            ->with('thread.forum');
+            ->with(['thread.forum', 'author.media']);
     }
 
     /**

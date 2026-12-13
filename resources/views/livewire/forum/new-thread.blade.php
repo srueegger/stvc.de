@@ -1,12 +1,17 @@
 <div class="flex flex-col gap-8">
     @include('site.forum.partials.editor-assets')
 
-    <header class="flex flex-col gap-2">
-        <h1 class="m-0 text-4xl nav:text-5xl">Neues Thema</h1>
-        <p class="m-0 text-muted">im Forum <a href="{{ route('forum.show', $forum, false) }}" class="font-semibold">{{ $forum->name }}</a></p>
+    <header class="forum-head">
+        <div class="flex min-w-0 flex-col gap-1">
+            <h1 class="m-0 text-4xl nav:text-5xl">Neues Thema</h1>
+            <p class="forum-context m-0">
+                <x-heroicon-o-folder aria-hidden="true" class="size-5" />
+                <span>im Forum <a href="{{ route('forum.show', $forum, false) }}" class="font-semibold">{{ $forum->name }}</a></span>
+            </p>
+        </div>
     </header>
 
-    <form wire:submit="create" class="flex flex-col gap-6" novalidate data-test="new-thread-form">
+    <form wire:submit="create" class="forum-panel forum-compose" novalidate data-test="new-thread-form">
         <div class="grid gap-1">
             <label for="thread-title" class="font-semibold text-text2">Titel</label>
             <input id="thread-title" type="text" wire:model="title" maxlength="120" required class="field"
@@ -29,8 +34,12 @@
 
         {{ $this->form }}
 
-        <div>
-            <button type="submit" class="button-primary" wire:loading.attr="disabled" data-test="new-thread-submit">Thema eröffnen</button>
+        <div class="forum-compose-foot">
+            <a href="{{ route('forum.show', $forum, false) }}" class="button-ghost">Abbrechen</a>
+            <button type="submit" class="button-primary gap-2" wire:loading.attr="disabled" data-test="new-thread-submit">
+                <x-heroicon-m-paper-airplane aria-hidden="true" class="size-5" />
+                Thema eröffnen
+            </button>
         </div>
     </form>
 
