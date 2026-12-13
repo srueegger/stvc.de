@@ -8,6 +8,7 @@ use App\Models\Forum;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\EditAction;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 
@@ -15,11 +16,20 @@ class ForumsTable
 {
     public static function configure(Table $table): Table
     {
+        $positionsBefore = [];
+
         return $table
             ->defaultSort('position')
-            ->reorderable('position')
-            ->afterReordering(function (array $order): void {
-                ForumStructure::markModified(Forum::class, $order);
+            // Order is per category: only while the category filter is active.
+            ->reorderable('position', fn (HasTable $livewire): bool => filled($livewire->tableFilters['category_id']['value'] ?? null))
+            ->beforeReordering(function (array $order) use (&$positionsBefore): void {
+                $positionsBefore = Forum::query()->whereKey($order)->pluck('position', 'id')->all();
+            })
+            ->afterReordering(function (array $order) use (&$positionsBefore): void {
+                $changed = Forum::query()->whereKey($order)->pluck('position', 'id')
+                    ->filter(fn (int $position, int $id): bool => ($positionsBefore[$id] ?? null) !== $position)
+                    ->keys()->all();
+                ForumStructure::markModified(Forum::class, $changed);
                 ForumStructure::log('reordered', null, ['model' => Forum::class, 'ids' => array_values($order)]);
             })
             ->paginated(false)

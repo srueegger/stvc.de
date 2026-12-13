@@ -20,7 +20,7 @@ use Spatie\Activitylog\Models\Activity;
 use function Pest\Laravel\actingAs;
 use function Pest\Livewire\livewire;
 
-function forumAdmin(): User
+function forumTestAdmin(): User
 {
     return User::factory()->withRole('admin')->create();
 }
@@ -33,7 +33,7 @@ it('forbids the editorial team the forum structure', function (string $role) {
 })->with(['redakteur', 'chefredaktion']);
 
 it('lets an admin create a forum with moderators and logs it', function () {
-    actingAs(forumAdmin());
+    actingAs(forumTestAdmin());
     $category = ForumCategory::factory()->create();
     $moderator = User::factory()->create();
 
@@ -61,7 +61,7 @@ it('lets an admin create a forum with moderators and logs it', function () {
 });
 
 it('rejects reserved, taken and malformed slugs', function (string $slug) {
-    actingAs(forumAdmin());
+    actingAs(forumTestAdmin());
     Forum::factory()->create(['slug' => 'belegt']);
     $category = ForumCategory::factory()->create();
 
@@ -72,7 +72,7 @@ it('rejects reserved, taken and malformed slugs', function (string $slug) {
 })->with(['thema', 'neues-thema', 'belegt', 'Gross Klein']);
 
 it('validates points per post between 0 and 1000', function (int $points, bool $valid) {
-    actingAs(forumAdmin());
+    actingAs(forumTestAdmin());
     $category = ForumCategory::factory()->create();
 
     $t = livewire(CreateForum::class)
@@ -82,7 +82,7 @@ it('validates points per post between 0 and 1000', function (int $points, bool $
 })->with([[-1, false], [0, true], [1000, true], [1001, false]]);
 
 it('keeps the own slug when editing and sets locally_modified_at', function () {
-    actingAs(forumAdmin());
+    actingAs(forumTestAdmin());
     $forum = Forum::factory()->create(['name' => 'Alt', 'slug' => 'alt', 'locally_modified_at' => null]);
 
     livewire(EditForum::class, ['record' => $forum->getKey()])
@@ -104,7 +104,7 @@ it('ignores the own record when building a slug', function () {
 });
 
 it('assigns and changes moderators via the pivot', function () {
-    actingAs(forumAdmin());
+    actingAs(forumTestAdmin());
     $forum = Forum::factory()->create();
     [$a, $b] = User::factory()->count(2)->create();
 
@@ -116,7 +116,7 @@ it('assigns and changes moderators via the pivot', function () {
 });
 
 it('offers only non-anonymized members, searched by nickname, as moderators', function () {
-    actingAs(forumAdmin());
+    actingAs(forumTestAdmin());
     User::factory()->create(['name' => 'Sternenfahrer']);
     $gone = User::factory()->anonymized()->create();
     $forum = Forum::factory()->create();
@@ -130,7 +130,7 @@ it('offers only non-anonymized members, searched by nickname, as moderators', fu
 });
 
 it('blocks deleting a forum that has threads and deletes an empty one', function () {
-    actingAs(forumAdmin());
+    actingAs(forumTestAdmin());
     $full = ForumThread::factory()->create()->forum;
     $empty = Forum::factory()->create();
 
@@ -144,7 +144,7 @@ it('blocks deleting a forum that has threads and deletes an empty one', function
 });
 
 it('blocks deleting a forum with only trashed threads', function () {
-    actingAs(forumAdmin());
+    actingAs(forumTestAdmin());
     $thread = ForumThread::factory()->create();
     $thread->delete();
 
@@ -155,7 +155,7 @@ it('blocks deleting a forum with only trashed threads', function () {
 });
 
 it('blocks deleting a category whose forums have threads', function () {
-    actingAs(forumAdmin());
+    actingAs(forumTestAdmin());
     $full = ForumThread::factory()->create()->forum->category;
     $empty = ForumCategory::factory()->create();
 
@@ -168,7 +168,7 @@ it('blocks deleting a category whose forums have threads', function () {
 });
 
 it('creates and edits a category and sets locally_modified_at', function () {
-    actingAs(forumAdmin());
+    actingAs(forumTestAdmin());
 
     livewire(CreateForumCategory::class)
         ->fillForm(['name' => 'Allgemein', 'description' => 'Rund um den Verein'])
@@ -185,23 +185,34 @@ it('creates and edits a category and sets locally_modified_at', function () {
         ->and(Activity::query()->where('log_name', 'forum')->where('subject_type', ForumCategory::class)->count())->toBe(2);
 });
 
-it('sets locally_modified_at when forums are reordered by drag and drop', function () {
-    actingAs(forumAdmin());
+it('reorders forums only within a filtered category and marks only moved forums', function () {
+    actingAs(forumTestAdmin());
     $category = ForumCategory::factory()->create();
-    $a = Forum::factory()->for($category, 'category')->create(['position' => 1, 'locally_modified_at' => null]);
-    $b = Forum::factory()->for($category, 'category')->create(['position' => 2, 'locally_modified_at' => null]);
-    $other = Forum::factory()->create(['position' => 3, 'locally_modified_at' => null]);
+    $first = Forum::factory()->for($category, 'category')->create(['position' => 1, 'locally_modified_at' => null]);
+    $second = Forum::factory()->for($category, 'category')->create(['position' => 2, 'locally_modified_at' => null]);
+    $third = Forum::factory()->for($category, 'category')->create(['position' => 3, 'locally_modified_at' => null]);
+    $other = Forum::factory()->create(['position' => 7, 'locally_modified_at' => null]);
 
-    livewire(ListForums::class)->call('reorderTable', [$b->id, $a->id]);
+    // Without a category filter reordering is not available: nothing changes.
+    livewire(ListForums::class)->call('reorderTable', [$third->id, $second->id, $first->id, $other->id]);
+    expect($first->fresh()->position)->toBe(1)->and($other->fresh()->position)->toBe(7);
 
-    expect($b->fresh()->position)->toBeLessThan($a->fresh()->position)
-        ->and($a->fresh()->locally_modified_at)->not->toBeNull()
-        ->and($b->fresh()->locally_modified_at)->not->toBeNull()
+    livewire(ListForums::class)
+        ->filterTable('category_id', $category->id)
+        ->call('reorderTable', [$first->id, $third->id, $second->id]);
+
+    expect($first->fresh()->position)->toBe(1)
+        ->and($third->fresh()->position)->toBe(2)
+        ->and($second->fresh()->position)->toBe(3)
+        ->and($first->fresh()->locally_modified_at)->toBeNull()
+        ->and($second->fresh()->locally_modified_at)->not->toBeNull()
+        ->and($third->fresh()->locally_modified_at)->not->toBeNull()
+        ->and($other->fresh()->position)->toBe(7)
         ->and($other->fresh()->locally_modified_at)->toBeNull();
 });
 
 it('sets locally_modified_at when categories are reordered by drag and drop', function () {
-    actingAs(forumAdmin());
+    actingAs(forumTestAdmin());
     $a = ForumCategory::factory()->create(['position' => 1, 'locally_modified_at' => null]);
     $b = ForumCategory::factory()->create(['position' => 2, 'locally_modified_at' => null]);
 
