@@ -35,19 +35,4 @@
     </form>
 
     <x-filament-actions::modals />
-
-    {{-- Livewire schreibt beim Start den Serverstand (leer) in die Felder. Wer schneller tippt als die Skripte laden,
-         verlöre den Titel: die getippten Werte vor dem Start merken und danach wieder eintragen. --}}
-    <script>
-        document.addEventListener('livewire:init', () => {
-            const typed = [...document.querySelectorAll('[data-test="new-thread-form"] input[wire\\:model]')]
-                .filter((input) => input.value !== '')
-                .map((input) => [input, input.value]);
-
-            document.addEventListener('livewire:initialized', () => typed.forEach(([input, value]) => {
-                input.value = value;
-                input.dispatchEvent(new Event('input', { bubbles: true }));
-            }), { once: true });
-        }, { once: true });
-    </script>
 </div>

@@ -55,6 +55,20 @@ it('logs in with the form', function () {
     expect(User::where('name', 'Testmitglied')->first()->last_login_at)->not->toBeNull();
 });
 
+it('keeps what is typed right after the navigation until the scripts have started', function () {
+    User::factory()->create(['name' => 'Testmitglied']);
+
+    visit('/')
+        ->click('Anmelden')
+        ->assertPathIs('/anmelden')
+        ->type('#login-identifier', 'Testmitglied')
+        ->type('#login-password', 'password')
+        ->click('@login-submit')
+        ->waitForText('Noch keine Artikel')
+        ->assertPathIs('/')
+        ->assertNoJavaScriptErrors();
+});
+
 it('registers and shows the notice, and shows a taken nickname accessibly', function () {
     User::factory()->create(['name' => 'Vergeben']);
 

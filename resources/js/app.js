@@ -61,3 +61,6 @@ function initMenuButton(button) {
 
 document.querySelectorAll('[data-theme-toggle]').forEach(initThemeToggle);
 document.querySelectorAll('[data-menu-button]').forEach(initMenuButton);
+
+
+import './keep-typed-input.js';
