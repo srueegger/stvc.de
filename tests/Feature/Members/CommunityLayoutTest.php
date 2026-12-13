@@ -91,7 +91,8 @@ it('touches last_seen_at at most every five minutes without a second update', fu
 });
 
 it('leaves updated_at and the page cache alone when touching last_seen_at', function () {
-    $user = User::factory()->create();
+    // Der Tagesbonus (bucht Punkte, damit updated_at) ist fuer heute und morgen schon vergeben.
+    $user = User::factory()->create(['last_visit_bonus_on' => now()->addDay()->toDateString()]);
     $this->get('/')->assertOk(); // legt die Inhaltsversion an
     $updatedAt = $user->updated_at;
     $version = Cache::get(SiteCache::VERSION_KEY);
