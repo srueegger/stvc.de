@@ -20,7 +20,7 @@ function forumPagesTestFixture(): array
     $thread = ForumThread::factory()->for($forum)->createQuietly(['title' => 'Die beste Folge aller Zeiten', 'is_pinned' => true]);
     ForumThread::factory()->for($forum)->createQuietly(['title' => 'Geschlossenes Thema', 'is_closed' => true]);
 
-    $member = User::factory()->create(['name' => 'Captain Test', 'legacy_rank' => 'Commander']);
+    $member = User::factory()->create(['name' => 'Testkapitaen', 'legacy_rank' => 'Commander']);
     $long = 'https://example.org/'.str_repeat('sehr-langer-pfad-ohne-umbruch', 8);
 
     ForumPost::factory()->for($thread, 'thread')->createQuietly([
@@ -69,7 +69,7 @@ it('shows a thread with quote, image and smiley accessibly in both themes', func
 
 it('shows unread markers to a signed-in member accessibly', function () {
     forumPagesTestFixture();
-    $this->actingAs(User::factory()->create(['name' => 'Spock', 'created_at' => now()->subYear()]));
+    $this->actingAs(User::factory()->create(['name' => 'Testleser', 'created_at' => now()->subYear()]));
 
     visit('/forum/allgemeines')->assertSee('neu');
     assertAccessible('/forum');
@@ -84,7 +84,7 @@ it('navigates from the overview to a thread', function () {
         ->assertPathIs('/forum/allgemeines')
         ->click('Die beste Folge aller Zeiten')
         ->assertSee('Meine Wahl')
-        ->assertSee('Captain Test')
+        ->assertSee('Testkapitaen')
         ->assertNoJavaScriptErrors();
 });
 

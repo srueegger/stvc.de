@@ -548,14 +548,14 @@ it('keeps moderated threads and posts on a re-import', function () {
 
     foreach ([100, 101] as $threadId) {
         test()->legacyForumRow('themen', [
-            'id' => $threadId, 'forum_id' => 10, 'titel' => "Thema {$threadId}", 'beschreibung' => '-', 'autor' => 'raw:kirk',
+            'id' => $threadId, 'forum_id' => 10, 'titel' => "Thema {$threadId}", 'beschreibung' => '-', 'autor' => 'raw:altnick',
             'antworten' => 0, 'aufrufe' => 5, 'punkteproeintrag' => -1, 'erstellungszeit' => $time, 'aktiv' => 1, 'wichtig' => 0,
         ]);
     }
 
     foreach ([1000 => 100, 1001 => 100, 1002 => 100, 1010 => 101] as $postId => $threadId) {
         test()->legacyForumRow('beitraege', [
-            'id' => $postId, 'thema_id' => $threadId, 'autor' => 'raw:kirk', 'betreff' => '', 'beitrag' => "Alt {$postId}",
+            'id' => $postId, 'thema_id' => $threadId, 'autor' => 'raw:altnick', 'betreff' => '', 'beitrag' => "Alt {$postId}",
             'zeit' => $time + $postId, 'editieren' => null, 'ersterbeitrag' => 0,
         ]);
     }

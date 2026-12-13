@@ -170,14 +170,14 @@ function forumSubscriptionTestDeliver(User $member, ForumReplyNotification $noti
     return $sent;
 }
 
-const FORUM_SUBSCRIPTION_TEST_SPECIAL = 'Jean-Luc 1.5 [x](https://example.org) *a* _b_ #c <d> & e';
+const FORUM_SUBSCRIPTION_TEST_SPECIAL = 'Test-Nick 1.5 [x](https://example.org) *a* _b_ #c <d> & e';
 
 it('writes the mail with title, author, a plain-text excerpt and both links, literally in both parts', function () {
     $thread = forumSubscriptionTestThread(title: 'Titel '.FORUM_SUBSCRIPTION_TEST_SPECIAL);
     $member = forumSubscriptionTestSubscriber($thread);
-    $author = User::factory()->create(['name' => 'Jean-Luc.P_1']);
+    $author = User::factory()->create(['name' => 'Test-Nick.P_1']);
     // In the post a "<d>" would be markup (dropped from the excerpt); "3 < 4 > 2" stays text.
-    $special = 'Jean-Luc 1.5 [x](https://example.org) *a* _b_ #c 3 < 4 > 2 & e';
+    $special = 'Test-Nick 1.5 [x](https://example.org) *a* _b_ #c 3 < 4 > 2 & e';
     $body = '<p>Mail an a+b=c@example.org: '.e($special).' <strong>fett</strong> '.str_repeat('Warpkern ', 60).'</p>';
 
     $post = forumSubscriptionTestReply($thread, $body, $author);
@@ -188,13 +188,13 @@ it('writes the mail with title, author, a plain-text excerpt and both links, lit
     $mail = $notification->toMail($member);
     $html = (string) $mail->render();
     $text = (string) app(Markdown::class)->renderText($mail->markdown, $mail->data());
-    $literalHtml = 'Jean-Luc 1.5 [x](https://example.org) *a* _b_ #c &lt;d&gt; &amp; e';
+    $literalHtml = 'Test-Nick 1.5 [x](https://example.org) *a* _b_ #c &lt;d&gt; &amp; e';
 
     expect($mail->subject)->toBe('Neue Antwort in: Titel '.FORUM_SUBSCRIPTION_TEST_SPECIAL)
         // HTML part: everything literal, no link, emphasis or markup from member text.
-        ->and($html)->toContain('Jean-Luc.P_1')
+        ->and($html)->toContain('Test-Nick.P_1')
         ->and($html)->toContain('Titel '.$literalHtml)
-        ->and($html)->toContain('Mail an a+b=c@example.org: Jean-Luc 1.5 [x](https://example.org) *a* _b_ #c 3 &lt; 4 &gt; 2 &amp; e fett Warpkern')
+        ->and($html)->toContain('Mail an a+b=c@example.org: Test-Nick 1.5 [x](https://example.org) *a* _b_ #c 3 &lt; 4 &gt; 2 &amp; e fett Warpkern')
         ->and($html)->not->toContain('href="https://example.org"')
         ->and($html)->not->toContain('<em>')
         ->and($html)->not->toContain('<strong>fett')
@@ -202,7 +202,7 @@ it('writes the mail with title, author, a plain-text excerpt and both links, lit
         ->and($html)->toContain(e(url($post->url())))
         ->and($html)->toContain('/forum/abo/')
         // Text part: clean characters, no backslashes or entities.
-        ->and($text)->toContain('Jean-Luc.P_1')
+        ->and($text)->toContain('Test-Nick.P_1')
         ->and($text)->toContain('Titel '.FORUM_SUBSCRIPTION_TEST_SPECIAL)
         ->and($text)->toContain('Mail an a+b=c@example.org: '.$special.' fett Warpkern')
         ->and($text)->not->toContain('\\')

@@ -17,9 +17,9 @@ function forumReportBrowserTestFixture(): array
 {
     $forum = Forum::factory()->for(ForumCategory::factory()->state(['name' => 'Brücke']), 'category')
         ->create(['name' => 'Allgemeines', 'slug' => 'allgemeines']);
-    $forum->moderators()->attach($moderator = User::factory()->create(['name' => 'Tuvok']), ['confirmed_at' => now()]);
+    $forum->moderators()->attach($moderator = User::factory()->create(['name' => 'Testmoderation']), ['confirmed_at' => now()]);
 
-    $author = User::factory()->create(['name' => 'Neelix']);
+    $author = User::factory()->create(['name' => 'Testautor']);
     $thread = ForumThread::factory()->for($forum)->createQuietly(['title' => 'Die beste Folge', 'author_id' => $author->id]);
     $post = ForumPost::factory()->for($thread, 'thread')->createQuietly([
         'author_id' => $author->id,
@@ -31,7 +31,7 @@ function forumReportBrowserTestFixture(): array
 
     ForumReport::factory()->create([
         'post_id' => $post->id,
-        'reporter_id' => User::factory()->create(['name' => 'Kes'])->id,
+        'reporter_id' => User::factory()->create(['name' => 'Testmelder'])->id,
         'reason' => 'Ein sehr langer Grund ohne Leerzeichen: '.str_repeat('Beleidigung', 20),
     ]);
 

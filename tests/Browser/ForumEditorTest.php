@@ -16,7 +16,7 @@ function forumEditorTestFixture(): array
 {
     $forum = Forum::factory()->for(ForumCategory::factory()->state(['name' => 'Brücke']), 'category')
         ->create(['name' => 'Allgemeines', 'slug' => 'allgemeines']);
-    $other = User::factory()->create(['name' => 'Captain Test']);
+    $other = User::factory()->create(['name' => 'Testkapitaen']);
     $thread = ForumThread::factory()->for($forum)->createQuietly(['title' => 'Die beste Folge', 'author_id' => $other->id]);
     ForumPost::factory()->for($thread, 'thread')->createQuietly([
         'author_id' => $other->id,
@@ -26,7 +26,7 @@ function forumEditorTestFixture(): array
     ForumCounters::thread($thread);
     ForumCounters::forum($forum);
 
-    $member = User::factory()->create(['name' => 'Spock']);
+    $member = User::factory()->create(['name' => 'Testleser']);
 
     return ['forum' => $forum, 'thread' => $thread->refresh(), 'member' => $member];
 }
@@ -74,7 +74,7 @@ it('replies with a quote and bold text', function () {
 
     visit($thread->url())
         ->click('@post-quote')
-        ->waitForText('Captain Test schrieb:')
+        ->waitForText('Testkapitaen schrieb:')
         ->keys(FORUM_EDITOR_TEST_INPUT, 'ControlOrMeta+End')
         ->typeSlowly(FORUM_EDITOR_TEST_INPUT, 'Sehe ich ', 5)
         ->click('[data-rich-editor-tool="bold"]')
@@ -88,7 +88,7 @@ it('replies with a quote and bold text', function () {
     $reply = ForumPost::query()->where('author_id', $member->id)->sole();
 
     expect($reply->body)
-        ->toStartWith('<blockquote><p><strong>Captain Test schrieb:</strong></p><p>Ganz klar „Blink of an Eye“</p><ul>')
+        ->toStartWith('<blockquote><p><strong>Testkapitaen schrieb:</strong></p><p>Ganz klar „Blink of an Eye“</p><ul>')
         ->toContain('<strong>genauso</strong>')
         ->and($thread->refresh()->posts_count)->toBe(2);
 });

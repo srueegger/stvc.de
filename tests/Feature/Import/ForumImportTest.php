@@ -88,7 +88,7 @@ function forumImportThread(int $id, int $forum, array $values = []): void
         'forum_id' => $forum,
         'titel' => "Thema {$id}",
         'beschreibung' => '-',
-        'autor' => 'raw:kirk',
+        'autor' => 'raw:altnick',
         'antworten' => 0,
         'aufrufe' => 5,
         'punkteproeintrag' => -1,
@@ -107,7 +107,7 @@ function forumImportPost(int $id, int $thread, string $text, array $values = [])
     test()->legacyForumRow('beitraege', [
         'id' => $id,
         'thema_id' => $thread,
-        'autor' => 'raw:kirk',
+        'autor' => 'raw:altnick',
         'betreff' => '',
         'beitrag' => $text,
         'zeit' => FORUM_IMPORT_TIME + $id,
@@ -117,11 +117,11 @@ function forumImportPost(int $id, int $thread, string $text, array $values = [])
     ]);
 }
 
-/** Kategorie, ein Forum mit Moderator kirk, ein Thema mit zwei Beiträgen. */
+/** Kategorie, ein Forum mit Moderator altnick, ein Thema mit zwei Beiträgen. */
 function forumImportBasics(): void
 {
     test()->legacyForumRow('kategorien', ['id' => 1, 'reihenfolge' => 2, 'kategoriename' => 'Allgemeines']);
-    forumImportForum(10, 1, 'Raumschiffe & Technik', ['moderatoren' => 'raw:#kirk#']);
+    forumImportForum(10, 1, 'Raumschiffe & Technik', ['moderatoren' => 'raw:#altnick#']);
     forumImportThread(100, 10);
     forumImportPost(1000, 100, 'Erster Beitrag');
     forumImportPost(1001, 100, 'Zweiter Beitrag');
@@ -196,31 +196,31 @@ it('keeps name, description and position of a locally modified category', functi
 });
 
 it('assigns forum moderators by nickname', function () {
-    $kirk = forumImportMember('kirk');
+    $altnick = forumImportMember('altnick');
     forumImportBasics();
 
     forumImportRun();
 
-    expect(Forum::query()->find(10)->moderators()->pluck('users.id')->all())->toBe([$kirk->id]);
+    expect(Forum::query()->find(10)->moderators()->pluck('users.id')->all())->toBe([$altnick->id]);
 });
 
 it('keeps legacy moderator assignments pending until confirmed, and the confirmation on a re-import', function () {
-    $kirk = forumImportMember('kirk');
+    $altnick = forumImportMember('altnick');
     forumImportBasics();
 
     forumImportRun();
 
     $confirmed = fn (): array => DB::table('forum_moderator')->where('forum_id', 10)->pluck('confirmed_at', 'user_id')->all();
-    expect($confirmed())->toBe([$kirk->id => null]);
+    expect($confirmed())->toBe([$altnick->id => null]);
 
     DB::table('forum_moderator')->where('forum_id', 10)->update(['confirmed_at' => '2026-12-01 10:00:00']);
     forumImportRun();
 
-    expect($confirmed())->toBe([$kirk->id => '2026-12-01 10:00:00']);
+    expect($confirmed())->toBe([$altnick->id => '2026-12-01 10:00:00']);
 });
 
 it('keeps everything the backend edits on a locally modified forum, only counters change', function () {
-    forumImportMember('kirk');
+    forumImportMember('altnick');
     forumImportBasics();
     test()->legacyForumRow('kategorien', ['id' => 2, 'reihenfolge' => 1, 'kategoriename' => 'Andere']);
     forumImportRun();
@@ -253,7 +253,7 @@ it('keeps everything the backend edits on a locally modified forum, only counter
 });
 
 it('imports threads with state, points and author', function () {
-    $kirk = forumImportMember('kirk');
+    $altnick = forumImportMember('altnick');
     forumImportBasics();
     forumImportThread(101, 10, [
         'titel' => 'Geschlossen & wichtig', 'beschreibung' => 'Logbuch', 'aktiv' => 0, 'wichtig' => 1,
@@ -271,7 +271,7 @@ it('imports threads with state, points and author', function () {
         ->and($open->is_pinned)->toBeFalse()
         ->and($open->points_per_post)->toBeNull()
         ->and($open->description)->toBeNull()
-        ->and($open->author_id)->toBe($kirk->id)
+        ->and($open->author_id)->toBe($altnick->id)
         ->and($open->author_name)->toBeNull()
         ->and($open->is_legacy)->toBeTrue()
         ->and($open->created_at->getTimestamp())->toBe(FORUM_IMPORT_TIME)
@@ -288,7 +288,7 @@ it('imports threads with state, points and author', function () {
 });
 
 it('imports posts with converted body, subject, times and author', function () {
-    $kirk = forumImportMember('kirk');
+    $altnick = forumImportMember('altnick');
     forumImportBasics();
     forumImportPost(1002, 100, '{f}x{.f}', [
         'autor' => 'raw:gastnick', 'betreff' => 'Meldung vom Moderator', 'editieren' => FORUM_IMPORT_TIME + 5000,
@@ -307,7 +307,7 @@ it('imports posts with converted body, subject, times and author', function () {
         ->and($post->created_at->getTimestamp())->toBe(FORUM_IMPORT_TIME + 1002)
         ->and($post->edited_at->getTimestamp())->toBe(FORUM_IMPORT_TIME + 5000)
         ->and($post->is_legacy)->toBeTrue()
-        ->and($first->author_id)->toBe($kirk->id)
+        ->and($first->author_id)->toBe($altnick->id)
         ->and($first->author_name)->toBeNull()
         ->and($first->subject)->toBeNull()
         ->and($first->edited_at)->toBeNull()
@@ -344,9 +344,9 @@ it('rebuilds the counters regardless of the legacy reply count', function () {
 });
 
 it('changes nothing on a second run and updates exactly a changed post', function () {
-    forumImportMember('kirk');
+    forumImportMember('altnick');
     forumImportBasics();
-    test()->legacyForumRow('status', ['nickname' => 'raw:kirk', 'statustyp' => '1', 'statuswert' => 100, 'zusatzangaben' => 0, 'zeit' => FORUM_IMPORT_TIME]);
+    test()->legacyForumRow('status', ['nickname' => 'raw:altnick', 'statustyp' => '1', 'statuswert' => 100, 'zusatzangaben' => 0, 'zeit' => FORUM_IMPORT_TIME]);
     forumImportRun();
 
     $second = forumImportRun();
@@ -419,19 +419,19 @@ it('puts a new legacy post of a merged thread into the target thread', function 
 });
 
 it('hides the author of legacy posts and threads that arrive after the member anonymized the own posts', function () {
-    $kirk = forumImportMember('kirk');
+    $altnick = forumImportMember('altnick');
     forumImportBasics();
-    forumImportThread(101, 10, ['autor' => 'raw:spock']);
-    forumImportPost(1010, 101, 'Von Spock', ['autor' => 'raw:spock']);
+    forumImportThread(101, 10, ['autor' => 'raw:zweitnick']);
+    forumImportPost(1010, 101, 'Von Zweitnick', ['autor' => 'raw:zweitnick']);
     forumImportRun();
 
-    app(AnonymizeOwnPosts::class)->handle($kirk);
+    app(AnonymizeOwnPosts::class)->handle($altnick);
 
-    // Later run: a new thread and new posts of kirk, a new post of somebody else.
+    // Later run: a new thread and new posts of altnick, a new post of somebody else.
     forumImportThread(104, 10);
-    forumImportPost(1040, 104, 'Neues Thema von kirk');
-    forumImportPost(1002, 100, 'Neue Antwort von kirk');
-    forumImportPost(1011, 101, 'Neue Antwort von spock', ['autor' => 'raw:spock']);
+    forumImportPost(1040, 104, 'Neues Thema von altnick');
+    forumImportPost(1002, 100, 'Neue Antwort von altnick');
+    forumImportPost(1011, 101, 'Neue Antwort von zweitnick', ['autor' => 'raw:zweitnick']);
     DB::connection('legacy_forum')->table('beitraege')->where('id', 1000)->update(['beitrag' => 'Geaendert']);
 
     forumImportRun();
@@ -449,10 +449,10 @@ it('hides the author of legacy posts and threads that arrive after the member an
 });
 
 it('imports deduplicated subscriptions once per member', function () {
-    $kirk = forumImportMember('kirk');
+    $altnick = forumImportMember('altnick');
     forumImportBasics();
     foreach ([[100, 0], [100, 1], [999, 1]] as [$thread, $email]) {
-        test()->legacyForumRow('status', ['nickname' => 'raw:kirk', 'statustyp' => '1', 'statuswert' => $thread, 'zusatzangaben' => $email, 'zeit' => FORUM_IMPORT_TIME]);
+        test()->legacyForumRow('status', ['nickname' => 'raw:altnick', 'statustyp' => '1', 'statuswert' => $thread, 'zusatzangaben' => $email, 'zeit' => FORUM_IMPORT_TIME]);
     }
     test()->legacyForumRow('status', ['nickname' => 'raw:unbekannt', 'statustyp' => '1', 'statuswert' => 100, 'zusatzangaben' => 0, 'zeit' => FORUM_IMPORT_TIME]);
 
@@ -460,10 +460,10 @@ it('imports deduplicated subscriptions once per member', function () {
 
     $subscription = ForumSubscription::query()->sole();
 
-    expect($subscription->user_id)->toBe($kirk->id)
+    expect($subscription->user_id)->toBe($altnick->id)
         ->and($subscription->thread_id)->toBe(100)
         ->and($subscription->notify_by_email)->toBeTrue()
-        ->and($kirk->fresh()->forum_legacy_subscriptions_imported_at)->not->toBeNull()
+        ->and($altnick->fresh()->forum_legacy_subscriptions_imported_at)->not->toBeNull()
         ->and(forumImportCounts($report, 'forum_subscriptions')['created'])->toBe(1)
         ->and(collect($report['skip_reasons'])->where('type', 'forum_subscriptions')->pluck('count', 'reason')->all())
         ->toMatchArray(['thema_unbekannt' => 1, 'nickname_unbekannt' => 1]);

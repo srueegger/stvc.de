@@ -41,12 +41,12 @@ function warningImportMember(string $nickname): User
 function warningImportRow(array $values): int
 {
     return test()->legacyCommunityRow('users_delikte', [
-        'nickname' => 'raw:quark',
+        'nickname' => 'raw:warnnick',
         'stufe' => 1,
         'begruendung' => 'Beleidigung',
         'gueltig' => '1',
         'zeit' => WARNING_IMPORT_TIME,
-        'moderator' => 'raw:odo',
+        'moderator' => 'raw:warnmod',
         ...$values,
     ]);
 }
@@ -65,8 +65,8 @@ it('runs after the forum subscriptions', function () {
 });
 
 it('imports warnings with level, decoded reason, validity, time and moderator', function () {
-    $quark = warningImportMember('quark');
-    $odo = warningImportMember('odo');
+    $warnnick = warningImportMember('warnnick');
+    $warnmod = warningImportMember('warnmod');
     $active = warningImportRow(['stufe' => 2, 'begruendung' => 'Spam & Werbung im "Forum" – zweimal']);
     $old = warningImportRow(['stufe' => 1, 'gueltig' => '0', 'moderator' => 'raw:ohnekonto', 'zeit' => WARNING_IMPORT_TIME - 3600]);
 
@@ -76,12 +76,12 @@ it('imports warnings with level, decoded reason, validity, time and moderator', 
     $second = MemberWarning::findByLegacy(WarningImporter::SOURCE, $old);
 
     expect($report['counts']['warnings']['created'])->toBe(2)
-        ->and($first->user_id)->toBe($quark->id)
+        ->and($first->user_id)->toBe($warnnick->id)
         ->and($first->level)->toBe(2)
         ->and($first->reason)->toBe('Spam & Werbung im "Forum" – zweimal')
         ->and($first->is_active)->toBeTrue()
         ->and($first->issued_at->timestamp)->toBe(WARNING_IMPORT_TIME)
-        ->and($first->issued_by_id)->toBe($odo->id)
+        ->and($first->issued_by_id)->toBe($warnmod->id)
         ->and($first->issued_by_name)->toBeNull()
         ->and($first->post_id)->toBeNull()
         ->and($second->is_active)->toBeFalse()
@@ -90,7 +90,7 @@ it('imports warnings with level, decoded reason, validity, time and moderator', 
 });
 
 it('leaves warnings unchanged on a second run', function () {
-    warningImportMember('quark');
+    warningImportMember('warnnick');
     warningImportRow([]);
     warningImportRow(['gueltig' => '0']);
 
@@ -105,7 +105,7 @@ it('leaves warnings unchanged on a second run', function () {
 });
 
 it('skips and counts warnings of nicknames without account', function () {
-    warningImportMember('quark');
+    warningImportMember('warnnick');
     warningImportRow([]);
     warningImportRow(['nickname' => 'raw:niemand']);
     warningImportRow(['nickname' => 'raw:niemand']);

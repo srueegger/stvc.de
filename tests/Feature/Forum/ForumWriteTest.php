@@ -259,7 +259,7 @@ it('allows five new threads per hour', function () {
 
 it('fills the reply form with a quote of a visible post', function () {
     $forum = forumWriteTestForum();
-    $author = User::factory()->create(['name' => 'Captain Test']);
+    $author = User::factory()->create(['name' => 'Testkapitaen']);
     $thread = forumWriteTestThread($forum, [$author]);
     $post = $thread->posts()->sole();
 
@@ -267,7 +267,7 @@ it('fills the reply form with a quote of a visible post', function () {
         ->test(ReplyForm::class, ['thread' => $thread, 'quote' => $post->id]);
 
     expect($component->instance()->form->getState()['body'])
-        ->toBe('<blockquote><p><strong>Captain Test schrieb:</strong></p><p>Beitrag 1</p></blockquote><p></p>');
+        ->toBe('<blockquote><p><strong>Testkapitaen schrieb:</strong></p><p>Beitrag 1</p></blockquote><p></p>');
 });
 
 it('refuses to quote a hidden post', function () {
@@ -470,7 +470,7 @@ function forumWriteTestDeepestTextPath(array $node, string $path = ''): string
 
 it('quotes a legacy post with quotes nested seven deep and replies', function () {
     $forum = forumWriteTestForum();
-    $thread = forumWriteTestThread($forum, [User::factory()->create(['name' => 'Captain Test'])]);
+    $thread = forumWriteTestThread($forum, [User::factory()->create(['name' => 'Testkapitaen'])]);
     $legacy = $thread->posts()->sole();
     $legacy->forceFill(['body' => forumWriteTestDeepBody(), 'is_legacy' => true])->save();
 
@@ -488,7 +488,7 @@ it('quotes a legacy post with quotes nested seven deep and replies', function ()
     $reply = ForumPost::query()->latest('id')->first();
     expect($reply->id)->not->toBe($legacy->id)
         ->and(substr_count($reply->body, '<blockquote>'))->toBe(8)
-        ->and($reply->body)->toContain('<strong>Captain Test schrieb:</strong>')
+        ->and($reply->body)->toContain('<strong>Testkapitaen schrieb:</strong>')
         ->toContain('Punkt zwei, ergänzt')
         ->toContain('<details>')
         ->toContain('<summary>Spoiler</summary>')

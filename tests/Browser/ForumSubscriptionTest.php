@@ -13,8 +13,8 @@ function forumSubscriptionBrowserTestMember(): User
 {
     $forum = Forum::factory()->for(ForumCategory::factory()->state(['name' => 'Brücke']), 'category')
         ->create(['name' => 'Allgemeines', 'slug' => 'allgemeines']);
-    $member = User::factory()->create(['name' => 'Tuvok', 'created_at' => now()->subYear()]);
-    $author = User::factory()->create(['name' => 'Neelix']);
+    $member = User::factory()->create(['name' => 'Testmoderation', 'created_at' => now()->subYear()]);
+    $author = User::factory()->create(['name' => 'Testautor']);
 
     foreach (['Die beste Folge', 'Ein sehr langer Titel ohne Leerzeichen: '.str_repeat('Warpkern', 12)] as $i => $title) {
         $thread = ForumThread::factory()->for($forum)->createQuietly(['title' => $title, 'author_id' => $author->id]);
