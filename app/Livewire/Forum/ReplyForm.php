@@ -38,7 +38,7 @@ class ReplyForm extends Component implements HasActions, HasSchemas
         }
     }
 
-    /** Puts a quote of a post the member sees into the form (replaces its content). */
+    /** Puts a quote of a post of this thread the member sees into the form (replaces its content). */
     public function quote(int $postId): void
     {
         $post = $this->findPost($postId);
@@ -59,9 +59,13 @@ class ReplyForm extends Component implements HasActions, HasSchemas
         $this->redirect($post->url());
     }
 
+    /**
+     * Only posts of this thread: quoting checks reply on the post's thread, so a post of
+     * another thread (maybe of a forum others do not see) must never get here.
+     */
     private function findPost(int $id): ?ForumPost
     {
-        return ForumPost::query()->with(['author', 'thread.forum'])->find($id);
+        return ForumPost::query()->with(['author', 'thread.forum'])->where('thread_id', $this->thread->id)->find($id);
     }
 
     private function fillQuote(ForumPost $post): void

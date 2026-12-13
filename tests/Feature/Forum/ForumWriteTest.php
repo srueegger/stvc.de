@@ -532,3 +532,20 @@ it('fires ForumPostDeleted once when the own post is deleted twice at the same t
     expect($thread->refresh()->posts_count)->toBe(1)
         ->and($thread->trashed())->toBeFalse();
 });
+
+it('quotes only posts of the thread replied to, never posts of a moderators forum', function () {
+    $public = forumWriteTestForum();
+    $restricted = forumWriteTestForum(['access' => ForumAccess::Moderators]);
+    $moderator = User::factory()->create();
+    $restricted->moderators()->attach($moderator, ['confirmed_at' => now()]);
+    $thread = forumWriteTestThread($public, [User::factory()->create()]);
+    $secret = forumWriteTestThread($restricted, [User::factory()->create()])->posts()->sole();
+    $secret->update(['body' => '<p>Interne Absprache</p>']);
+
+    $component = Livewire::actingAs($moderator)->test(ReplyForm::class, ['thread' => $thread, 'quote' => $secret->id]);
+    expect($component->instance()->form->getState()['body'] ?? '')->not->toContain('Interne Absprache');
+
+    Livewire::actingAs($moderator)->test(ReplyForm::class, ['thread' => $thread])
+        ->call('quote', $secret->id)
+        ->assertNotFound();
+});
