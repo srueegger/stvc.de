@@ -219,21 +219,6 @@ it('adjusts without limit and optionally with statistics', function () {
         ->and(PointStatistic::where('user_id', $user->id)->first()->week_points)->toBe(-80);
 });
 
-it('calls the afterBooking hook with the user', function () {
-    pointsTestFreeze();
-    $user = User::factory()->create();
-    $seen = [];
-    Points::$afterBooking = function (User $u) use (&$seen) {
-        $seen[] = $u->id;
-    };
-
-    Points::award($user, PointReason::ForumPost, 50);
-    Points::adjust($user, 5, PointReason::DailyVisit, null, 'Besuch');
-    Points::$afterBooking = null;
-
-    expect($seen)->toBe([$user->id, $user->id]);
-});
-
 it('rolls statistics into the previous period on a new week, month and year', function () {
     $stat = PointStatistic::factory()->create([
         'week' => '2026-W49', 'week_points' => 100, 'prev_week_points' => 10,

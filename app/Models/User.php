@@ -214,6 +214,18 @@ class User extends Authenticatable implements FilamentUser, HasMedia, LegacyMapp
         return $this->hasMany(MemberWarning::class)->latest('issued_at')->latest('id');
     }
 
+    /** Number of confirmed friendships (filled in with the friends feature). */
+    public function confirmedFriendsCount(): int
+    {
+        return 0;
+    }
+
+    /** Average rating by other members, null without ratings (filled in with the ratings feature). */
+    public function ratingAverage(): ?float
+    {
+        return null;
+    }
+
     public function registerMediaCollections(): void
     {
         // Ruling P13: original private, only the conversions on the public media disk.

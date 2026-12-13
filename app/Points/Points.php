@@ -5,7 +5,6 @@ namespace App\Points;
 use App\Models\PointStatistic;
 use App\Models\PointTransaction;
 use App\Models\User;
-use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -16,9 +15,6 @@ use InvalidArgumentException;
  */
 class Points
 {
-    /** Called with the User after every successful booking (MemberStanding::refresh() from task 2). */
-    public static ?Closure $afterBooking = null;
-
     /**
      * Book action points: doubled in the happy hour (before the limit), all or nothing against the
      * daily limit (forum admins are exempt). Returns null when nothing was booked.
@@ -237,8 +233,8 @@ class Points
 
     private static function notify(User $user, ?PointTransaction $transaction): void
     {
-        if ($transaction !== null && self::$afterBooking !== null) {
-            (self::$afterBooking)($user);
+        if ($transaction !== null) {
+            MemberStanding::refresh($user);
         }
     }
 }

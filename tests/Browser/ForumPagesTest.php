@@ -20,7 +20,7 @@ function forumPagesTestFixture(): array
     $thread = ForumThread::factory()->for($forum)->createQuietly(['title' => 'Die beste Folge aller Zeiten', 'is_pinned' => true]);
     ForumThread::factory()->for($forum)->createQuietly(['title' => 'Geschlossenes Thema', 'is_closed' => true]);
 
-    $member = User::factory()->create(['name' => 'Testkapitaen', 'legacy_rank' => 'Commander']);
+    $member = User::factory()->create(['name' => 'Testkapitaen', 'rank' => 'Commander']);
     $long = 'https://example.org/'.str_repeat('sehr-langer-pfad-ohne-umbruch', 8);
 
     ForumPost::factory()->for($thread, 'thread')->createQuietly([

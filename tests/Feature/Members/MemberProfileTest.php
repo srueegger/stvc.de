@@ -35,7 +35,7 @@ function memberProfileUser(array $user = [], array $profile = []): User
 it('shows the released fields of a public profile', function () {
     $this->travelTo(Carbon::parse('2026-12-12 12:00'));
     memberProfileUser([
-        'legacy_rank' => 'Commander',
+        'rank' => 'Commander',
         'legacy_registered_at' => Carbon::parse('2004-03-07'),
         'last_seen_at' => Carbon::parse('2026-11-20 08:00'),
     ]);
@@ -262,9 +262,9 @@ it('lists members by nickname by default and links their profiles', function () 
 });
 
 it('sorts the member list by rank points and by newest', function () {
-    User::factory()->create(['name' => 'Wenig', 'legacy_character_points' => 10, 'created_at' => now()->subDays(3)]);
-    User::factory()->create(['name' => 'Viel', 'legacy_character_points' => 5000, 'created_at' => now()->subDays(1)]);
-    User::factory()->create(['name' => 'Mittel', 'legacy_character_points' => 300, 'created_at' => now()->subDays(2)]);
+    User::factory()->create(['name' => 'Wenig', 'character_points' => 10, 'created_at' => now()->subDays(3)]);
+    User::factory()->create(['name' => 'Viel', 'character_points' => 5000, 'created_at' => now()->subDays(1)]);
+    User::factory()->create(['name' => 'Mittel', 'character_points' => 300, 'created_at' => now()->subDays(2)]);
 
     $this->get('/mitglieder?sortierung=rang')->assertOk()->assertSeeInOrder(['Viel', 'Mittel', 'Wenig']);
     $this->get('/mitglieder?sortierung=neueste')->assertOk()->assertSeeInOrder(['Viel', 'Mittel', 'Wenig']);

@@ -4,6 +4,7 @@ namespace App\Members;
 
 use App\Models\Profile;
 use App\Models\User;
+use App\Points\Ranks;
 use Carbon\CarbonInterface;
 
 /**
@@ -91,10 +92,14 @@ final class ProfilePresenter
         return $data;
     }
 
-    /** Rank shown until the rank system of plan 2c: imported rank, else "Kadett" (P2). */
+    /** Current rank; unclaimed legacy accounts keep the imported one (E6), else "Kadett". */
     public static function rank(User $user): string
     {
-        return filled($user->legacy_rank) ? $user->legacy_rank : 'Kadett';
+        if ($user->isLegacyUnclaimed()) {
+            return filled($user->legacy_rank) ? $user->legacy_rank : (filled($user->rank) ? $user->rank : Ranks::for(0, null));
+        }
+
+        return filled($user->rank) ? $user->rank : Ranks::for(0, null);
     }
 
     public static function initial(string $name): string

@@ -14,8 +14,7 @@
     if ($user !== null) {
         $avatarUrl = \App\Members\ProfilePresenter::avatar($user, 'thumb');
         $name = $user->displayName();
-        // Bis zum Rangsystem (Plan 2c) zählt der importierte Rang, sonst "Kadett".
-        $rank = filled($user->legacy_rank) ? $user->legacy_rank : 'Kadett';
+        $rank = \App\Members\ProfilePresenter::rank($user);
         $profileUrl = $user->profileUrl();
     }
 @endphp

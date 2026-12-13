@@ -16,7 +16,7 @@ it('offers guests login and registration in the header', function () {
 });
 
 it('shows nickname, rank and profile link to a signed-in member', function () {
-    $user = User::factory()->create(['name' => 'Captain Test', 'legacy_rank' => 'Commander']);
+    $user = User::factory()->create(['name' => 'Captain Test', 'rank' => 'Commander']);
 
     $this->actingAs($user)->get('/')
         ->assertOk()
@@ -29,7 +29,7 @@ it('shows nickname, rank and profile link to a signed-in member', function () {
         ->assertDontSee('href="/anmelden"', false);
 });
 
-it('shows the rank Kadett while no legacy rank is set', function () {
+it('shows the rank Kadett while no rank is set', function () {
     $this->actingAs(User::factory()->create(['name' => 'Neuling']))->get('/')
         ->assertSeeText('Kadett');
 });
