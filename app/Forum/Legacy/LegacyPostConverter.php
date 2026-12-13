@@ -53,7 +53,7 @@ class LegacyPostConverter
     ];
 
     /** Output version; bump on any change of the generated HTML so the import re-converts unchanged posts. */
-    public const VERSION = 1;
+    public const VERSION = 2;
 
     private static ?string $pattern = null;
 
@@ -234,7 +234,8 @@ class LegacyPostConverter
      * Closes the innermost open element with this key. Elements opened inside it (crossed
      * nesting) are closed first; inline ones are re-opened afterwards so their own closers
      * still match, block ones stay closed and their later closer is consumed. A closer
-     * without any open element stays as text.
+     * without any open element stays as text, except {.zt}: the legacy display turned it
+     * into a stray </cite>, which browsers ignore.
      */
     private function close(string $key, string $code): void
     {
@@ -267,6 +268,10 @@ class LegacyPostConverter
         if (($this->consumed[$key] ?? 0) > 0) {
             $this->consumed[$key]--;
 
+            return;
+        }
+
+        if (strtolower($code) === '{.zt}') {
             return;
         }
 

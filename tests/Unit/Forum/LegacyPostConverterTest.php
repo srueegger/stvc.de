@@ -43,8 +43,13 @@ it('closes an unclosed quote at the end', function () {
     expect(forumTestLegacyHtml('{zt}a'))->toBe('<blockquote>a</blockquote>');
 });
 
-it('keeps a closing code without opening as text', function () {
-    expect(forumTestLegacyHtml('a{.zt}'))->toBe('<p>a{.zt}</p>');
+it('drops a quote closer without opening quote like the legacy display', function () {
+    // The legacy display turned every {.zt} into </cite>, which the browser ignored when stray.
+    expect(forumTestLegacyHtml('a{.zt}b{.ZT}'))->toBe('<p>ab</p>');
+});
+
+it('keeps an old-style quote closer without opening as text', function () {
+    expect(forumTestLegacyHtml('a&lt;/zitat&gt;'))->toBe('<p>a&lt;/zitat&gt;</p>');
 });
 
 it('resolves crossed nesting into well-formed html', function () {
