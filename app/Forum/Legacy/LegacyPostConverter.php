@@ -10,7 +10,8 @@ use Closure;
 /**
  * Converts a legacy forum post body (formatting codes of community/funktionen/formatierungscodes.php)
  * into filtered HTML. The decoded text is escaped first; codes are then recognised as tokens on the
- * escaped text and built into balanced HTML, so user text never becomes markup.
+ * escaped text and built into a tree (crossing rules in close()), which is written as balanced HTML
+ * without blocks inside paragraphs or inline elements, so user text never becomes markup.
  */
 class LegacyPostConverter
 {
@@ -53,16 +54,23 @@ class LegacyPostConverter
 
     private static ?string $pattern = null;
 
-    private string $html = '';
-
-    /** @var list<array{0: string, 1: string, 2: string, 3: bool}> open elements: [key, opening HTML, closing HTML, is block] */
+    /**
+     * Element nodes under construction, innermost last:
+     * ['e', key, opening HTML, closing HTML, is block, children].
+     *
+     * @var list<array{0: string, 1: string, 2: string, 3: string, 4: bool, 5: list<array<int, mixed>>}>
+     */
     private array $stack = [];
 
-    /** A top-level paragraph is open. */
-    private bool $paragraph = false;
+    /**
+     * Top-level nodes: ['t', html], ['br'], ['p'] (paragraph break, top level only), ['hr'] or an element node.
+     *
+     * @var list<array<int, mixed>>
+     */
+    private array $root = [];
 
-    /** Line breaks at top level, written only when more content follows in the paragraph. */
-    private int $breaks = 0;
+    /** @var array<string, int> block elements closed by a crossing closer: their own closer is consumed */
+    private array $consumed = [];
 
     private function __construct(private readonly Closure $postUrl) {}
 
@@ -114,12 +122,10 @@ class LegacyPostConverter
         }
 
         while ($this->stack !== []) {
-            $this->html .= array_pop($this->stack)[2];
+            $this->closeInnermost();
         }
 
-        $this->closeParagraph();
-
-        return $this->html;
+        return self::document(self::flatten($this->root));
     }
 
     /**
@@ -133,40 +139,37 @@ class LegacyPostConverter
             case 'newline':
                 $count = substr_count($code, "\n");
                 if ($this->stack === [] && $count > 1) {
-                    $this->closeParagraph();
+                    $this->add(['p']);
                 } else {
                     for ($i = 0; $i < $count; $i++) {
-                        $this->lineBreak();
+                        $this->add(['br']);
                     }
                 }
                 break;
             case 'open':
                 $key = self::OPEN[strtolower($code)];
                 [$open, $close, $block] = self::ELEMENTS[$key];
-                $block ? $this->openBlock($key, $open, $close) : $this->openInline($key, $open, $close);
+                $this->open($key, $open, $close, $block);
                 break;
             case 'close':
                 $this->close(self::CLOSE[strtolower($code)], $code);
                 break;
             case 'br':
-                $this->lineBreak();
+                $this->add(['br']);
                 break;
             case 'hr':
-                if ($this->stack === []) {
-                    $this->closeParagraph();
-                }
-                $this->html .= '<hr>';
+                $this->add(['hr']);
                 break;
             case 'link':
                 $href = $this->linkTarget($group('href'));
                 $href === null
-                    ? $this->openInline('link', '', '')
-                    : $this->openInline('link', '<a href="'.self::escape($href).'">', '</a>');
+                    ? $this->open('link', '', '', false)
+                    : $this->open('link', '<a href="'.self::escape($href).'">', '</a>', false);
                 break;
             case 'colour':
             case 'font':
             case 'email':
-                $this->openInline($type, '', '');
+                $this->open($type, '', '', false);
                 break;
             case 'image':
                 $this->image($group('src'));
@@ -189,96 +192,277 @@ class LegacyPostConverter
 
     private function text(string $escaped): void
     {
-        if ($this->stack === [] && trim($escaped) === '') {
-            if ($this->paragraph && $this->breaks === 0) {
-                $this->html .= $escaped;
+        $this->inline(self::smileys($escaped));
+    }
+
+    /** Adds an inline HTML fragment (escaped text, image or complete link). */
+    private function inline(string $html): void
+    {
+        $this->add(['t', $html]);
+    }
+
+    /**
+     * @param  array<int, mixed>  $node
+     */
+    private function add(array $node): void
+    {
+        if ($this->stack === []) {
+            $this->root[] = $node;
+        } else {
+            $this->stack[array_key_last($this->stack)][5][] = $node;
+        }
+    }
+
+    private function open(string $key, string $open, string $close, bool $block): void
+    {
+        $this->stack[] = ['e', $key, $open, $close, $block, []];
+    }
+
+    /** @return array{0: string, 1: string, 2: string, 3: string, 4: bool, 5: list<array<int, mixed>>} */
+    private function closeInnermost(): array
+    {
+        $node = array_pop($this->stack);
+        $this->add($node);
+
+        return $node;
+    }
+
+    /**
+     * Closes the innermost open element with this key. Elements opened inside it (crossed
+     * nesting) are closed first; inline ones are re-opened afterwards so their own closers
+     * still match, block ones stay closed and their later closer is consumed. A closer
+     * without any open element stays as text.
+     */
+    private function close(string $key, string $code): void
+    {
+        for ($i = count($this->stack) - 1; $i >= 0; $i--) {
+            if ($this->stack[$i][1] !== $key) {
+                continue;
+            }
+
+            $reopen = [];
+
+            while (count($this->stack) > $i + 1) {
+                $inner = $this->closeInnermost();
+
+                if ($inner[4]) {
+                    $this->consumed[$inner[1]] = ($this->consumed[$inner[1]] ?? 0) + 1;
+                } else {
+                    $reopen[] = $inner;
+                }
+            }
+
+            $this->closeInnermost();
+
+            foreach (array_reverse($reopen) as $inner) {
+                $this->open($inner[1], $inner[2], $inner[3], false);
             }
 
             return;
         }
 
-        $this->inline(self::smileys($escaped));
-    }
+        if (($this->consumed[$key] ?? 0) > 0) {
+            $this->consumed[$key]--;
 
-    /** Appends inline content; at top level it opens a paragraph or writes the pending breaks first. */
-    private function inline(string $html): void
-    {
-        if ($this->stack === []) {
-            if ($this->paragraph) {
-                $this->html .= str_repeat('<br>', $this->breaks);
-            } else {
-                $this->html .= '<p>';
-                $this->paragraph = true;
-            }
-
-            $this->breaks = 0;
-        }
-
-        $this->html .= $html;
-    }
-
-    private function lineBreak(): void
-    {
-        if ($this->stack !== []) {
-            $this->html .= '<br>';
-        } elseif ($this->paragraph) {
-            $this->breaks++;
-        }
-    }
-
-    private function openInline(string $key, string $open, string $close): void
-    {
-        $this->inline($open);
-        $this->stack[] = [$key, $open, $close, false];
-    }
-
-    private function openBlock(string $key, string $open, string $close): void
-    {
-        if ($this->stack === []) {
-            $this->closeParagraph();
-        }
-
-        $this->html .= $open;
-        $this->stack[] = [$key, $open, $close, true];
-    }
-
-    /**
-     * Closes the innermost open element with this key. Elements opened inside it (crossed
-     * nesting) are closed first and re-opened afterwards, so their own closing codes still
-     * match. Without an open element the code stays as text.
-     */
-    private function close(string $key, string $code): void
-    {
-        for ($i = count($this->stack) - 1; $i >= 0; $i--) {
-            if ($this->stack[$i][0] === $key) {
-                $inner = array_slice($this->stack, $i + 1);
-                $this->stack = array_slice($this->stack, 0, $i + 1);
-
-                foreach (array_reverse($inner) as $element) {
-                    $this->html .= $element[2];
-                }
-
-                $this->html .= array_pop($this->stack)[2];
-
-                foreach ($inner as [$innerKey, $open, $close, $block]) {
-                    $block ? $this->openBlock($innerKey, $open, $close) : $this->openInline($innerKey, $open, $close);
-                }
-
-                return;
-            }
+            return;
         }
 
         $this->text($code);
     }
 
-    private function closeParagraph(): void
+    /**
+     * Normalises the tree for output: empty elements are dropped, and an inline element never
+     * contains a block. Its block children are moved out of it and get their inline content
+     * wrapped in a copy of the element instead (like the HTML5 parser's formatting re-opening).
+     *
+     * @param  list<array<int, mixed>>  $nodes
+     * @return list<array<int, mixed>>
+     */
+    private static function flatten(array $nodes): array
     {
-        if ($this->paragraph) {
-            $this->html .= '</p>';
-            $this->paragraph = false;
+        $out = [];
+
+        foreach ($nodes as $node) {
+            if ($node[0] !== 'e') {
+                $out[] = $node;
+
+                continue;
+            }
+
+            $children = self::flatten($node[5]);
+
+            if (self::isBlank($children)) {
+                if (! $node[4]) {
+                    array_push($out, ...$children);
+                }
+
+                continue;
+            }
+
+            if ($node[4]) {
+                $node[5] = $children;
+                $out[] = $node;
+
+                continue;
+            }
+
+            foreach (self::runs($children) as [$isBlock, $items]) {
+                if ($isBlock) {
+                    foreach ($items as $item) {
+                        $out[] = self::wrapInline($item, $node);
+                    }
+                } elseif (! self::isBlank($items)) {
+                    $node[5] = $items;
+                    $out[] = $node;
+                } else {
+                    array_push($out, ...$items);
+                }
+            }
         }
 
-        $this->breaks = 0;
+        return $out;
+    }
+
+    /**
+     * Wraps the inline content of a block item in a copy of an inline element.
+     *
+     * @param  array<int, mixed>  $block
+     * @param  array<int, mixed>  $inline
+     * @return array<int, mixed>
+     */
+    private static function wrapInline(array $block, array $inline): array
+    {
+        if ($block[0] !== 'e') {
+            return $block;
+        }
+
+        $children = [];
+
+        foreach (self::runs($block[5]) as [$isBlock, $items]) {
+            if ($isBlock) {
+                foreach ($items as $item) {
+                    $children[] = self::wrapInline($item, $inline);
+                }
+            } elseif (self::isBlank($items)) {
+                array_push($children, ...$items);
+            } else {
+                $inline[5] = $items;
+                $children[] = $inline;
+            }
+        }
+
+        $block[5] = $children;
+
+        return $block;
+    }
+
+    /**
+     * Splits items into consecutive runs of block and inline items.
+     *
+     * @param  list<array<int, mixed>>  $items
+     * @return list<array{0: bool, 1: list<array<int, mixed>>}>
+     */
+    private static function runs(array $items): array
+    {
+        $runs = [];
+
+        foreach ($items as $item) {
+            $isBlock = self::isBlock($item);
+            $last = array_key_last($runs);
+
+            if ($last !== null && $runs[$last][0] === $isBlock) {
+                $runs[$last][1][] = $item;
+            } else {
+                $runs[] = [$isBlock, [$item]];
+            }
+        }
+
+        return $runs;
+    }
+
+    /**
+     * @param  array<int, mixed>  $item
+     */
+    private static function isBlock(array $item): bool
+    {
+        return $item[0] === 'p' || $item[0] === 'hr' || ($item[0] === 'e' && $item[4] === true);
+    }
+
+    /**
+     * True when the items show nothing: only whitespace text (no line breaks, images or elements).
+     *
+     * @param  list<array<int, mixed>>  $items
+     */
+    private static function isBlank(array $items): bool
+    {
+        foreach ($items as $item) {
+            if ($item[0] !== 't' || trim((string) $item[1]) !== '') {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Top level: runs of inline items become paragraphs (without leading or trailing breaks),
+     * blocks stand between them.
+     *
+     * @param  list<array<int, mixed>>  $items
+     */
+    private static function document(array $items): string
+    {
+        $html = '';
+
+        foreach (self::runs($items) as [$isBlock, $run]) {
+            if ($isBlock) {
+                $html .= self::serialize($run);
+
+                continue;
+            }
+
+            while ($run !== [] && self::isEdge($run[0])) {
+                array_shift($run);
+            }
+
+            while ($run !== [] && self::isEdge($run[array_key_last($run)])) {
+                array_pop($run);
+            }
+
+            if ($run !== []) {
+                $html .= '<p>'.self::serialize($run).'</p>';
+            }
+        }
+
+        return $html;
+    }
+
+    /**
+     * @param  array<int, mixed>  $item
+     */
+    private static function isEdge(array $item): bool
+    {
+        return $item[0] === 'br' || ($item[0] === 't' && trim((string) $item[1]) === '');
+    }
+
+    /**
+     * @param  list<array<int, mixed>>  $items
+     */
+    private static function serialize(array $items): string
+    {
+        $html = '';
+
+        foreach ($items as $item) {
+            $html .= match ($item[0]) {
+                't' => $item[1],
+                'br' => '<br>',
+                'hr' => '<hr>',
+                'p' => '',
+                default => $item[2].self::serialize($item[5]).$item[3],
+            };
+        }
+
+        return $html;
     }
 
     /** Image code: https sources become images, everything else a link (or text) "Bild: URL". */
