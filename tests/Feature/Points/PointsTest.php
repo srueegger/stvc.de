@@ -135,14 +135,17 @@ it('awards nothing for a non-positive base amount', function () {
 it('never books twice under concurrency', function () {
     pointsTestFreeze();
     $user = User::factory()->create();
-    pointsTestSeedDay($user, 2960);
+    pointsTestSeedDay($user, 2950);
 
-    $first = Points::award(User::find($user->id), PointReason::ForumPost, 50);
-    $second = Points::award(User::find($user->id), PointReason::ForumPost, 50);
+    $results = [
+        Points::award(User::find($user->id), PointReason::ForumPost, 50),
+        Points::award(User::find($user->id), PointReason::ForumPost, 50),
+    ];
 
-    expect([$first, $second])->toContainEqual(null)
-        ->and(PointTransaction::where('user_id', $user->id)->count())->toBe(1)
-        ->and($user->fresh()->points)->toBe(0);
+    expect(collect($results)->filter()->count())->toBe(1)
+        ->and(collect($results)->whereNull()->count())->toBe(1)
+        ->and(PointTransaction::where('user_id', $user->id)->where('amount', 50)->count())->toBe(1)
+        ->and($user->fresh()->points)->toBe(50);
 });
 
 it('reverses exactly the booked amount once', function () {
@@ -273,3 +276,40 @@ it('does not push a previous period below zero when rolling', function () {
 
     expect($stat->prev_week_points)->toBe(0);
 });
+
+it('returns null for a duplicate reverse on a real booking, also when the reversal already exists', function () {
+    pointsTestFreeze();
+    $user = User::factory()->create();
+    $subject = pointsTestSubject();
+    $original = Points::award($user, PointReason::ForumPost, 50, $subject);
+    // Gegenbuchung, die "dazwischen" von einem anderen Prozess committed wurde.
+    PointTransaction::factory()->create([
+        'user_id' => $user->id, 'reason' => PointReason::Reversal, 'amount' => -50, 'base_amount' => -50,
+        'counts_toward_limit' => false, 'reverses_id' => $original->id,
+        'subject_type' => $subject->getMorphClass(), 'subject_id' => $subject->getKey(),
+    ]);
+
+    expect(Points::reverse($subject, PointReason::ForumPost, null))->toBeNull()
+        ->and(PointTransaction::where('reverses_id', $original->id)->count())->toBe(1);
+});
+
+it('returns null for a duplicate fallback reverse when the marker already exists', function () {
+    pointsTestFreeze();
+    $user = User::factory()->create(['points' => 100]);
+    $subject = pointsTestSubject();
+    $subject->forceFill(['author_id' => $user->id]);
+    PointTransaction::factory()->create([
+        'user_id' => $user->id, 'reason' => PointReason::Reversal, 'amount' => -50, 'base_amount' => -50,
+        'counts_toward_limit' => false,
+        'subject_type' => $subject->getMorphClass(), 'subject_id' => $subject->getKey(),
+    ]);
+
+    expect(Points::reverse($subject, PointReason::ForumPost, null, fallback: 50))->toBeNull()
+        ->and($user->fresh()->points)->toBe(100);
+});
+
+it('rejects a zero adjustment', function () {
+    pointsTestFreeze();
+
+    Points::adjust(User::factory()->create(), 0, PointReason::Adjustment, null, 'nichts');
+})->throws(InvalidArgumentException::class);

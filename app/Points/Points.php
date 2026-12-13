@@ -8,6 +8,7 @@ use App\Models\User;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 
 /**
  * Every movement of `users.points` goes through here: one booking, one row in `point_transactions`,
@@ -75,18 +76,23 @@ class Points
      */
     public static function reverse(Model $subject, PointReason $reason, ?User $by, ?int $fallback = null): ?PointTransaction
     {
-        $transaction = DB::transaction(function () use ($subject, $reason, $by, $fallback): ?PointTransaction {
-            $original = PointTransaction::query()
-                ->where('subject_type', $subject->getMorphClass())
-                ->where('subject_id', $subject->getKey())
-                ->where('reason', $reason->value)
-                ->whereNull('reverses_id')
-                ->orderBy('id')
-                ->first();
+        // Resolve the member first (plain read, outside the transaction), then lock the member row
+        // as the first statement of the transaction: every later read sees what a concurrent
+        // reversal committed, so a duplicate returns null instead of throwing or double-booking.
+        $existing = self::originalFor($subject, $reason);
+        $userId = $existing !== null
+            ? $existing->user_id
+            : ($fallback !== null && $fallback > 0 ? $subject->getAttribute('author_id') ?? $subject->getAttribute('user_id') : null);
+
+        if ($userId === null) {
+            return null;
+        }
+
+        $transaction = DB::transaction(function () use ($subject, $reason, $by, $fallback, $userId): ?PointTransaction {
+            $locked = self::lock(User::findOrFail($userId));
+            $original = self::originalFor($subject, $reason);
 
             if ($original !== null) {
-                $locked = self::lock($original->user);
-
                 if (PointTransaction::where('reverses_id', $original->id)->exists()) {
                     return null;
                 }
@@ -102,18 +108,9 @@ class Points
                     'reverses_id' => $original->id,
                     'by_id' => $by?->id,
                 ]);
-                self::sync($original->user, $locked);
 
                 return $transaction;
             }
-
-            $authorId = $subject->getAttribute('author_id') ?? $subject->getAttribute('user_id');
-
-            if ($fallback === null || $fallback <= 0 || $authorId === null) {
-                return null;
-            }
-
-            $locked = self::lock(User::findOrFail($authorId));
 
             $marked = PointTransaction::query()
                 ->where('subject_type', $subject->getMorphClass())
@@ -122,11 +119,11 @@ class Points
                 ->whereNull('reverses_id')
                 ->exists();
 
-            if ($marked) {
+            if ($fallback === null || $fallback <= 0 || $marked) {
                 return null;
             }
 
-            $transaction = self::book($locked, [
+            return self::book($locked, [
                 'reason' => PointReason::Reversal,
                 'amount' => -$fallback,
                 'base_amount' => -$fallback,
@@ -134,8 +131,6 @@ class Points
                 'subject_id' => $subject->getKey(),
                 'by_id' => $by?->id,
             ]);
-
-            return $transaction;
         });
 
         if ($transaction !== null) {
@@ -151,6 +146,10 @@ class Points
      */
     public static function adjust(User $user, int $amount, PointReason $reason, ?User $by, string $note, bool $statistics = false): PointTransaction
     {
+        if ($amount === 0) {
+            throw new InvalidArgumentException('A point adjustment needs a non-zero amount.');
+        }
+
         $transaction = DB::transaction(function () use ($user, $amount, $reason, $by, $note, $statistics): PointTransaction {
             $locked = self::lock($user);
 
@@ -174,6 +173,17 @@ class Points
         self::notify($user, $transaction);
 
         return $transaction;
+    }
+
+    private static function originalFor(Model $subject, PointReason $reason): ?PointTransaction
+    {
+        return PointTransaction::query()
+            ->where('subject_type', $subject->getMorphClass())
+            ->where('subject_id', $subject->getKey())
+            ->where('reason', $reason->value)
+            ->whereNull('reverses_id')
+            ->orderBy('id')
+            ->first();
     }
 
     private static function lock(User $user): User
