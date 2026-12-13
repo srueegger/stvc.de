@@ -11,15 +11,18 @@ use App\Forum\Moderation\MergeThreads;
 use App\Forum\Moderation\MoveThread;
 use App\Forum\Moderation\PinThread;
 use App\Forum\Moderation\RenameThread;
+use App\Forum\Moderation\WarnMember;
 use App\Models\Forum;
 use App\Models\ForumPost;
 use App\Models\ForumThread;
+use App\Models\MemberWarning;
 use App\Models\User;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Concerns\InteractsWithSchemas;
 use Filament\Schemas\Contracts\HasSchemas;
@@ -243,6 +246,37 @@ class ThreadModeration extends Component implements HasActions, HasSchemas
             });
     }
 
+    public function warnAuthorAction(): Action
+    {
+        return $this->postAction('warnAuthor', 'Verwarnen')
+            ->visible(fn (): bool => $this->post !== null && $this->warnable($this->post))
+            ->modalHeading('Mitglied verwarnen')
+            ->modalDescription(fn (): string => 'Die Verwarnung sieht nur '.$this->currentPost()->authorLabel().' im eigenen Konto, dazu die Admins.')
+            ->modalSubmitActionLabel('Verwarnen')
+            ->schema([
+                Select::make('level')
+                    ->label('Stufe')
+                    ->native()
+                    ->placeholder('Stufe wählen')
+                    ->required()
+                    ->options(array_combine(
+                        range(MemberWarning::MIN_LEVEL, MemberWarning::MAX_LEVEL),
+                        array_map(fn (int $level): string => "Stufe {$level}", range(MemberWarning::MIN_LEVEL, MemberWarning::MAX_LEVEL)),
+                    )),
+                Textarea::make('reason')
+                    ->label('Grund')
+                    ->required()
+                    ->maxLength(255)
+                    ->rows(3),
+            ])
+            ->action(fn (array $data) => $this->finish(
+                fn (User $user) => app(WarnMember::class)->handle($user, $this->currentPost(), $data['level'] ?? null, $data['reason'] ?? null),
+                $this->currentPost()->url(),
+                ['level' => 'level', 'reason' => 'reason', 'post' => 'reason'],
+                status: 'Die Verwarnung ist gespeichert.',
+            ));
+    }
+
     public function render(): View
     {
         return view('livewire.forum.thread-moderation');
@@ -262,6 +296,14 @@ class ThreadModeration extends Component implements HasActions, HasSchemas
         return Action::make($name)
             ->label($label)
             ->visible(fn (): bool => $this->post !== null);
+    }
+
+    /** Authors with an account (not anonymized), not the moderator. */
+    private function warnable(ForumPost $post): bool
+    {
+        $author = $post->author;
+
+        return $author !== null && ! $author->isAnonymized() && $author->id !== Auth::id();
     }
 
     private function currentPost(): ForumPost

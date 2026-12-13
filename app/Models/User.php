@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -201,6 +202,16 @@ class User extends Authenticatable implements FilamentUser, HasMedia, LegacyMapp
     public function awards(): BelongsToMany
     {
         return $this->belongsToMany(Award::class)->withPivot('position')->withTimestamps()->orderByPivot('position')->orderBy('awards.id');
+    }
+
+    /**
+     * Warnings of this member (newest first). Only the member and admins see them.
+     *
+     * @return HasMany<MemberWarning, $this>
+     */
+    public function warnings(): HasMany
+    {
+        return $this->hasMany(MemberWarning::class)->latest('issued_at')->latest('id');
     }
 
     public function registerMediaCollections(): void

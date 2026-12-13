@@ -80,13 +80,15 @@ return [
 
         // Unternavigation des Community-Bereichs (x-layouts.community). "auth" => true: nur fuer
         // Angemeldete; "{profile}" wird zur Profil-Adresse des Angemeldeten; "route" statt "url"
-        // nennt eine benannte Route (die Config wird vor den Routen geladen). Die
-        // Nachrichten kommen mit 2d als weiterer Eintrag hinzu.
+        // nennt eine benannte Route (die Config wird vor den Routen geladen). "moderation" => true:
+        // nur fuer Mitglieder, die mindestens ein Forum moderieren, mit der Zahl offener Meldungen
+        // (je Anfrage gelesen, nie gecacht). Die Nachrichten kommen mit 2d als weiterer Eintrag hinzu.
         'nav' => [
             ['label' => 'Forum', 'route' => 'forum.index', 'auth' => false],
             ['label' => 'Mitglieder', 'url' => '/mitglieder', 'auth' => false],
             ['label' => 'Mein Profil', 'url' => '{profile}', 'auth' => true],
             ['label' => 'Konto', 'route' => 'account.show', 'auth' => true],
+            ['label' => 'Moderation', 'route' => 'forum.moderation.reports', 'auth' => true, 'moderation' => true],
         ],
     ],
 

@@ -506,6 +506,19 @@ CREATE TABLE IF NOT EXISTS `legacy_stvc_users_geloescht` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Verwarnungen der alten Community (Spalten wie im Original, DATEN/legacy/mysql/stvc.sql).
+CREATE TABLE IF NOT EXISTS `legacy_stvc_users_delikte` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `nickname` varchar(20) DEFAULT NULL,
+  `stufe` smallint(6) NOT NULL DEFAULT 0,
+  `begruendung` varchar(255) DEFAULT NULL,
+  `gueltig` char(1) DEFAULT NULL,
+  `zeit` int(11) NOT NULL DEFAULT 0,
+  `moderator` varchar(20) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `nickname` (`nickname`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Alte Forum-Datenbank stvcforum (Verbindung legacy_forum). In Tests liegen die Tabellen
 -- mit dem Praefix legacy_stvcforum_ in der Test-Datenbank. Spalten wie im Original
 -- (DATEN/legacy/mysql/stvcforum.sql), Engine und Zeichensatz wie die uebrigen Fixtures.

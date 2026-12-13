@@ -21,6 +21,7 @@ use App\Import\Importers\RedirectImporter;
 use App\Import\Importers\ReviewImporter;
 use App\Import\Importers\SeriesImporter;
 use App\Import\Importers\ViewershipImporter;
+use App\Import\Importers\WarningImporter;
 
 /**
  * Fixed import order; only keys whose importer class exists are mapped.
@@ -30,7 +31,7 @@ class ImporterRegistry
 {
     /** @var list<string> */
     public const ORDER = [
-        'members', 'awards', 'forum_structure', 'forum_threads', 'forum_posts', 'forum_subscriptions',
+        'members', 'awards', 'forum_structure', 'forum_threads', 'forum_posts', 'forum_subscriptions', 'warnings',
         'authors', 'series', 'episodes', 'viewerships', 'characters', 'articles',
         'reviews', 'archive', 'files', 'media', 'comments', 'redirects',
     ];
@@ -43,6 +44,7 @@ class ImporterRegistry
         'forum_threads' => ForumThreadImporter::class,
         'forum_posts' => ForumPostImporter::class,
         'forum_subscriptions' => ForumSubscriptionImporter::class,
+        'warnings' => WarningImporter::class,
         'authors' => AuthorImporter::class,
         'series' => SeriesImporter::class,
         'episodes' => EpisodeImporter::class,

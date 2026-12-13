@@ -7,8 +7,8 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
- * Reading, quoting, editing and deleting own posts, and moderation; reading follows
- * the rules of ForumPost::scopeVisibleTo. Reporting follows in task 9.
+ * Reading, quoting, reporting, editing and deleting own posts, and moderation; reading follows
+ * the rules of ForumPost::scopeVisibleTo.
  */
 class ForumPostPolicy
 {
@@ -27,6 +27,15 @@ class ForumPostPolicy
     public function quote(User $user, ForumPost $post): bool
     {
         return ! $post->is_hidden && $this->view($user, $post) && $user->can('reply', $post->thread);
+    }
+
+    /** Verified members report a visible post of someone else (not hidden: already moderated). */
+    public function report(User $user, ForumPost $post): bool
+    {
+        return $user->isVerifiedMember()
+            && $post->author_id !== $user->id
+            && ! $post->is_hidden
+            && $this->view($user, $post);
     }
 
     /** The author edits the own posts at any time, as long as the member still sees them. */

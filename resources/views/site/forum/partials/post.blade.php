@@ -1,6 +1,7 @@
 {{-- Ein Beitrag der Themenseite ($post mit author.media und thread.forum geladen). Der Inhalt ist mit ForumHtml gefiltertes HTML.
      $canReply/$replyUrl: Zitieren führt zum Antwortformular; $deletable: nur der letzte Beitrag der letzten Seite kommt fürs Löschen in Frage.
-     $moderates: Menü „Moderation“ und Auswahl zum Zusammenfügen; $firstPostId: der erste Beitrag des Themas. --}}
+     $moderates: Menü „Moderation“ und Auswahl zum Zusammenfügen; $firstPostId: der erste Beitrag des Themas.
+     $reportedPostIds: Beiträge, die der Betrachter schon gemeldet hat. --}}
 <li id="beitrag-{{ $post->id }}" @class(['forum-post', 'forum-post-hidden' => $post->is_hidden]) data-test="post">
     <article class="flex flex-col gap-4">
         <header class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -28,8 +29,10 @@
             $canQuote = $canReply && ! $post->is_hidden;
             $canEdit = auth()->user()?->can('update', $post) ?? false;
             $canDelete = $deletable && $canEdit && auth()->user()->can('delete', $post);
+            $canReport = auth()->user()?->can('report', $post) ?? false;
+            $reported = $canReport && in_array($post->id, $reportedPostIds, true);
         @endphp
-        @if ($canQuote || $canEdit || $moderates)
+        @if ($canQuote || $canEdit || $canReport || $moderates)
             <footer class="flex flex-wrap items-center gap-2">
                 @if ($canQuote)
                     <a href="{{ $replyUrl }}{{ str_contains($replyUrl, '?') ? '&' : '?' }}zitat={{ $post->id }}#antworten" class="button-ghost" data-test="post-quote">Zitieren</a>
@@ -43,6 +46,11 @@
                         @method('DELETE')
                         <button type="submit" class="button-ghost" data-test="post-delete">Löschen</button>
                     </form>
+                @endif
+                @if ($reported)
+                    <span class="text-sm text-muted" data-test="post-reported">Gemeldet</span>
+                @elseif ($canReport)
+                    <livewire:forum.report-post :post="$post" :key="'report-post-'.$post->id" />
                 @endif
                 @if ($moderates)
                     <livewire:forum.thread-moderation :thread="$post->thread" :post="$post" :first="$post->id === $firstPostId" :key="'moderation-post-'.$post->id" />

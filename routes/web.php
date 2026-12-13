@@ -37,6 +37,7 @@ use App\Livewire\Auth\RequestReset;
 use App\Livewire\Auth\ResetPassword;
 use App\Livewire\Forum\EditPost;
 use App\Livewire\Forum\NewThread;
+use App\Livewire\Forum\ReportQueue;
 use App\Models\Page;
 use Illuminate\Support\Facades\Route;
 
@@ -141,6 +142,8 @@ Route::middleware('member')->prefix('forum')->group(function () {
     Route::delete('/beitrag/{post}', DeletePostController::class)
         ->where('post', '[0-9]+')
         ->name('forum.posts.destroy');
+    // Meldeliste: nur wer mindestens ein Forum moderiert (sonst 403, prueft die Komponente).
+    Route::get('/moderation/meldungen', ReportQueue::class)->name('forum.moderation.reports');
     Route::get('/{forum:slug}/neues-thema', NewThread::class)
         ->where('forum', '[a-z0-9-]+')
         ->name('forum.threads.create');

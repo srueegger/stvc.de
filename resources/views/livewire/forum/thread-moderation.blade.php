@@ -31,6 +31,7 @@
                 $this->hidePostAction,
                 $this->unhidePostAction,
                 $this->deletePostAction,
+                $this->warnAuthorAction,
             ]"
             label="Moderation"
             icon="heroicon-m-shield-check"

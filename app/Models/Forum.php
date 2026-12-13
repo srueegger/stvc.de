@@ -89,6 +89,27 @@ class Forum extends Model
         };
     }
 
+    /**
+     * Forums the member moderates and sees: all visible ones for admins and global moderators,
+     * otherwise the assigned ones (verified members only); same rule as isModeratedBy().
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeModeratedBy(Builder $query, User $user): void
+    {
+        if (! $user->isVerifiedMember()) {
+            $query->whereRaw('1 = 0');
+
+            return;
+        }
+
+        $query->visibleTo($user);
+
+        if (! $user->isForumAdmin() && ! $user->isGlobalForumModerator()) {
+            $query->whereHas('moderators', fn (Builder $m) => $m->whereKey($user->id));
+        }
+    }
+
     /** Admins, global moderators and the moderators assigned to this forum (verified members only). */
     public function isModeratedBy(?User $user): bool
     {

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Site\Forum;
 use App\Forum\ForumAccess;
 use App\Forum\ThreadReads;
 use App\Models\ForumPost;
+use App\Models\ForumReport;
 use App\Models\ForumSubscription;
 use App\Models\ForumThread;
 use App\Models\User;
@@ -80,11 +81,17 @@ class ThreadController
 
         $canReply = $viewer !== null && $viewer->can('reply', $thread);
 
+        // Posts of this page the member reported already: "Gemeldet" instead of the form.
+        $reported = $viewer?->isVerifiedMember()
+            ? ForumReport::query()->where('reporter_id', $viewer->id)->whereIn('post_id', $posts->getCollection()->modelKeys())->pluck('post_id')->map(fn ($id): int => (int) $id)->all()
+            : [];
+
         return view('site.forum.thread', [
             'thread' => $thread,
             'forum' => $forum,
             'posts' => $posts,
             'canReply' => $canReply,
+            'reportedPostIds' => $reported,
             // Moderation menus (and the Filament assets) only for moderators of the forum.
             'moderates' => $moderator,
             'firstPostId' => $moderator ? $thread->firstPost()?->id : null,
