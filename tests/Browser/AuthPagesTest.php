@@ -55,17 +55,44 @@ it('logs in with the form', function () {
     expect(User::where('name', 'Testmitglied')->first()->last_login_at)->not->toBeNull();
 });
 
-it('keeps what is typed right after the navigation until the scripts have started', function () {
+it('keeps what is typed and ticked before Livewire has started', function () {
     User::factory()->create(['name' => 'Testmitglied']);
+    $page = visit('/');
+    delayLivewireScript();
 
-    visit('/')
-        ->click('Anmelden')
+    $page->click('Anmelden')
         ->assertPathIs('/anmelden')
         ->type('#login-identifier', 'Testmitglied')
         ->type('#login-password', 'password')
+        ->click('input[type="checkbox"]')
+        ->assertScript('window.Livewire === undefined')
+        ->script("window.__started = false; document.addEventListener('livewire:initialized', () => { window.__started = true; })");
+
+    $page->script('new Promise((resolve) => { const t = setInterval(() => { if (window.__started) { clearInterval(t); resolve(); } }, 20); })');
+
+    $page->assertValue('#login-identifier', 'Testmitglied')
+        ->assertValue('#login-password', 'password')
+        ->assertChecked('input[type="checkbox"]')
         ->click('@login-submit')
         ->waitForText('Noch keine Artikel')
         ->assertPathIs('/')
+        ->assertNoJavaScriptErrors();
+
+    expect(User::where('name', 'Testmitglied')->first()->last_login_at)->not->toBeNull();
+});
+
+it('never restores the registration honeypot', function () {
+    $page = visit('/');
+    delayLivewireScript();
+
+    $page->click('Registrieren')
+        ->assertPathIs('/registrieren')
+        ->assertScript('window.Livewire === undefined')
+        ->script("const h = document.querySelector('#register-website'); h.value = 'spam'; h.dispatchEvent(new Event('input', { bubbles: true })); window.__started = false; document.addEventListener('livewire:initialized', () => { window.__started = true; })");
+
+    $page->script('new Promise((resolve) => { const t = setInterval(() => { if (window.__started) { clearInterval(t); resolve(); } }, 20); })');
+
+    $page->assertValue('#register-website', '')
         ->assertNoJavaScriptErrors();
 });
 

@@ -44,6 +44,27 @@ it('saves the profile with the form and shows errors accessibly', function () {
     expect(User::where('name', 'Captain Test')->first()->profile->location)->toBe('Testhausen');
 });
 
+it('keeps the stored select values on load and after saving', function () {
+    $profile = User::where('name', 'Captain Test')->first()->profile;
+    $profile->update(['birthday_display' => 'full', 'birthday_visibility' => 'public', 'location_visibility' => 'members']);
+
+    $page = visit('/konto/profil')
+        ->assertValue('#profile-birthday_display', 'full')
+        ->assertValue('#profile-birthday_visibility', 'public')
+        ->assertValue('#profile-location_visibility', 'members');
+
+    $page->type('#profile-location', 'Testhausen')
+        ->click('@profile-submit')
+        ->waitForText('Dein Profil ist gespeichert.')
+        ->assertValue('#profile-birthday_display', 'full')
+        ->assertNoJavaScriptErrors();
+
+    $profile->refresh();
+    expect($profile->birthday_display->value)->toBe('full')
+        ->and($profile->birthday_visibility->value)->toBe('public')
+        ->and($profile->location_visibility->value)->toBe('members');
+});
+
 it('deletes the account with nickname and password', function () {
     visit('/konto/einstellungen')
         ->type('#settings-delete-nickname', 'Captain')

@@ -22,6 +22,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     {{-- Vor den Stylesheets: gespeichertes Farbschema setzen, damit nichts aufblitzt. --}}
     <script>(function(){var d=document.documentElement;d.classList.add('js');try{var t=localStorage.getItem('stvc-theme');if(t==='light'||t==='dark'){d.setAttribute('data-theme',t);}}catch(e){}})();</script>
+    {{-- Merkt Felder, die Nutzer vor dem Start von Livewire ändern (siehe resources/js/keep-typed-input.js); das Modul läuft zu spät für diese Zeit. --}}
+    <script>window.stvcTouched=new Set();['input','change'].forEach(function(n){document.addEventListener(n,function(e){window.stvcTouched.add(e.target);},true);});</script>
     <title>{{ $meta->fullTitle() }}</title>
     @if (filled($meta->description))
         <meta name="description" content="{{ $meta->description }}">

@@ -1,3 +1,5 @@
+import './keep-typed-input.js';
+
 // Theme-Umschalter und Menü-Button (ohne Framework). Das Inline-Skript im <head>
 // setzt data-theme aus localStorage['stvc-theme'] und die Klasse "js" schon vorher.
 
@@ -61,6 +63,3 @@ function initMenuButton(button) {
 
 document.querySelectorAll('[data-theme-toggle]').forEach(initThemeToggle);
 document.querySelectorAll('[data-menu-button]').forEach(initMenuButton);
-
-
-import './keep-typed-input.js';
