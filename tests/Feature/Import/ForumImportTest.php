@@ -1,5 +1,6 @@
 <?php
 
+use App\Forum\Actions\AnonymizeOwnPosts;
 use App\Forum\ForumAccess;
 use App\Forum\Legacy\LegacyPostConverter;
 use App\Import\Importers\ForumPostImporter;
@@ -400,6 +401,34 @@ it('puts a new legacy post of a merged thread into the target thread', function 
     forumImportRun();
 
     expect(ForumPost::query()->find(1031)->thread_id)->toBe(100);
+});
+
+it('hides the author of legacy posts and threads that arrive after the member anonymized the own posts', function () {
+    $kirk = forumImportMember('kirk');
+    forumImportBasics();
+    forumImportThread(101, 10, ['autor' => 'raw:spock']);
+    forumImportPost(1010, 101, 'Von Spock', ['autor' => 'raw:spock']);
+    forumImportRun();
+
+    app(AnonymizeOwnPosts::class)->handle($kirk);
+
+    // Later run: a new thread and new posts of kirk, a new post of somebody else.
+    forumImportThread(104, 10);
+    forumImportPost(1040, 104, 'Neues Thema von kirk');
+    forumImportPost(1002, 100, 'Neue Antwort von kirk');
+    forumImportPost(1011, 101, 'Neue Antwort von spock', ['autor' => 'raw:spock']);
+    DB::connection('legacy_forum')->table('beitraege')->where('id', 1000)->update(['beitrag' => 'Geaendert']);
+
+    forumImportRun();
+
+    expect(ForumThread::query()->find(104)->author_hidden)->toBeTrue()
+        ->and(ForumThread::query()->find(100)->author_hidden)->toBeTrue()
+        ->and(ForumThread::query()->find(101)->author_hidden)->toBeFalse()
+        ->and(ForumPost::query()->find(1040)->author_hidden)->toBeTrue()
+        ->and(ForumPost::query()->find(1002)->author_hidden)->toBeTrue()
+        ->and(ForumPost::query()->find(1000)->author_hidden)->toBeTrue()
+        ->and(ForumPost::query()->find(1011)->author_hidden)->toBeFalse()
+        ->and(ForumPost::query()->find(1010)->author_hidden)->toBeFalse();
 });
 
 it('imports deduplicated subscriptions once per member', function () {

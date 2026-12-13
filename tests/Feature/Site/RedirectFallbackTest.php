@@ -142,8 +142,8 @@ it('maps the known legacy folders to overview pages', function () {
 it('keeps endless legacy links of the old site on a page (review F5)', function (string $path, string $target) {
     $this->get($path)->assertStatus(302)->assertHeader('Location', url($target));
 })->with([
-    ['/community/forum/', '/'],
-    ['/Community/Forum', '/'],
+    ['/community/forum/', '/forum'],
+    ['/Community/Forum', '/forum'],
     ['/community/banner/xyz', '/'],
     ['/downloads/desktoptools/', '/'],
     ['/blogs/', '/'],

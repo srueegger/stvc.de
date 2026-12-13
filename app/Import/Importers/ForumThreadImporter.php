@@ -7,6 +7,7 @@ use App\Import\ImportReport;
 use App\Import\Legacy\LegacyNickname;
 use App\Models\Forum;
 use App\Models\ForumPost;
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -16,7 +17,8 @@ use Throwable;
  *
  * Threads without posts and threads of unknown forums are skipped. legacy_hash covers the
  * source columns and the resolved author; a thread with the same hash, locally_modified_at
- * or soft-deleted stays unchanged. Counters, merges and anonymization are never written.
+ * or soft-deleted stays unchanged. Counters and merges are never written; threads of members
+ * who anonymized their own posts (users.forum_posts_anonymized_at) get author_hidden.
  */
 class ForumThreadImporter extends Importer
 {
@@ -24,7 +26,7 @@ class ForumThreadImporter extends Importer
 
     /** Columns an import may overwrite on an existing thread. */
     private const UPDATE_COLUMNS = [
-        'forum_id', 'title', 'description', 'author_id', 'author_name', 'is_closed', 'is_pinned',
+        'forum_id', 'title', 'description', 'author_id', 'author_name', 'author_hidden', 'is_closed', 'is_pinned',
         'points_per_post', 'views', 'created_at', 'updated_at', 'is_legacy', 'legacy_hash',
     ];
 
@@ -69,9 +71,23 @@ class ForumThreadImporter extends Importer
         return $user === null ? [null, $name] : [(int) $user->getKey(), null];
     }
 
+    /**
+     * Ids of the members who anonymized their own forum posts (AnonymizeOwnPosts).
+     *
+     * @return array<int, true>
+     */
+    public static function hiddenAuthors(): array
+    {
+        return array_fill_keys(
+            User::query()->whereNotNull('forum_posts_anonymized_at')->pluck('id')->map(fn ($id): int => (int) $id)->all(),
+            true,
+        );
+    }
+
     public function run(ImportReport $report): void
     {
         $type = $this->key();
+        $hidden = self::hiddenAuthors();
         $legacy = ForumStructureImporter::connection();
 
         $withPosts = array_flip($legacy->table('beitraege')->distinct()->pluck('thema_id')->map(fn ($id) => (int) $id)->all());
@@ -127,7 +143,7 @@ class ForumThreadImporter extends Importer
                 continue;
             }
 
-            $batch[] = ['new' => $current === null, 'row' => $this->values($row, $hash, $authorId, $authorName)];
+            $batch[] = ['new' => $current === null, 'row' => $this->values($row, $hash, $authorId, $authorName, $authorId !== null && isset($hidden[$authorId]))];
 
             if (count($batch) >= self::BATCH) {
                 $this->write($report, $batch);
@@ -142,7 +158,7 @@ class ForumThreadImporter extends Importer
     /**
      * @return array<string, mixed>
      */
-    private function values(object $row, string $hash, ?int $authorId, ?string $authorName): array
+    private function values(object $row, string $hash, ?int $authorId, ?string $authorName, bool $authorHidden): array
     {
         $id = (int) $row->id;
         $title = LegacyForumText::decode($row->titel);
@@ -157,6 +173,7 @@ class ForumThreadImporter extends Importer
             'description' => $description === '' || $description === '-' ? null : $description,
             'author_id' => $authorId,
             'author_name' => $authorName,
+            'author_hidden' => $authorHidden,
             'is_closed' => (int) $row->aktiv === 0,
             'is_pinned' => (int) $row->wichtig === 1,
             'points_per_post' => $points === -1 ? null : max(0, $points),

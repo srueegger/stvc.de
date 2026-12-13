@@ -50,8 +50,10 @@ return [
             // Archiv
             'dossiers' => '/archiv',
             'technikcenter' => '/archiv',
-            // Community-Bereiche (Forum, Profile, Chat, Bruecke, Banner, Blogs, Padds): vorerst
-            // Startseite, bis Phase 2 sie ersetzt bzw. 1d sie auf die archivierte Alt-Seite leitet.
+            // Community-Bereiche (Chat, Bruecke, Banner, Blogs, Padds): vorerst Startseite, bis
+            // Phase 2 sie ersetzt bzw. 1d sie auf die archivierte Alt-Seite leitet. Alte Profile
+            // (RedirectResolver::legacyProfile) und alles unter /community/forum/ (LegacyForumUrl,
+            // Rest auf /forum) leitet der RedirectResolver vorher selbst weiter.
             'community' => '/',
             'blogs' => '/',
             'chat_insider' => '/',

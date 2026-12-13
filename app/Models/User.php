@@ -267,6 +267,7 @@ class User extends Authenticatable implements FilamentUser, HasMedia, LegacyMapp
             'forum_notifications' => 'boolean',
             'forum_marked_read_at' => 'datetime',
             'forum_legacy_subscriptions_imported_at' => 'datetime',
+            'forum_posts_anonymized_at' => 'datetime',
         ];
     }
 }

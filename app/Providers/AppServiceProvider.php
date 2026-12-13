@@ -3,7 +3,9 @@
 namespace App\Providers;
 
 use App\Forum\Events\ForumPostCreated;
+use App\Forum\Listeners\HandleMemberAnonymized;
 use App\Forum\Listeners\NotifySubscribers;
+use App\Members\Events\MemberAnonymized;
 use App\Observers\ContentCacheObserver;
 use App\Routing\ContentResolver;
 use Illuminate\Auth\EloquentUserProvider;
@@ -43,6 +45,9 @@ class AppServiceProvider extends ServiceProvider
 
         // Forum: Abonnenten per Mail benachrichtigen (gebuendelt, Task 10).
         Event::listen(ForumPostCreated::class, NotifySubscribers::class);
+        // Forum: Abos, Lesemarkierungen, offene Meldungen und Moderatorzuordnungen eines
+        // geloeschten Kontos entfernen (in der Transaktion von AnonymizeMember, Task 12).
+        Event::listen(MemberAnonymized::class, HandleMemberAnonymized::class);
 
         // Seiten-Cache: jede Aenderung an oeffentlichen Inhalten (und deren Medien) erhoeht die Inhaltsversion.
         foreach ([...ContentCacheObserver::MODELS, Media::class] as $model) {

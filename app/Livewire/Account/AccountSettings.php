@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Account;
 
+use App\Forum\Actions\AnonymizeOwnPosts;
 use App\Http\Controllers\Account\AccountController;
 use App\Livewire\Auth\Login;
 use App\Members\AnonymizeMember;
@@ -20,8 +21,9 @@ use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 
 /**
- * Forum mails, email, password and deleting the account. Every action except the mail
- * switch needs the current password; wrong passwords count per account against a common limit.
+ * Forum mails, email, password, anonymizing the own forum posts and deleting the account.
+ * Every action except the mail switch needs the current password; wrong passwords count per
+ * account against a common limit.
  */
 class AccountSettings extends Component
 {
@@ -36,6 +38,8 @@ class AccountSettings extends Component
     public const FORUM_NOTIFICATIONS_ON_MESSAGE = 'Du bekommst wieder E-Mails zu neuen Antworten in abonnierten Themen.';
 
     public const FORUM_NOTIFICATIONS_OFF_MESSAGE = 'Du bekommst keine E-Mails mehr zu neuen Antworten in abonnierten Themen.';
+
+    public const POSTS_ANONYMIZED_MESSAGE = 'Deine bisherigen Forenbeiträge und Themen zeigen jetzt „Anonymes Mitglied“. Neue Beiträge erscheinen wieder unter deinem Nickname.';
 
     public const DELETED_MESSAGE = 'Dein Konto ist gelöscht. Danke, dass du dabei warst.';
 
@@ -54,6 +58,8 @@ class AccountSettings extends Component
     public string $password = '';
 
     public string $password_confirmation = '';
+
+    public string $anonymize_password = '';
 
     public string $delete_nickname = '';
 
@@ -161,6 +167,30 @@ class AccountSettings extends Component
         $this->notice = self::PASSWORD_CHANGED_MESSAGE;
     }
 
+    /** Only verified members: the author block of the own posts shows "Anonymes Mitglied". */
+    public function anonymizeForumPosts(AnonymizeOwnPosts $anonymize): void
+    {
+        $this->notice = null;
+        $user = $this->user();
+
+        abort_unless($user->isVerifiedMember(), 403);
+
+        $this->validate(
+            ['anonymize_password' => ['required', 'string', 'max:255']],
+            [
+                'anonymize_password.required' => 'Bitte gib dein Passwort ein.',
+                'anonymize_password.max' => self::WRONG_PASSWORD,
+            ],
+        );
+
+        $this->checkPassword('anonymize_password', $this->anonymize_password);
+
+        $anonymize->handle($user);
+
+        $this->reset('anonymize_password');
+        $this->notice = self::POSTS_ANONYMIZED_MESSAGE;
+    }
+
     public function deleteAccount(AnonymizeMember $anonymize): void
     {
         $this->notice = null;
@@ -200,7 +230,7 @@ class AccountSettings extends Component
     }
 
     /**
-     * Wrong current passwords count per account (all three forms together).
+     * Wrong current passwords count per account (all password forms together).
      */
     private function checkPassword(string $field, string $password): void
     {
@@ -239,7 +269,7 @@ class AccountSettings extends Component
         ])->layout('components.layouts.community', [
             'meta' => new PageMeta(
                 title: 'Kontoeinstellungen',
-                description: 'Benachrichtigungen, E-Mail-Adresse, Passwort und Konto löschen.',
+                description: 'Benachrichtigungen, E-Mail-Adresse, Passwort, Forenbeiträge anonymisieren und Konto löschen.',
                 index: false,
             ),
         ]);

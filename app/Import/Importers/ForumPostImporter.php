@@ -21,7 +21,8 @@ use Throwable;
  * Only new and changed posts (legacy_hash over the source columns, the resolved author, the
  * target thread and LegacyPostConverter::VERSION) are converted and written; posts with locally_modified_at or soft-deleted stay as they are.
  * Posts of a missing thread are skipped and counted; posts of a merged thread go to its final
- * target. The body is LegacyPostConverter::toHtml() (already ForumHtml::clean()ed: upsert()
+ * target. Posts of members who anonymized their own posts (users.forum_posts_anonymized_at)
+ * arrive with author_hidden. The body is LegacyPostConverter::toHtml() (already ForumHtml::clean()ed: upsert()
  * bypasses the ForumHtmlCast).
  */
 class ForumPostImporter extends Importer
@@ -30,7 +31,7 @@ class ForumPostImporter extends Importer
 
     /** Columns an import may overwrite on an existing post. */
     private const UPDATE_COLUMNS = [
-        'thread_id', 'author_id', 'author_name', 'subject', 'body', 'edited_at',
+        'thread_id', 'author_id', 'author_name', 'author_hidden', 'subject', 'body', 'edited_at',
         'created_at', 'updated_at', 'is_legacy', 'legacy_hash',
     ];
 
@@ -59,7 +60,7 @@ class ForumPostImporter extends Importer
     {
         $targets = $this->threadTargets();
         $after2019 = CarbonImmutable::create(2020, 1, 1, 0, 0, 0, config('app.timezone'))->getTimestamp();
-        $state = ['unresolved' => [], 'orphans' => 0, 'after2019' => 0];
+        $state = ['unresolved' => [], 'orphans' => 0, 'after2019' => 0, 'hidden' => ForumThreadImporter::hiddenAuthors()];
 
         ForumStructureImporter::connection()->table('beitraege')
             ->select(['id', 'thema_id', 'autor', 'betreff', 'beitrag', 'zeit', 'editieren'])
@@ -93,7 +94,7 @@ class ForumPostImporter extends Importer
     /**
      * @param  Collection<int, stdClass>  $rows
      * @param  array<int, int>  $targets
-     * @param  array{unresolved: array<string, int>, orphans: int, after2019: int}  $state
+     * @param  array{unresolved: array<string, int>, orphans: int, after2019: int, hidden: array<int, true>}  $state
      */
     private function importChunk(ImportReport $report, Collection $rows, array $targets, int $after2019, array &$state): void
     {
@@ -166,6 +167,7 @@ class ForumPostImporter extends Importer
                 'thread_id' => $threadId,
                 'author_id' => $authorId,
                 'author_name' => $authorName,
+                'author_hidden' => $authorId !== null && isset($state['hidden'][$authorId]),
                 'subject' => $subject === '' ? null : mb_substr($subject, 0, 255),
                 'body' => $body,
                 'edited_at' => ForumThreadImporter::time($row->editieren),
