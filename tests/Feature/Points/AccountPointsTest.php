@@ -78,3 +78,16 @@ it('paginates the bookings by 30', function () {
 it('redirects guests to the login', function () {
     $this->get(route('account.points'))->assertRedirect(route('login'));
 });
+
+it('answers 404 for a page beyond the last one', function () {
+    $me = pointsMember();
+
+    $this->actingAs($me)->get(route('account.points', ['page' => 4]))->assertNotFound();
+});
+
+it('offers Meine Punkte in the user menu', function () {
+    $this->actingAs(pointsMember())->get(route('home'))
+        ->assertOk()
+        ->assertSee('data-test="user-menu-points"', false)
+        ->assertSee('Meine Punkte');
+});

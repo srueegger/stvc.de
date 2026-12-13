@@ -89,3 +89,44 @@ it('runs with a constant number of queries for 50 rows', function () {
     PointStatistic::factory()->count(3)->create(['week_points' => 5]);
     assertQueryCountStable('/mitglieder/rangliste?zeitraum=woche', fn () => PointStatistic::factory()->count(20)->create(['week_points' => 5]));
 });
+
+it('falls back to the total list for an unknown period', function () {
+    User::factory()->create(['name' => 'Gesamtsieger', 'character_points' => 42]);
+    $stat = PointStatistic::factory()->create(['week_points' => 9]);
+    $stat->user->update(['name' => 'Nur Woche']);
+
+    $this->get(route('members.leaderboard', ['zeitraum' => 'unsinn']))
+        ->assertOk()
+        ->assertSee('Gesamtsieger')
+        ->assertDontSee('Nur Woche')
+        ->assertSeeInOrder(['aria-current="page"', 'Gesamt'], false);
+});
+
+it('answers 404 for a page beyond the last one', function () {
+    User::factory()->create(['character_points' => 5]);
+
+    $this->get(route('members.leaderboard', ['page' => 3]))->assertNotFound();
+});
+
+it('shows Rangliste after Mitglieder in the community navigation', function () {
+    $this->get(route('members.index'))
+        ->assertOk()
+        ->assertSeeInOrder(['data-test="community-nav"', '>Mitglieder<', '>Rangliste<'], false);
+});
+
+it('shows the standing in the profile of a claimed member and only the rank for unclaimed ones', function () {
+    User::factory()->create(['name' => 'Aktiv', 'rank' => 'Commander', 'character_points' => 8123, 'points' => 4567]);
+    User::factory()->legacyUnclaimed()->create(['name' => 'Altkonto', 'legacy_rank' => 'Captain', 'rank' => 'Captain', 'character_points' => 9999, 'points' => 8888]);
+
+    $this->get('/mitglieder/Aktiv')->assertOk()
+        ->assertSee('Commander')
+        ->assertSee('Charakterpunkte')
+        ->assertSee('8.123')
+        ->assertSee('4.567');
+
+    $this->get('/mitglieder/Altkonto')->assertOk()
+        ->assertSee('Captain')
+        ->assertDontSee('Charakterpunkte')
+        ->assertDontSee('9.999')
+        ->assertDontSee('8.888');
+});
