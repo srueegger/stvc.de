@@ -12,7 +12,7 @@ class ForumCategory extends Model
     /** @use HasFactory<ForumCategoryFactory> */
     use HasFactory;
 
-    protected $fillable = ['name', 'description', 'position', 'is_legacy'];
+    protected $fillable = ['name', 'description', 'position', 'locally_modified_at', 'is_legacy'];
 
     protected $attributes = [
         'position' => 0,
@@ -23,6 +23,7 @@ class ForumCategory extends Model
     {
         return [
             'position' => 'integer',
+            'locally_modified_at' => 'datetime',
             'is_legacy' => 'boolean',
         ];
     }

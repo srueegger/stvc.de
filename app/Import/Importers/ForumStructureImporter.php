@@ -16,6 +16,7 @@ use Throwable;
 /**
  * stvcforum.kategorien → ForumCategory and stvcforum.foren → Forum with moderators,
  * both keeping the legacy id as primary key. Report types: forum_categories and forum_structure.
+ * A category with locally_modified_at (set by the backend) keeps name, description and position.
  *
  * Access from `spezial` (moderation → moderators; administration, schiffsrat → admins),
  * otherwise `exklusiv` = 1 → moderators, else all. A forum with locally_modified_at (set by
@@ -59,6 +60,13 @@ class ForumStructureImporter extends Importer
 
         try {
             $category = ForumCategory::query()->find($id);
+
+            if ($category?->locally_modified_at !== null) {
+                $report->skipped(self::CATEGORIES, 'locally_modified');
+
+                return;
+            }
+
             $isNew = $category === null;
             $category ??= (new ForumCategory)->forceFill(['id' => $id]);
 

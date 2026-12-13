@@ -174,6 +174,26 @@ it('imports categories and forums with ids, order and access', function () {
         ->and(forumImportCounts($report, 'forum_structure')['created'])->toBe(6);
 });
 
+it('keeps name, description and position of a locally modified category', function () {
+    forumImportBasics();
+    forumImportRun();
+
+    ForumCategory::query()->whereKey(1)->update([
+        'name' => 'Lokal', 'description' => 'Lokale Beschreibung', 'position' => 7, 'locally_modified_at' => now(),
+    ]);
+    DB::connection('legacy_forum')->table('kategorien')->where('id', 1)->update(['kategoriename' => 'Anders', 'reihenfolge' => 4]);
+
+    $report = forumImportRun();
+
+    $category = ForumCategory::query()->find(1);
+    expect($category->name)->toBe('Lokal')
+        ->and($category->description)->toBe('Lokale Beschreibung')
+        ->and($category->position)->toBe(7)
+        ->and(forumImportCounts($report, 'forum_categories')['updated'])->toBe(0)
+        ->and(collect($report['skip_reasons'])->where('type', 'forum_categories')->pluck('count', 'reason')->all())
+        ->toBe(['locally_modified' => 1]);
+});
+
 it('assigns forum moderators by nickname', function () {
     $kirk = forumImportMember('kirk');
     forumImportBasics();
