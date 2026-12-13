@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\ForumHtmlCast;
 use Database\Factories\ForumPostFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -32,6 +33,7 @@ class ForumPost extends Model
     protected function casts(): array
     {
         return [
+            'body' => ForumHtmlCast::class,
             'author_hidden' => 'boolean',
             'is_hidden' => 'boolean',
             'edited_at' => 'datetime',
