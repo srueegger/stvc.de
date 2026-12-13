@@ -125,3 +125,12 @@ it('sorts the member list by character points with admins last', function () {
 
     $this->get('/mitglieder?sortierung=rang')->assertSeeInOrder(['Viel', 'Wenig', 'Admin']);
 });
+
+it('sorts members without a rank by character points and keeps the Superuser last', function () {
+    User::factory()->create(['name' => 'Ohnerang', 'character_points' => 9000, 'rank' => null]);
+    User::factory()->create(['name' => 'Mitrang', 'character_points' => 3000, 'rank' => 'Fähnrich']);
+    User::factory()->create(['name' => 'Garnichts', 'character_points' => 100, 'rank' => null]);
+    User::factory()->withRole('admin')->create(['name' => 'Oberadmin', 'character_points' => 99999, 'rank' => 'Superuser']);
+
+    $this->get('/mitglieder?sortierung=rang')->assertSeeInOrder(['Ohnerang', 'Mitrang', 'Garnichts', 'Oberadmin']);
+});

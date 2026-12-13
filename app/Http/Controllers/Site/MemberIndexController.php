@@ -42,7 +42,7 @@ class MemberIndexController
             ->with('media')
             ->tap(fn (Builder $q) => match ($sort) {
                 'neueste' => $q->orderByRaw('COALESCE(legacy_registered_at, created_at) DESC'),
-                'rang' => $q->orderByRaw('rank = ? ASC', [Ranks::SUPERUSER])->orderByDesc('character_points'),
+                'rang' => $q->orderByRaw('(`rank` <=> ?) ASC', [Ranks::SUPERUSER])->orderByDesc('character_points'),
                 default => $q,
             })
             ->orderBy('name')
