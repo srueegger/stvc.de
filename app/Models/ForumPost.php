@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Casts\ForumHtmlCast;
+use App\Models\Concerns\HasForumAuthor;
 use Database\Factories\ForumPostFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -14,7 +15,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class ForumPost extends Model
 {
     /** @use HasFactory<ForumPostFactory> */
-    use HasFactory, SoftDeletes;
+    use HasFactory, HasForumAuthor, SoftDeletes;
 
     /** Shown instead of the nickname when the member hid the authorship of the post. */
     public const HIDDEN_AUTHOR_LABEL = 'Anonymes Mitglied';
@@ -74,33 +75,6 @@ class ForumPost extends Model
     public function url(): string
     {
         return '/forum/beitrag/'.$this->id;
-    }
-
-    /**
-     * Name shown as author: hidden authorship, anonymized account, member nickname,
-     * or the guest name of a post without account.
-     */
-    public function authorLabel(): string
-    {
-        if ($this->author_hidden) {
-            return self::HIDDEN_AUTHOR_LABEL;
-        }
-
-        if ($this->author !== null) {
-            return $this->author->displayName();
-        }
-
-        return $this->author_name ?? User::ANONYMIZED_NAME;
-    }
-
-    /** Profile link only for a member author with a public profile. */
-    public function authorProfileUrl(): ?string
-    {
-        if ($this->author_hidden || $this->author === null || ! $this->author->hasPublicProfile()) {
-            return null;
-        }
-
-        return $this->author->profileUrl();
     }
 
     /** @return BelongsTo<ForumThread, $this> */

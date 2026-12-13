@@ -12,6 +12,10 @@ use App\Http\Controllers\Site\AuthorController;
 use App\Http\Controllers\Site\CharacterController;
 use App\Http\Controllers\Site\CharacterIndexController;
 use App\Http\Controllers\Site\EpisodeController;
+use App\Http\Controllers\Site\Forum\ForumController;
+use App\Http\Controllers\Site\Forum\ForumIndexController;
+use App\Http\Controllers\Site\Forum\PostPermalinkController;
+use App\Http\Controllers\Site\Forum\ThreadController;
 use App\Http\Controllers\Site\HomeController;
 use App\Http\Controllers\Site\MagazineController;
 use App\Http\Controllers\Site\MemberIndexController;
@@ -125,6 +129,20 @@ Route::get('/mitglieder', MemberIndexController::class)->name('members.index');
 Route::get('/mitglieder/{nickname}', MemberProfileController::class)
     ->where('nickname', '.+')
     ->name('members.show');
+
+// Forum (lesen). Die festen Unterpfade stehen vor /forum/{forum:slug}.
+Route::prefix('forum')->group(function () {
+    Route::get('/', ForumIndexController::class)->name('forum.index');
+    Route::get('/thema/{thread}-{slug?}', ThreadController::class)
+        ->where(['thread' => '[0-9]+', 'slug' => '[^/]*'])
+        ->name('forum.thread');
+    Route::get('/beitrag/{post}', PostPermalinkController::class)
+        ->where('post', '[0-9]+')
+        ->name('forum.post');
+    Route::get('/{forum:slug}', ForumController::class)
+        ->where('forum', '[a-z0-9-]+')
+        ->name('forum.show');
+});
 
 Route::get('/sitemap.xml', [SitemapController::class, 'sitemap'])->name('sitemap');
 Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('robots');

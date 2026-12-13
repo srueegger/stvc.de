@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasForumAuthor;
 use Database\Factories\ForumThreadFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -14,10 +15,13 @@ use Illuminate\Support\Str;
 class ForumThread extends Model
 {
     /** @use HasFactory<ForumThreadFactory> */
-    use HasFactory, SoftDeletes;
+    use HasFactory, HasForumAuthor, SoftDeletes;
 
     /** Upper bound of merge hops finalTarget() follows (guards against cycles). */
     public const MAX_MERGE_HOPS = 10;
+
+    /** Longest slug in thread URLs; longer titles are cut at a word boundary. */
+    public const SLUG_MAX_LENGTH = 80;
 
     protected $fillable = [
         'forum_id', 'title', 'description', 'author_id', 'author_name', 'author_hidden',
@@ -70,10 +74,24 @@ class ForumThread extends Model
     /** Relative URL, e.g. /forum/thema/12-titel; ?page= only from page 2 on. */
     public function url(?int $page = null): string
     {
-        $slug = Str::slug($this->title);
-        $url = '/forum/thema/'.$this->id.'-'.($slug === '' ? 'thema' : $slug);
+        $url = '/forum/thema/'.$this->id.'-'.$this->slug();
 
         return $page !== null && $page > 1 ? $url.'?page='.$page : $url;
+    }
+
+    /** Canonical slug of the title, at most SLUG_MAX_LENGTH characters, cut at a word boundary. */
+    public function slug(): string
+    {
+        $slug = Str::slug($this->title);
+
+        if (strlen($slug) > self::SLUG_MAX_LENGTH) {
+            // One character more: a hyphen right after the limit keeps the last word whole.
+            $cut = substr($slug, 0, self::SLUG_MAX_LENGTH + 1);
+            $hyphen = strrpos($cut, '-');
+            $slug = $hyphen !== false && $hyphen > 0 ? substr($cut, 0, $hyphen) : substr($slug, 0, self::SLUG_MAX_LENGTH);
+        }
+
+        return $slug === '' ? 'thema' : $slug;
     }
 
     /**

@@ -36,7 +36,7 @@ class RedirectResolver
     public const LEGACY_EXTENSIONS = ['php', 'stvc', 'htm', 'html', 'shtml'];
 
     /** First path segments that belong to the new site (unknown paths there stay 404). */
-    public const SITE_PREFIXES = ['serien', 'magazin', 'archiv', 'autoren', 'team', 'suche', 'vorschau', 'admin', 'livewire', 'build', 'storage', 'mitglieder', 'konto', 'anmelden', 'abmelden', 'registrieren', 'konto-zurueckholen', 'passwort-zuruecksetzen', 'email-bestaetigen'];
+    public const SITE_PREFIXES = ['serien', 'magazin', 'archiv', 'autoren', 'team', 'suche', 'vorschau', 'admin', 'livewire', 'build', 'storage', 'mitglieder', 'konto', 'anmelden', 'abmelden', 'registrieren', 'konto-zurueckholen', 'passwort-zuruecksetzen', 'email-bestaetigen', 'forum'];
 
     /**
      * Prefixes whose routes resolve upper/lower case themselves (profiles redirect to the

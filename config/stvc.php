@@ -80,9 +80,10 @@ return [
 
         // Unternavigation des Community-Bereichs (x-layouts.community). "auth" => true: nur fuer
         // Angemeldete; "{profile}" wird zur Profil-Adresse des Angemeldeten; "route" statt "url"
-        // nennt eine benannte Route (die Config wird vor den Routen geladen). Forum und
-        // Nachrichten kommen mit 2b/2d als weitere Eintraege hinzu.
+        // nennt eine benannte Route (die Config wird vor den Routen geladen). Die
+        // Nachrichten kommen mit 2d als weiterer Eintrag hinzu.
         'nav' => [
+            ['label' => 'Forum', 'route' => 'forum.index', 'auth' => false],
             ['label' => 'Mitglieder', 'url' => '/mitglieder', 'auth' => false],
             ['label' => 'Mein Profil', 'url' => '{profile}', 'auth' => true],
             ['label' => 'Konto', 'route' => 'account.show', 'auth' => true],
