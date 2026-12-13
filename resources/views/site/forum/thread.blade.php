@@ -23,10 +23,21 @@
             {{ $posts->links() }}
             <ol class="m-0 flex list-none flex-col gap-6 p-0" data-test="post-list">
                 @foreach ($posts as $post)
-                    @include('site.forum.partials.post', ['post' => $post])
+                    @include('site.forum.partials.post', ['post' => $post, 'deletable' => $loop->last && $posts->onLastPage()])
                 @endforeach
             </ol>
             {{ $posts->links() }}
+        @endif
+
+        @if ($showReplyForm)
+            @include('site.forum.partials.editor-assets')
+            <livewire:forum.reply-form :thread="$thread" :quote="$quote" />
+        @elseif ($canReply)
+            <p class="m-0"><a href="{{ $replyUrl }}#antworten" class="font-semibold" data-test="reply-link">Antworten auf der letzten Seite</a></p>
+        @elseif ($thread->is_closed)
+            <p class="m-0 text-muted" data-test="thread-closed">Dieses Thema ist geschlossen. Antworten ist nicht mehr möglich.</p>
+        @elseif (auth()->guest())
+            <p class="m-0 text-muted" data-test="reply-login"><a href="{{ route('login', [], false) }}" class="font-semibold">Melde dich an</a>, um zu antworten.</p>
         @endif
     </div>
 </x-layouts.community>

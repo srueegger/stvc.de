@@ -6,7 +6,7 @@ use App\Models\ForumThread;
 use App\Models\User;
 
 /**
- * Reading and moderation of a thread. Replying follows in task 7.
+ * Reading, replying and moderation of a thread.
  */
 class ForumThreadPolicy
 {
@@ -14,6 +14,16 @@ class ForumThreadPolicy
     public function view(?User $user, ForumThread $thread): bool
     {
         return ! $thread->trashed() && $thread->forum->isVisibleTo($user);
+    }
+
+    /** Verified members in listed threads they see; closed threads only for moderators of the forum. */
+    public function reply(User $user, ForumThread $thread): bool
+    {
+        if (! $user->isVerifiedMember() || $thread->trashed() || $thread->merged_into_id !== null || ! $thread->forum->isVisibleTo($user)) {
+            return false;
+        }
+
+        return ! $thread->is_closed || $thread->forum->isModeratedBy($user);
     }
 
     public function moderate(User $user, ForumThread $thread): bool

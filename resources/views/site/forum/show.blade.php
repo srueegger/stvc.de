@@ -5,6 +5,9 @@
             @if (filled($forum->description))
                 <p class="m-0 text-muted">{{ $forum->description }}</p>
             @endif
+            @can('createThread', $forum)
+                <p class="m-0 mt-2"><a href="{{ route('forum.threads.create', $forum, false) }}" class="button-primary" data-test="new-thread">Neues Thema</a></p>
+            @endcan
         </header>
 
         @if ($threads->isEmpty())

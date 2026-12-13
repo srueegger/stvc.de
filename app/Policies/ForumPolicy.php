@@ -6,7 +6,7 @@ use App\Models\Forum;
 use App\Models\User;
 
 /**
- * Reading and moderation of a forum (frontend). Creating threads follows in task 7.
+ * Reading, writing and moderation of a forum (frontend).
  * Structure maintenance in the backend (viewAny to reorder): admin only.
  */
 class ForumPolicy
@@ -14,6 +14,12 @@ class ForumPolicy
     public function view(?User $user, Forum $forum): bool
     {
         return $forum->isVisibleTo($user);
+    }
+
+    /** New threads: verified members in forums they see. */
+    public function createThread(User $user, Forum $forum): bool
+    {
+        return $user->isVerifiedMember() && $forum->isVisibleTo($user);
     }
 
     public function moderate(User $user, Forum $forum): bool

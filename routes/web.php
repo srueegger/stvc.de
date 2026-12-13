@@ -12,6 +12,7 @@ use App\Http\Controllers\Site\AuthorController;
 use App\Http\Controllers\Site\CharacterController;
 use App\Http\Controllers\Site\CharacterIndexController;
 use App\Http\Controllers\Site\EpisodeController;
+use App\Http\Controllers\Site\Forum\DeletePostController;
 use App\Http\Controllers\Site\Forum\ForumController;
 use App\Http\Controllers\Site\Forum\ForumIndexController;
 use App\Http\Controllers\Site\Forum\PostPermalinkController;
@@ -34,6 +35,8 @@ use App\Livewire\Auth\Login;
 use App\Livewire\Auth\Register;
 use App\Livewire\Auth\RequestReset;
 use App\Livewire\Auth\ResetPassword;
+use App\Livewire\Forum\EditPost;
+use App\Livewire\Forum\NewThread;
 use App\Models\Page;
 use Illuminate\Support\Facades\Route;
 
@@ -129,6 +132,19 @@ Route::get('/mitglieder', MemberIndexController::class)->name('members.index');
 Route::get('/mitglieder/{nickname}', MemberProfileController::class)
     ->where('nickname', '.+')
     ->name('members.show');
+
+// Forum schreiben (Mitglieder). Antworten steht als Formular unter der letzten Seite des Themas.
+Route::middleware('member')->prefix('forum')->group(function () {
+    Route::get('/beitrag/{post}/bearbeiten', EditPost::class)
+        ->where('post', '[0-9]+')
+        ->name('forum.posts.edit');
+    Route::delete('/beitrag/{post}', DeletePostController::class)
+        ->where('post', '[0-9]+')
+        ->name('forum.posts.destroy');
+    Route::get('/{forum:slug}/neues-thema', NewThread::class)
+        ->where('forum', '[a-z0-9-]+')
+        ->name('forum.threads.create');
+});
 
 // Forum (lesen). Die festen Unterpfade stehen vor /forum/{forum:slug}.
 Route::prefix('forum')->group(function () {

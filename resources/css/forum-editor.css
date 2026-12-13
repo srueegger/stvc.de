@@ -1,0 +1,224 @@
+/*
+ * Forum-Editor (Filament RichEditor ausserhalb des Panels). Nur auf Seiten mit Editor
+ * geladen, nach app.css. Ohne Preflight: die Grundstile der Website bleiben unangetastet.
+ * Farben kommen aus den Phase-1-Tokens (app.css), hell und dunkel.
+ */
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
+
+/* Nur was Editor, Feld, Textfeld und Dialog brauchen (keine Datei-, Code- oder Markdown-Editoren). */
+@import '../../vendor/filament/support/resources/css/index.css';
+@import '../../vendor/filament/actions/resources/css/index.css';
+@import '../../vendor/filament/schemas/resources/css/schema.css' layer(components);
+@import '../../vendor/filament/schemas/resources/css/components/form.css' layer(components);
+@import '../../vendor/filament/schemas/resources/css/components/actions.css' layer(components);
+@import '../../vendor/filament/forms/resources/css/components/field.css' layer(components);
+@import '../../vendor/filament/forms/resources/css/components/text-input.css' layer(components);
+@import '../../vendor/filament/forms/resources/css/components/rich-editor.css' layer(components);
+
+/* Gleiche Schrift wie app.css: die Theme-Variable wird sonst mit dem Tailwind-Standard überschrieben. */
+@theme {
+    --font-sans: 'Barlow', ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Dunkel wie die Website: Standard dunkel, hell bei prefers-color-scheme: light oder data-theme="light". */
+@custom-variant dark {
+    &:where(:root[data-theme='dark'] *) {
+        @slot;
+    }
+
+    @media not (prefers-color-scheme: light) {
+        &:where(:root:not([data-theme='light']) *) {
+            @slot;
+        }
+    }
+}
+
+/*
+ * Anpassungen ohne Layer: Sie gehen den Filament-Regeln (components und utilities, z. B. .fi-prose)
+ * vor, betreffen aber nur Filament-Klassen.
+ */
+/* Eingabefelder (Editor und Bild-Dialog): Rahmen wie .field, Fokus und Fehler in Akzentfarbe */
+.fi-input-wrp,
+.fi-fo-rich-editor {
+    background: var(--field);
+    color: var(--text);
+    border: 1px solid var(--input-line);
+    border-radius: 3px;
+    box-shadow: none;
+}
+
+.fi-input-wrp:focus-within,
+.fi-fo-rich-editor:focus-within,
+.fi-input-wrp.fi-invalid,
+.fi-fo-rich-editor.fi-invalid {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
+}
+
+.fi-input {
+    color: var(--text);
+    font: inherit;
+}
+
+.fi-input::placeholder {
+    color: var(--muted2);
+}
+
+.fi-fo-field-label-content,
+.fi-sc-text,
+.fi-modal-heading {
+    color: var(--text);
+}
+
+.fi-fo-field-wrp-helper-text,
+.fi-modal-description {
+    color: var(--muted);
+}
+
+.fi-fo-field-wrp-error-message {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+/* Werkzeugleiste */
+.fi-fo-rich-editor .fi-fo-rich-editor-toolbar {
+    background: var(--raised);
+    border-color: var(--line2);
+    border-radius: 3px 3px 0 0;
+}
+
+.fi-fo-rich-editor .fi-fo-rich-editor-tool {
+    color: var(--text2);
+    min-width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 3px;
+}
+
+.fi-fo-rich-editor .fi-fo-rich-editor-tool:hover,
+.fi-fo-rich-editor .fi-fo-rich-editor-tool:focus-visible {
+    background: var(--accent-soft);
+    color: var(--text);
+}
+
+.fi-fo-rich-editor .fi-fo-rich-editor-tool.fi-active {
+    background: var(--accent-soft);
+    color: var(--accent);
+}
+
+.fi-fo-rich-editor .fi-fo-rich-editor-tool:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+}
+
+/* Schreibfläche: Darstellung wie ein Beitrag (.forum-body) */
+.fi-fo-rich-editor .fi-fo-rich-editor-content {
+    color: var(--text);
+    min-height: 10rem;
+    font-size: 1rem;
+    line-height: 1.6;
+}
+
+.fi-fo-rich-editor .tiptap p.is-editor-empty:first-child::before {
+    color: var(--muted2);
+}
+
+.fi-fo-rich-editor .tiptap a {
+    color: var(--link);
+    text-decoration: underline;
+}
+
+.fi-fo-rich-editor .tiptap blockquote {
+    margin: 0.75em 0;
+    padding: 0.5em 0.75em 0.5em 1em;
+    border-left: 3px solid var(--accent);
+    border-radius: 0 3px 3px 0;
+    background: var(--raised);
+    color: var(--text);
+    font-style: normal;
+}
+
+.fi-fo-rich-editor .tiptap code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.9em;
+    color: var(--text);
+    background: var(--raised);
+}
+
+.fi-fo-rich-editor .tiptap pre {
+    max-width: 100%;
+    overflow-x: auto;
+    padding: 0.75em;
+    border-radius: 3px;
+    background: var(--raised);
+    color: var(--text);
+    white-space: pre-wrap;
+}
+
+.fi-fo-rich-editor .tiptap img {
+    max-width: 100%;
+    height: auto;
+}
+
+/* Dialog "Bild (URL)" und "Link" */
+.fi-modal > .fi-modal-window-ctn > .fi-modal-window {
+    background: var(--surface);
+    color: var(--text);
+    border-radius: 4px;
+    box-shadow: 0 0 0 1px var(--line2), 0 20px 25px -5px rgb(0 0 0 / 0.4);
+}
+
+.fi-modal-close-overlay {
+    background: rgb(0 0 0 / 0.6);
+}
+
+.fi-modal .fi-icon-btn {
+    color: var(--muted);
+}
+
+.fi-btn {
+    min-height: 2.75rem;
+    border-radius: 3px;
+    font: inherit;
+    font-weight: 700;
+}
+
+.fi-modal .fi-btn.fi-color-primary,
+.fi-modal .fi-btn.fi-color {
+    background: var(--accent-bg);
+    color: var(--on-accent);
+}
+
+.fi-modal .fi-btn:not(.fi-color) {
+    background: var(--raised);
+    color: var(--text);
+    --tw-ring-color: var(--line3);
+}
+
+.fi-checkbox-input {
+    background-color: var(--field);
+    --tw-ring-color: var(--input-line);
+}
+
+.fi-checkbox-input:checked {
+    background-color: var(--accent-bg);
+}
+
+/* Schreibfläche: Prose-Farben aus den Tokens, Zitate wie in .forum-body (ohne Anführungszeichen) */
+.fi-fo-rich-editor .fi-prose {
+    --prose-color: var(--text);
+    --prose-heading-color: var(--text);
+    --prose-strong-color: var(--text);
+    --prose-link-color: var(--link);
+    --prose-code-color: var(--text);
+    --prose-marker-color: var(--muted2);
+    --prose-link-underline-color: var(--link);
+    --prose-hr-border-color: var(--line2);
+    --prose-blockquote-border-color: var(--accent);
+    --prose-pre-bg: var(--raised);
+}
+
+.fi-fo-rich-editor .tiptap blockquote p::before,
+.fi-fo-rich-editor .tiptap blockquote p::after {
+    content: none;
+}

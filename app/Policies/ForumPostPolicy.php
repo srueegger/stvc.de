@@ -4,10 +4,11 @@ namespace App\Policies;
 
 use App\Models\ForumPost;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
- * Reading and moderation of a post, same rules as ForumPost::scopeVisibleTo.
- * Editing, deleting and reporting own posts follow in tasks 7 and 9.
+ * Reading, quoting, editing and deleting own posts, and moderation; reading follows
+ * the rules of ForumPost::scopeVisibleTo. Reporting follows in task 9.
  */
 class ForumPostPolicy
 {
@@ -20,6 +21,39 @@ class ForumPostPolicy
         }
 
         return ! $post->is_hidden || $thread->forum->isModeratedBy($user);
+    }
+
+    /** Only visible posts (not hidden, also not for moderators), into a thread the member may reply to. */
+    public function quote(User $user, ForumPost $post): bool
+    {
+        return ! $post->is_hidden && $this->view($user, $post) && $user->can('reply', $post->thread);
+    }
+
+    /** The author edits the own posts at any time, as long as the member still sees them. */
+    public function update(User $user, ForumPost $post): bool
+    {
+        return $post->author_id === $user->id
+            && $user->isVerifiedMember()
+            && $this->view($user, $post);
+    }
+
+    /**
+     * The author deletes the own post only while it is the last one of the thread (nobody
+     * replied since, hidden replies included); that also covers the first post of a thread with replies.
+     */
+    public function delete(User $user, ForumPost $post): bool
+    {
+        if (! $this->update($user, $post)) {
+            return false;
+        }
+
+        return ! ForumPost::query()
+            ->where('thread_id', $post->thread_id)
+            ->whereKeyNot($post->id)
+            ->where(fn (Builder $q) => $q
+                ->where('created_at', '>', $post->created_at)
+                ->orWhere(fn (Builder $q) => $q->where('created_at', $post->created_at)->where('id', '>', $post->id)))
+            ->exists();
     }
 
     public function moderate(User $user, ForumPost $post): bool

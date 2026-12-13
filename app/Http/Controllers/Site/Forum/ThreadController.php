@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Site\Forum;
 
 use App\Forum\ForumAccess;
 use App\Forum\ThreadReads;
+use App\Models\ForumPost;
 use App\Models\ForumSubscription;
 use App\Models\ForumThread;
 use App\Models\User;
@@ -57,6 +58,9 @@ class ThreadController
 
         abort_if($posts->currentPage() > max(1, $posts->lastPage()), 404);
 
+        // The policies (edit, delete) read post->thread->forum: no query per post.
+        $posts->getCollection()->each(fn (ForumPost $post) => $post->setRelation('thread', $thread));
+
         $this->countView($request, $thread);
 
         if ($viewer?->isVerifiedMember()) {
@@ -74,10 +78,17 @@ class ThreadController
         // Hidden posts (shown to moderators) never end up in the description.
         $teaser = Excerpt::from($posts->getCollection()->firstWhere('is_hidden', false)?->body);
 
+        $canReply = $viewer !== null && $viewer->can('reply', $thread);
+
         return view('site.forum.thread', [
             'thread' => $thread,
             'forum' => $forum,
             'posts' => $posts,
+            'canReply' => $canReply,
+            // The reply form sits below the last page; quote links lead there.
+            'showReplyForm' => $canReply && $posts->onLastPage(),
+            'replyUrl' => $thread->url(max(1, $posts->lastPage())),
+            'quote' => $canReply && $posts->onLastPage() ? ($request->integer('zitat') ?: null) : null,
             'meta' => new PageMeta(
                 title: $title,
                 description: $teaser ?? "Thema im Forum {$forum->name}.",
