@@ -443,7 +443,9 @@ it('hides the author of legacy posts and threads that arrive after the member an
         ->and(ForumPost::query()->find(1002)->author_hidden)->toBeTrue()
         ->and(ForumPost::query()->find(1000)->author_hidden)->toBeTrue()
         ->and(ForumPost::query()->find(1011)->author_hidden)->toBeFalse()
-        ->and(ForumPost::query()->find(1010)->author_hidden)->toBeFalse();
+        ->and(ForumPost::query()->find(1010)->author_hidden)->toBeFalse()
+        // Anonymizing does not freeze the legacy post: the import still takes over changes.
+        ->and(ForumPost::query()->find(1000)->body)->toContain('Geaendert');
 });
 
 it('imports deduplicated subscriptions once per member', function () {

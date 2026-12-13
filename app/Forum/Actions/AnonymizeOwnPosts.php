@@ -22,8 +22,10 @@ final class AnonymizeOwnPosts
             $now = now();
 
             // Query updates: neither touch updated_at nor fire model events (no reindex needed).
+            // No locally_modified_at: the importers set author_hidden again themselves
+            // (hiddenAuthors()), and legacy posts stay open to a re-conversion.
             $posts = ForumPost::withTrashed()->where('author_id', $user->id)->toBase()
-                ->update(['author_hidden' => true, 'locally_modified_at' => $now]);
+                ->update(['author_hidden' => true]);
             $threads = ForumThread::withTrashed()->where('author_id', $user->id)->toBase()
                 ->update(['author_hidden' => true]);
 

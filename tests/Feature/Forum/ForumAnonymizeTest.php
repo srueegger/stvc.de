@@ -96,7 +96,8 @@ it('shows the nickname nowhere in the forum after anonymizing the own posts', fu
 
     $posts = ForumPost::withTrashed()->where('author_id', $member->id)->get();
     expect($posts)->toHaveCount(3)
-        ->and($posts->every(fn (ForumPost $post) => $post->author_hidden && $post->locally_modified_at !== null))->toBeTrue()
+        // Only the author is hidden: the posts stay open to a re-conversion by the import.
+        ->and($posts->every(fn (ForumPost $post) => $post->author_hidden && $post->locally_modified_at === null))->toBeTrue()
         ->and($thread->refresh()->author_hidden)->toBeTrue()
         ->and($foreign->refresh()->author_hidden)->toBeFalse()
         ->and($other->refresh()->author_hidden)->toBeFalse()
