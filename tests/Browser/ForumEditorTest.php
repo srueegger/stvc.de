@@ -132,3 +132,30 @@ it('works on 375 px without horizontal overflow', function (string $page) {
         ->assertScript('document.documentElement.scrollWidth <= window.innerWidth')
         ->assertNoAccessibilityIssues();
 })->with(['new', 'reply']);
+
+it('edits a legacy post with quotes nested seven deep inside the innermost list', function () {
+    ['thread' => $thread, 'member' => $member] = forumEditorTestFixture();
+    $this->actingAs($member);
+
+    $inner = '<ul><li><p>Punkt eins</p></li><li><p>Innerster Punkt</p></li></ul><details><summary>Spoiler</summary><p>Geheim</p></details>';
+    for ($level = 7; $level >= 1; $level--) {
+        $inner = '<blockquote><p>Ebene '.$level.'</p>'.$inner.'</blockquote>';
+    }
+    $legacy = ForumPost::factory()->for($thread, 'thread')->createQuietly([
+        'author_id' => $member->id, 'body' => $inner, 'is_legacy' => true,
+    ]);
+
+    visit(route('forum.posts.edit', $legacy, false))
+        ->click('Innerster Punkt')
+        ->keys(FORUM_EDITOR_TEST_INPUT, 'End')
+        ->typeSlowly(FORUM_EDITOR_TEST_INPUT, ' ergänzt', 5)
+        ->click('@edit-post-submit')
+        // Only the thread page shows the edit note.
+        ->waitForText('Bearbeitet am')
+        ->assertNoJavaScriptErrors();
+
+    $legacy->refresh();
+    expect($legacy->body)->toContain('Innerster Punkt ergänzt')
+        ->and(substr_count($legacy->body, '<blockquote>'))->toBe(7)
+        ->and($legacy->body)->toContain('<summary>Spoiler</summary>');
+});

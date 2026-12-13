@@ -432,3 +432,86 @@ it('offers a new thread button on the forum page to members', function () {
     $this->actingAs(User::factory()->create())->get('/forum/allgemeines')->assertOk()
         ->assertSee('/forum/allgemeines/neues-thema', false);
 });
+
+/** Legacy-style body: quotes nested seven levels deep, a list and a spoiler in the innermost one. */
+function forumWriteTestDeepBody(): string
+{
+    $inner = '<p>Ganz innen</p><ul><li><p>Punkt eins</p></li><li><p>Punkt zwei</p></li></ul>'
+        .'<details><summary>Spoiler</summary><p>Geheim tief</p></details>';
+
+    for ($level = 7; $level >= 1; $level--) {
+        $inner = '<blockquote><p>Ebene '.$level.'</p>'.$inner.'</blockquote>';
+    }
+
+    return $inner.'<p>Antwort darunter</p>';
+}
+
+/**
+ * Dot path (below data.body) of the deepest text node in a TipTap document, like the
+ * browser sends it when the member types there.
+ *
+ * @param  array<string, mixed>  $node
+ */
+function forumWriteTestDeepestTextPath(array $node, string $path = ''): string
+{
+    $best = isset($node['text']) ? $path.'text' : '';
+
+    foreach ($node['content'] ?? [] as $i => $child) {
+        $candidate = forumWriteTestDeepestTextPath($child, $path.'content.'.$i.'.');
+
+        if (substr_count($candidate, '.') > substr_count($best, '.')) {
+            $best = $candidate;
+        }
+    }
+
+    return $best;
+}
+
+it('quotes a legacy post with quotes nested seven deep and replies', function () {
+    $forum = forumWriteTestForum();
+    $thread = forumWriteTestThread($forum, [User::factory()->create(['name' => 'Captain Test'])]);
+    $legacy = $thread->posts()->sole();
+    $legacy->forceFill(['body' => forumWriteTestDeepBody(), 'is_legacy' => true])->save();
+
+    $component = Livewire::actingAs(User::factory()->create())
+        ->test(ReplyForm::class, ['thread' => $thread, 'quote' => $legacy->id]);
+
+    // Typing in the innermost list item updates a deep path of the editor document.
+    $path = forumWriteTestDeepestTextPath($component->get('data.body'));
+    expect(substr_count($path, '.'))->toBeGreaterThan(20);
+
+    $component->set('data.body.'.$path, 'Punkt zwei, ergänzt')
+        ->call('reply')
+        ->assertHasNoErrors();
+
+    $reply = ForumPost::query()->latest('id')->first();
+    expect($reply->id)->not->toBe($legacy->id)
+        ->and(substr_count($reply->body, '<blockquote>'))->toBe(8)
+        ->and($reply->body)->toContain('<strong>Captain Test schrieb:</strong>')
+        ->toContain('Punkt zwei, ergänzt')
+        ->toContain('<details>')
+        ->toContain('<summary>Spoiler</summary>')
+        ->toContain('<ul>');
+});
+
+it('edits a legacy post with quotes nested seven deep', function () {
+    $forum = forumWriteTestForum();
+    $author = User::factory()->create();
+    $thread = forumWriteTestThread($forum, [$author]);
+    $legacy = $thread->posts()->sole();
+    $legacy->forceFill(['body' => forumWriteTestDeepBody(), 'is_legacy' => true])->save();
+
+    $component = Livewire::actingAs($author)->test(EditPost::class, ['post' => $legacy]);
+    $path = forumWriteTestDeepestTextPath($component->get('data.body'));
+
+    $component->set('data.body.'.$path, 'Geändert ganz innen')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $legacy->refresh();
+    expect(substr_count($legacy->body, '<blockquote>'))->toBe(7)
+        ->and($legacy->body)->toContain('Geändert ganz innen')
+        ->toContain('<details>')
+        ->toContain('<p>Antwort darunter</p>')
+        ->and($legacy->edited_at)->not->toBeNull();
+});
