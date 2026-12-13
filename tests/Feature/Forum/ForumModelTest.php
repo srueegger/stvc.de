@@ -7,6 +7,7 @@ use App\Models\ForumCategory;
 use App\Models\ForumPost;
 use App\Models\ForumThread;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 
 it('starts new ids far above the legacy ids', function () {
     $category = ForumCategory::factory()->create();
@@ -71,6 +72,51 @@ it('counts listed threads and visible posts of a forum', function () {
     expect($forum->threads_count)->toBe(2)
         ->and($forum->posts_count)->toBe(2)
         ->and($forum->last_post_id)->toBe($latest->id);
+});
+
+it('takes the forum counters from the listed threads, with the same result as from the posts', function () {
+    $forum = Forum::factory()->create();
+    $at = now()->subHour();
+    $a = ForumThread::factory()->for($forum)->create();
+    $b = ForumThread::factory()->for($forum)->create();
+    $merged = ForumThread::factory()->for($forum)->create(['merged_into_id' => $a->id]);
+    ForumPost::factory()->for($a, 'thread')->create(['created_at' => $at->copy()->subDay()]);
+    // Same time in two threads: the higher id wins, as before.
+    ForumPost::factory()->for($a, 'thread')->create(['created_at' => $at]);
+    ForumPost::factory()->for($b, 'thread')->create(['created_at' => $at]);
+    ForumPost::factory()->for($b, 'thread')->hidden()->create(['created_at' => $at->copy()->addMinute()]);
+    ForumPost::factory()->for($merged, 'thread')->create(['created_at' => $at->copy()->addMinutes(2)]);
+    ForumThread::factory()->for($forum)->create();
+
+    foreach (ForumThread::query()->where('forum_id', $forum->id)->get() as $thread) {
+        ForumCounters::thread($thread);
+    }
+
+    // The former computation over all posts of the forum.
+    $expected = ForumPost::query()
+        ->whereIn('thread_id', ForumThread::query()->listed()->where('forum_id', $forum->id)->select('id'))
+        ->where('is_hidden', false)
+        ->orderByDesc('created_at')->orderByDesc('id')
+        ->value('id');
+
+    $queries = [];
+    DB::listen(function ($query) use (&$queries): void {
+        $queries[] = $query->sql;
+    });
+    ForumCounters::forum($forum);
+
+    $forum->refresh();
+    expect($forum->last_post_id)->toBe($expected)
+        ->and($forum->threads_count)->toBe(3)
+        ->and($forum->posts_count)->toBe(3)
+        ->and(collect($queries)->filter(fn (string $sql): bool => str_contains($sql, 'forum_posts'))->all())->toBe([]);
+
+    $forum->forceFill(['last_post_id' => null, 'threads_count' => 0, 'posts_count' => 0])->saveQuietly();
+    ForumCounters::rebuildAll();
+
+    expect($forum->refresh()->last_post_id)->toBe($expected)
+        ->and($forum->threads_count)->toBe(3)
+        ->and($forum->posts_count)->toBe(3);
 });
 
 it('rebuilds all counters with the same result', function () {

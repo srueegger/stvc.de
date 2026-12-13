@@ -28,19 +28,21 @@ class ForumCounters
         ForumThread::withoutTimestamps(fn () => $thread->saveQuietly());
     }
 
+    /**
+     * From the counters of the listed threads (they are correct already): the latest post is
+     * the last post of the thread posted to last. No query over the posts of the forum.
+     */
     public static function forum(Forum $forum): void
     {
         $threads = ForumThread::query()->listed()->where('forum_id', $forum->id);
-        $last = ForumPost::query()
-            ->whereIn('thread_id', (clone $threads)->select('id'))
-            ->where('is_hidden', false)
-            ->orderByDesc('created_at')->orderByDesc('id')
-            ->first(['id']);
+        $last = (clone $threads)->whereNotNull('last_post_id')
+            ->orderByDesc('last_posted_at')->orderByDesc('last_post_id')
+            ->first(['last_post_id']);
 
         $forum->forceFill([
             'threads_count' => (clone $threads)->count(),
             'posts_count' => (int) (clone $threads)->sum('posts_count'),
-            'last_post_id' => $last?->id,
+            'last_post_id' => $last?->last_post_id,
         ]);
 
         Forum::withoutTimestamps(fn () => $forum->saveQuietly());
@@ -84,14 +86,12 @@ class ForumCounters
                 GROUP BY forum_id
             ) c ON c.forum_id = f.id
             LEFT JOIN (
-                SELECT forum_id, id
+                SELECT forum_id, last_post_id AS id
                 FROM (
-                    SELECT t.forum_id, p.id,
-                        ROW_NUMBER() OVER (PARTITION BY t.forum_id ORDER BY p.created_at DESC, p.id DESC) AS rn
-                    FROM forum_posts p
-                    JOIN forum_threads t ON t.id = p.thread_id
-                    WHERE p.is_hidden = 0 AND p.deleted_at IS NULL
-                        AND t.deleted_at IS NULL AND t.merged_into_id IS NULL
+                    SELECT forum_id, last_post_id,
+                        ROW_NUMBER() OVER (PARTITION BY forum_id ORDER BY last_posted_at DESC, last_post_id DESC) AS rn
+                    FROM forum_threads
+                    WHERE deleted_at IS NULL AND merged_into_id IS NULL AND last_post_id IS NOT NULL
                 ) ranked
                 WHERE rn = 1
             ) l ON l.forum_id = f.id
