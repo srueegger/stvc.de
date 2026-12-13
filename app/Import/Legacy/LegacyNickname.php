@@ -11,7 +11,9 @@ use Illuminate\Support\Facades\DB;
  *
  * Later importers (forum, guestbook, friends, ...) store authors as nickname, not as id;
  * resolve() maps such a nickname to the imported account via the legacy id, so a
- * renamed account is still found. Lookups are cached per run (flush() resets).
+ * renamed account is still found. The alias list config('stvc.legacy.nickname_aliases')
+ * (legacy nickname => nickname in the new system) is applied first. Lookups are cached
+ * per run (flush() resets).
  */
 class LegacyNickname
 {
@@ -20,6 +22,9 @@ class LegacyNickname
 
     /** @var array<string, User|null> normalized nickname => account */
     private static array $resolved = [];
+
+    /** @var array<string, string>|null normalized legacy nickname => nickname in the new system */
+    private static ?array $aliases = null;
 
     /**
      * Decoded nickname as shown (trimmed, case kept), or null when empty.
@@ -54,6 +59,13 @@ class LegacyNickname
             return self::$resolved[$key];
         }
 
+        $alias = self::aliases()[$key] ?? null;
+
+        if ($alias !== null) {
+            // users.name collation: case-insensitive, like the legacy lookup.
+            return self::$resolved[$key] = User::query()->where('name', $alias)->first();
+        }
+
         $legacyId = self::legacyIds()[$key] ?? null;
 
         return self::$resolved[$key] = $legacyId === null ? null : User::findByLegacy(MemberImporter::SOURCE, $legacyId);
@@ -66,6 +78,30 @@ class LegacyNickname
     {
         self::$legacyIds = null;
         self::$resolved = [];
+        self::$aliases = null;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private static function aliases(): array
+    {
+        if (self::$aliases !== null) {
+            return self::$aliases;
+        }
+
+        $aliases = [];
+
+        foreach ((array) config('stvc.legacy.nickname_aliases', []) as $legacy => $nickname) {
+            $key = self::normalize((string) $legacy);
+            $nickname = trim((string) $nickname);
+
+            if ($key !== '' && $nickname !== '') {
+                $aliases[$key] = $nickname;
+            }
+        }
+
+        return self::$aliases = $aliases;
     }
 
     /**

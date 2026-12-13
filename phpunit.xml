@@ -39,6 +39,9 @@
         <env name="LEGACY_DB_DATABASE" value="test" force="true"/>
         <env name="LEGACY_COMMUNITY_DB_DATABASE" value="test" force="true"/>
         <env name="LEGACY_COMMUNITY_DB_PREFIX" value="legacy_stvc_" force="true"/>
+        <env name="LEGACY_FORUM_DB_DATABASE" value="test" force="true"/>
+        <env name="LEGACY_FORUM_DB_PREFIX" value="legacy_stvcforum_" force="true"/>
+        <env name="STVC_NICKNAME_ALIASES" value="" force="true"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>

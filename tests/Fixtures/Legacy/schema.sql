@@ -505,3 +505,84 @@ CREATE TABLE IF NOT EXISTS `legacy_stvc_users_geloescht` (
   `zeit` int(11) DEFAULT NULL,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Alte Forum-Datenbank stvcforum (Verbindung legacy_forum). In Tests liegen die Tabellen
+-- mit dem Praefix legacy_stvcforum_ in der Test-Datenbank. Spalten wie im Original
+-- (DATEN/legacy/mysql/stvcforum.sql), Engine und Zeichensatz wie die uebrigen Fixtures.
+CREATE TABLE IF NOT EXISTS `legacy_stvcforum_kategorien` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `reihenfolge` int(11) DEFAULT NULL,
+  `kategoriename` varchar(50) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `reihenfolge` (`reihenfolge`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `legacy_stvcforum_foren` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `reihenfolge` int(11) DEFAULT NULL,
+  `kategorie_id` int(11) DEFAULT NULL,
+  `titel` varchar(255) NOT NULL DEFAULT '0',
+  `beschreibung` varchar(255) NOT NULL DEFAULT '',
+  `themenanzahl` int(11) DEFAULT 0,
+  `beitragsanzahl` int(11) DEFAULT 0,
+  `letzterbeitraguser` varchar(20) DEFAULT NULL,
+  `letzterbeitragzeit` int(11) DEFAULT NULL,
+  `moderatoren` varchar(255) DEFAULT NULL,
+  `umfragen_erlauben` char(1) DEFAULT '0',
+  `exklusiv` char(1) DEFAULT '0',
+  `spezial` varchar(20) DEFAULT NULL,
+  `letzterthemaid` int(11) DEFAULT 0,
+  `letzterbeitragid` int(11) DEFAULT 0,
+  `letztethemaseite` mediumint(9) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `kategorie_id` (`kategorie_id`),
+  KEY `reihenfolge` (`reihenfolge`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `legacy_stvcforum_themen` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `forum_id` int(11) DEFAULT NULL,
+  `titel` varchar(255) DEFAULT NULL,
+  `beschreibung` varchar(255) DEFAULT NULL,
+  `autor` varchar(20) DEFAULT NULL,
+  `antworten` int(11) DEFAULT 0,
+  `aufrufe` int(11) DEFAULT 0,
+  `bewertungen` text DEFAULT NULL,
+  `punkteproeintrag` mediumint(9) NOT NULL DEFAULT -1,
+  `erstellungszeit` int(11) NOT NULL DEFAULT 0,
+  `letzterbeitraguser` varchar(20) DEFAULT NULL,
+  `letzterbeitragzeit` int(11) DEFAULT NULL,
+  `aktiv` int(11) DEFAULT NULL,
+  `wichtig` int(11) DEFAULT NULL,
+  `umfrageoptionen` smallint(6) DEFAULT 0,
+  `letzterbeitragid` int(11) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `forum_id` (`forum_id`),
+  KEY `letzterbeitragid` (`letzterbeitragid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `legacy_stvcforum_beitraege` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `thema_id` int(11) DEFAULT NULL,
+  `autor` varchar(20) DEFAULT NULL,
+  `betreff` varchar(255) DEFAULT NULL,
+  `beitrag` text DEFAULT NULL,
+  `zeit` int(11) DEFAULT NULL,
+  `editieren` int(11) DEFAULT NULL,
+  `ersterbeitrag` int(11) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `zeit` (`zeit`),
+  KEY `thema_id` (`thema_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `legacy_stvcforum_status` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `nickname` varchar(20) DEFAULT NULL,
+  `statustyp` char(1) DEFAULT NULL,
+  `statuswert` int(11) NOT NULL DEFAULT 0,
+  `zusatzangaben` int(11) DEFAULT NULL,
+  `zeit` int(11) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `statustyp` (`statustyp`),
+  KEY `statuswert` (`statuswert`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

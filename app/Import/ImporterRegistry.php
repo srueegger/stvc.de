@@ -10,6 +10,10 @@ use App\Import\Importers\CharacterImporter;
 use App\Import\Importers\CommentImporter;
 use App\Import\Importers\EpisodeImporter;
 use App\Import\Importers\FileArchiveImporter;
+use App\Import\Importers\ForumPostImporter;
+use App\Import\Importers\ForumStructureImporter;
+use App\Import\Importers\ForumSubscriptionImporter;
+use App\Import\Importers\ForumThreadImporter;
 use App\Import\Importers\Importer;
 use App\Import\Importers\MediaImporter;
 use App\Import\Importers\MemberImporter;
@@ -26,7 +30,8 @@ class ImporterRegistry
 {
     /** @var list<string> */
     public const ORDER = [
-        'members', 'awards', 'authors', 'series', 'episodes', 'viewerships', 'characters', 'articles',
+        'members', 'awards', 'forum_structure', 'forum_threads', 'forum_posts', 'forum_subscriptions',
+        'authors', 'series', 'episodes', 'viewerships', 'characters', 'articles',
         'reviews', 'archive', 'files', 'media', 'comments', 'redirects',
     ];
 
@@ -34,6 +39,10 @@ class ImporterRegistry
     private const MAP = [
         'members' => MemberImporter::class,
         'awards' => AwardImporter::class,
+        'forum_structure' => ForumStructureImporter::class,
+        'forum_threads' => ForumThreadImporter::class,
+        'forum_posts' => ForumPostImporter::class,
+        'forum_subscriptions' => ForumSubscriptionImporter::class,
         'authors' => AuthorImporter::class,
         'series' => SeriesImporter::class,
         'episodes' => EpisodeImporter::class,

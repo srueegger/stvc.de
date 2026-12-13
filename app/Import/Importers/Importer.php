@@ -63,6 +63,21 @@ abstract class Importer
         }
     }
 
+    /**
+     * One warning per legacy nickname without account, most frequent first. Names the
+     * nickname and its frequency only, never content.
+     *
+     * @param  array<string, int>  $counts  decoded nickname => occurrences
+     */
+    protected function warnUnresolvedNicknames(ImportReport $report, array $counts, string $unit): void
+    {
+        arsort($counts);
+
+        foreach ($counts as $nickname => $count) {
+            $report->warn($this->key(), "nickname:{$nickname}", "Nickname ohne Konto ({$count} {$unit})");
+        }
+    }
+
     protected function legacy(): Connection
     {
         return DB::connection('legacy');

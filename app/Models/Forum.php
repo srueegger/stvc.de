@@ -18,7 +18,7 @@ class Forum extends Model
 
     protected $fillable = [
         'category_id', 'name', 'slug', 'description', 'position', 'points_per_post',
-        'polls_allowed', 'access', 'is_legacy',
+        'polls_allowed', 'access', 'locally_modified_at', 'is_legacy',
     ];
 
     protected $attributes = [
@@ -41,6 +41,7 @@ class Forum extends Model
             'threads_count' => 'integer',
             'posts_count' => 'integer',
             'last_post_id' => 'integer',
+            'locally_modified_at' => 'datetime',
             'is_legacy' => 'boolean',
         ];
     }
