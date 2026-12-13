@@ -207,7 +207,7 @@ class MemberImporter extends Importer
             'points' => max(0, (int) $row->punkte),
             'bonus_points' => max(0, (int) $row->bonuspunkte),
             'family_points' => max(0, (int) $row->familiepunkte),
-            'activity_rate' => max(0, (int) round((float) $row->aktivitaetsquote)),
+            'activity_rate' => max(0.0, round((float) $row->aktivitaetsquote, 3)),
             'legacy_character_points' => max(0, (int) $row->charakterpunkte),
             'legacy_rank' => $rank,
             'pending_roles' => $this->pendingRoles($row),
