@@ -203,7 +203,7 @@ class Points
     }
 
     /** Sum of today's limited bookings (day of config('app.timezone')). */
-    private static function bookedToday(User $locked): int
+    public static function bookedToday(User $locked): int
     {
         $now = now()->setTimezone(config('app.timezone'));
 

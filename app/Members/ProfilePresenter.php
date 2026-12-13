@@ -29,6 +29,8 @@ final class ProfilePresenter
      *     initial: string,
      *     avatar: string|null,
      *     rank: string,
+     *     points: int|null,
+     *     character_points: int|null,
      *     member_since: string,
      *     last_seen: string|null,
      *     unclaimed: bool,
@@ -50,6 +52,8 @@ final class ProfilePresenter
             'initial' => self::initial($owner->name),
             'avatar' => null,
             'rank' => self::rank($owner),
+            'points' => null,
+            'character_points' => null,
             'member_since' => self::memberSince($owner)->translatedFormat('j. F Y'),
             'last_seen' => null,
             'unclaimed' => $unclaimed,
@@ -66,6 +70,8 @@ final class ProfilePresenter
             return $data;
         }
 
+        $data['points'] = (int) $owner->points;
+        $data['character_points'] = (int) $owner->character_points;
         $data['avatar'] = self::avatar($owner, 'profile');
         $data['last_seen'] = $owner->last_seen_at?->translatedFormat('F Y');
         $data['awards'] = self::awards($owner);

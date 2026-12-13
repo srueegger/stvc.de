@@ -129,6 +129,7 @@ return [
         'nav' => [
             ['label' => 'Forum', 'route' => 'forum.index', 'auth' => false, 'subscriptions' => true],
             ['label' => 'Mitglieder', 'url' => '/mitglieder', 'auth' => false],
+            ['label' => 'Rangliste', 'route' => 'members.leaderboard', 'auth' => false],
             ['label' => 'Mein Profil', 'url' => '{profile}', 'auth' => true],
             ['label' => 'Konto', 'route' => 'account.show', 'auth' => true],
             ['label' => 'Moderation', 'route' => 'forum.moderation.reports', 'auth' => true, 'moderation' => true],

@@ -1713,6 +1713,119 @@
         vertical-align: middle;
         border-radius: 0;
     }
+
+    /* Punkte: Zeitraum-Tabs, Rangliste, Kennzahlen und Buchungen */
+    .points-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .points-tab {
+        display: inline-flex;
+        align-items: center;
+        min-height: 2.75rem;
+        padding: 0 1rem;
+        border: 1px solid var(--line2);
+        border-radius: 999px;
+        color: var(--text2);
+        font-weight: 600;
+        text-decoration: none;
+    }
+
+    .points-tab:hover,
+    .points-tab:focus-visible {
+        border-color: var(--accent);
+        color: var(--link-hover);
+    }
+
+    .points-tab[aria-current='page'] {
+        border-color: var(--accent-bg);
+        background: var(--accent-bg);
+        color: var(--on-accent);
+    }
+
+    .points-board {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .points-row,
+    .points-booking {
+        display: grid;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.75rem 1.25rem;
+    }
+
+    .points-row {
+        grid-template-columns: 2.5rem 2.5rem minmax(0, 1fr) auto;
+    }
+
+    .points-booking {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .points-row + .points-row,
+    .points-booking + .points-booking {
+        border-top: 1px solid var(--line);
+    }
+
+    .points-place {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 2.25rem;
+        height: 2.25rem;
+        border-radius: 999px;
+        color: var(--muted);
+        font-family: var(--font-display);
+        font-size: 1.25rem;
+        font-weight: 700;
+    }
+
+    .points-place-top {
+        background: var(--accent-bg);
+        color: var(--on-accent);
+    }
+
+    .points-value {
+        font-family: var(--font-display);
+        font-size: 1.375rem;
+        font-weight: 700;
+        line-height: 1;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .points-value-negative {
+        color: var(--text2);
+    }
+
+    .points-figures {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+        gap: 1rem 1.5rem;
+        margin: 0;
+    }
+
+    .points-figures dt {
+        font-size: 0.875rem;
+        color: var(--muted);
+    }
+
+    .points-figures dd {
+        margin: 0;
+        font-family: var(--font-display);
+        font-size: 1.75rem;
+        font-weight: 700;
+        line-height: 1.2;
+        overflow-wrap: anywhere;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {

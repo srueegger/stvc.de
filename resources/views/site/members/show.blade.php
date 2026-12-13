@@ -42,6 +42,7 @@
                     <dd class="m-0 font-semibold">{{ $profile['location'] }}</dd>
                 </div>
             @endif
+            @includeWhen($profile['points'] !== null, 'site.members.partials.standing')
             @stack('member-profile.facts')
         </dl>
 

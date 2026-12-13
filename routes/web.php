@@ -4,6 +4,7 @@ use App\Http\Controllers\Account\AccountController;
 use App\Http\Controllers\Auth\LogoutController;
 use App\Http\Controllers\Auth\VerifyEmailController;
 use App\Http\Controllers\Preview\ArticlePreviewController;
+use App\Http\Controllers\Site\Account\PointsController;
 use App\Http\Controllers\Site\ArchiveIndexController;
 use App\Http\Controllers\Site\ArchivePageController;
 use App\Http\Controllers\Site\ArchiveSectionController;
@@ -20,6 +21,7 @@ use App\Http\Controllers\Site\Forum\PostPermalinkController;
 use App\Http\Controllers\Site\Forum\SubscriptionController;
 use App\Http\Controllers\Site\Forum\ThreadController;
 use App\Http\Controllers\Site\HomeController;
+use App\Http\Controllers\Site\LeaderboardController;
 use App\Http\Controllers\Site\MagazineController;
 use App\Http\Controllers\Site\MemberIndexController;
 use App\Http\Controllers\Site\MemberProfileController;
@@ -122,6 +124,7 @@ Route::post('/email-bestaetigen/senden', [VerifyEmailController::class, 'send'])
 Route::middleware('member')->prefix('konto')->group(function () {
     Route::get('/', [AccountController::class, 'show'])->name('account.show');
     Route::get('/profil', ProfileSettings::class)->name('account.profile');
+    Route::get('/punkte', PointsController::class)->name('account.points');
     Route::get('/einstellungen', AccountSettings::class)->name('account.settings');
     Route::get('/email-bestaetigen', [AccountController::class, 'confirmEmail'])
         ->middleware('throttle:6,1')
@@ -132,6 +135,8 @@ Route::middleware('member')->prefix('konto')->group(function () {
 // jedes Zeichen enthalten (auch "/" aus Altdaten); spaetere Unterseiten eines Profils muessen
 // deshalb vor members.show registriert werden.
 Route::get('/mitglieder', MemberIndexController::class)->name('members.index');
+// Die Rangliste steht vor dem Profil: ein Mitglied namens "rangliste" bleibt nur ueber den Nicknamen mit anderer Schreibweise erreichbar.
+Route::get('/mitglieder/rangliste', LeaderboardController::class)->name('members.leaderboard');
 Route::get('/mitglieder/{nickname}', MemberProfileController::class)
     ->where('nickname', '.+')
     ->name('members.show');
