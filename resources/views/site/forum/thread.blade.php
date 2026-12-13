@@ -1,5 +1,9 @@
 <x-layouts.community :meta="$meta">
-    <div class="flex flex-col gap-8">
+    @if ($moderates)
+        @include('site.forum.partials.editor-assets')
+    @endif
+    {{-- Moderationsmodus: ausgewählte Beiträge zum Zusammenfügen (nur für Moderatoren). --}}
+    <div class="flex flex-col gap-8" @if ($moderates) x-data="{ selecting: false, selected: [] }" @endif>
         <header class="flex flex-col gap-2">
             <h1 class="m-0 text-3xl nav:text-4xl">{{ $thread->title }}</h1>
             @if (filled($thread->description))
@@ -14,6 +18,9 @@
                         <span class="forum-badge">Geschlossen</span>
                     @endif
                 </p>
+            @endif
+            @if ($moderates)
+                <livewire:forum.thread-moderation :thread="$thread" :key="'moderation-thread-'.$thread->id" />
             @endif
         </header>
 

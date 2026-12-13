@@ -31,18 +31,7 @@ class CreateThread
     {
         Gate::forUser($author)->authorize('createThread', $forum);
 
-        $title = self::plain($title);
-        $description = self::plain((string) $description);
-
-        Validator::make(['title' => $title, 'description' => $description], [
-            'title' => ['required', 'string', 'min:3', 'max:120'],
-            'description' => ['nullable', 'string', 'max:255'],
-        ], [
-            'title.required' => 'Bitte gib einen Titel ein.',
-            'title.min' => 'Der Titel braucht mindestens 3 Zeichen.',
-            'title.max' => 'Der Titel darf höchstens 120 Zeichen lang sein.',
-            'description.max' => 'Die Beschreibung darf höchstens 255 Zeichen lang sein.',
-        ])->validate();
+        [$title, $description] = self::titleAndDescription($title, $description);
 
         $body = PostBody::clean($body);
 
@@ -59,7 +48,7 @@ class CreateThread
             $thread = ForumThread::query()->create([
                 'forum_id' => $forum->id,
                 'title' => $title,
-                'description' => $description === '' ? null : $description,
+                'description' => $description,
                 'author_id' => $author->id,
             ]);
 
@@ -88,6 +77,32 @@ class CreateThread
             ['user_id' => $user->id, 'thread_id' => $thread->id],
             ['notify_by_email' => (bool) $user->forum_notifications],
         );
+    }
+
+    /**
+     * Title and description as one line of plain text each, validated (also for renaming by
+     * moderators). An empty description becomes null.
+     *
+     * @return array{0: string, 1: string|null}
+     *
+     * @throws ValidationException
+     */
+    public static function titleAndDescription(string $title, ?string $description): array
+    {
+        $title = self::plain($title);
+        $description = self::plain((string) $description);
+
+        Validator::make(['title' => $title, 'description' => $description], [
+            'title' => ['required', 'string', 'min:3', 'max:120'],
+            'description' => ['nullable', 'string', 'max:255'],
+        ], [
+            'title.required' => 'Bitte gib einen Titel ein.',
+            'title.min' => 'Der Titel braucht mindestens 3 Zeichen.',
+            'title.max' => 'Der Titel darf höchstens 120 Zeichen lang sein.',
+            'description.max' => 'Die Beschreibung darf höchstens 255 Zeichen lang sein.',
+        ])->validate();
+
+        return [$title, $description === '' ? null : $description];
     }
 
     /** One line of plain text: trimmed, whitespace runs and control characters collapsed. */

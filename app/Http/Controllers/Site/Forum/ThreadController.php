@@ -85,6 +85,9 @@ class ThreadController
             'forum' => $forum,
             'posts' => $posts,
             'canReply' => $canReply,
+            // Moderation menus (and the Filament assets) only for moderators of the forum.
+            'moderates' => $moderator,
+            'firstPostId' => $moderator ? $thread->firstPost()?->id : null,
             // The reply form sits below the last page; quote links lead there.
             'showReplyForm' => $canReply && $posts->onLastPage(),
             'replyUrl' => $thread->url(max(1, $posts->lastPage())),

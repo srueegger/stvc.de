@@ -222,3 +222,63 @@
 .fi-fo-rich-editor .tiptap blockquote p::after {
     content: none;
 }
+
+/* Menü „Moderation“ (Themenseite): Auslöser wie .button-ghost, Liste in den Tokens */
+.forum-moderation .fi-dropdown-trigger .fi-btn {
+    background: transparent;
+    color: var(--text2);
+    border: 1px solid var(--line3);
+    box-shadow: none;
+    font-weight: 600;
+}
+
+.forum-moderation .fi-dropdown-trigger .fi-btn:hover {
+    border-color: var(--line4);
+    color: var(--text);
+}
+
+.forum-moderation .fi-dropdown-trigger .fi-btn .fi-icon {
+    color: var(--muted);
+}
+
+.forum-moderation .fi-dropdown-panel {
+    width: max-content;
+    max-width: min(22rem, calc(100vw - 2rem));
+    background: var(--surface);
+    border-radius: 4px;
+    box-shadow: 0 0 0 1px var(--line2), 0 10px 15px -3px rgb(0 0 0 / 0.4);
+}
+
+.forum-moderation .fi-dropdown-list-item {
+    min-height: 2.75rem;
+    color: var(--text);
+}
+
+.forum-moderation .fi-dropdown-list-item-label {
+    color: var(--text);
+    overflow: visible;
+    white-space: normal;
+}
+
+.forum-moderation .fi-dropdown-list-item:hover,
+.forum-moderation .fi-dropdown-list-item:focus-visible {
+    background: var(--accent-soft);
+}
+
+.forum-moderation .fi-dropdown-list-item:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+}
+
+/* Auswahlfeld im Dialog „Thema verschieben“ */
+.fi-select-input {
+    background: var(--field);
+    color: var(--text);
+    font: inherit;
+}
+
+.fi-select-input option,
+.fi-select-input optgroup {
+    background: var(--field);
+    color: var(--text);
+}

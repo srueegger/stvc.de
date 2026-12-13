@@ -117,6 +117,12 @@ class ForumThread extends Model
         return $current;
     }
 
+    /** The opening post: the oldest post that is not deleted (hidden ones included). */
+    public function firstPost(): ?ForumPost
+    {
+        return $this->posts()->orderBy('created_at')->orderBy('id')->first();
+    }
+
     /** @return BelongsTo<Forum, $this> */
     public function forum(): BelongsTo
     {

@@ -3,6 +3,7 @@
 namespace App\Livewire\Forum;
 
 use App\Forum\Actions\UpdatePost;
+use App\Forum\Moderation\ModeratePost;
 use App\Livewire\Forum\Concerns\HasForumEditor;
 use App\Models\ForumPost;
 use App\Models\ForumThread;
@@ -12,10 +13,11 @@ use Filament\Actions\Contracts\HasActions;
 use Filament\Schemas\Contracts\HasSchemas;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
-/** /forum/beitrag/{post}/bearbeiten: the author edits the own post. */
+/** /forum/beitrag/{post}/bearbeiten: the author edits the own post, a moderator of the forum any post. */
 class EditPost extends Component implements HasActions, HasSchemas
 {
     use HasForumEditor;
@@ -26,18 +28,21 @@ class EditPost extends Component implements HasActions, HasSchemas
     public function mount(ForumPost $post): void
     {
         $post->loadMissing('thread.forum');
-        $this->authorize('update', $post);
+        abort_unless(Gate::any(['update', 'moderate'], $post), 403);
 
         $this->post = $post;
         $this->form->fill(['body' => $post->body]);
     }
 
-    public function save(UpdatePost $update): void
+    public function save(UpdatePost $update, ModeratePost $moderate): void
     {
         /** @var User $user */
         $user = Auth::user();
 
-        $this->runWrite(fn () => $update->handle($user, $this->post, $this->editorHtml()));
+        // The author's own edit stays a normal edit, also for moderators.
+        $this->runWrite(fn () => $user->can('update', $this->post)
+            ? $update->handle($user, $this->post, $this->editorHtml())
+            : $moderate->handle($user, $this->post, $this->editorHtml()));
 
         $this->redirect($this->post->url());
     }
@@ -50,7 +55,7 @@ class EditPost extends Component implements HasActions, HasSchemas
         return view('livewire.forum.edit-post', ['thread' => $thread])->layout('components.layouts.community', [
             'meta' => new PageMeta(
                 title: 'Beitrag bearbeiten',
-                description: 'Bearbeite deinen Beitrag im Thema '.$thread->title.'.',
+                description: 'Bearbeite den Beitrag im Thema '.$thread->title.'.',
                 index: false,
                 breadcrumbs: [
                     ['label' => 'Startseite', 'url' => '/'],
