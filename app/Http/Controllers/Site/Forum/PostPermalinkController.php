@@ -10,7 +10,10 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
-/** /forum/beitrag/{id}: to the thread page that contains the post, with its anchor. */
+/**
+ * /forum/beitrag/{id}: to the thread page that contains the post, with its anchor; a merged
+ * post leads to the post it went into.
+ */
 class PostPermalinkController
 {
     public function __invoke(Request $request, string $post): RedirectResponse
@@ -18,7 +21,7 @@ class PostPermalinkController
         /** @var User|null $viewer */
         $viewer = $request->user();
 
-        $post = ForumPost::query()->with('thread.forum')->find((int) $post);
+        $post = ForumPost::forPermalink((int) $post);
 
         abort_if($post === null || Gate::forUser($viewer)->denies('view', $post), 404);
 

@@ -671,3 +671,28 @@ it('refuses moderation of a deleted thread and deletes a thread only once', func
     Event::assertDispatchedTimes(ForumPostDeleted::class, 2);
     expect(Activity::query()->where('log_name', 'forum')->where('description', 'thread-deleted')->count())->toBe(1);
 });
+
+it('leads permalinks of merged posts to the post they went into, as long as that one is visible', function () {
+    $forum = forumModerationTestForum();
+    $moderator = forumModerationTestModerator($forum);
+    $author = User::factory()->create();
+    $thread = forumModerationTestThread($forum, [User::factory()->create(), $author, $author, $author]);
+    [, $keeper, $middle, $absorbed] = forumModerationTestPosts($thread);
+
+    // Merged twice: $absorbed went into $middle, which went into $keeper later.
+    app(MergePosts::class)->handle($moderator, $thread, [$middle->id, $absorbed->id]);
+    app(MergePosts::class)->handle($moderator, $thread, [$keeper->id, $middle->id]);
+
+    expect(ForumPost::withTrashed()->find($absorbed->id)->merged_into_post_id)->toBe($middle->id)
+        ->and(ForumPost::withTrashed()->find($middle->id)->merged_into_post_id)->toBe($keeper->id)
+        ->and($keeper->refresh()->merged_into_post_id)->toBeNull();
+
+    $this->get($absorbed->url())->assertRedirect($thread->url().'#beitrag-'.$keeper->id);
+    $this->get('/community/forum/beitragid-'.$absorbed->id.'.stvc')->assertStatus(301)->assertHeader('Location', url($keeper->url()));
+
+    app(HidePost::class)->handle($moderator, $keeper);
+
+    $this->get($absorbed->url())->assertNotFound();
+    $this->get('/community/forum/beitragid-'.$absorbed->id.'.stvc')->assertStatus(302)->assertHeader('Location', url('/forum'));
+    $this->actingAs($moderator)->get($absorbed->url())->assertRedirect($thread->url().'#beitrag-'.$keeper->id);
+});

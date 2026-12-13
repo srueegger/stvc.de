@@ -111,10 +111,10 @@ final class LegacyForumUrl
         return $thread->url(min($lastPage, self::convertPage($page, self::LEGACY_POSTS_PER_PAGE, $perPage)));
     }
 
-    /** Only posts a guest may see; the permalink finds the page itself. */
+    /** Only posts a guest may see (a merged one: the post it went into); the permalink finds the page itself. */
     private static function post(?int $id): string
     {
-        $post = $id === null ? null : ForumPost::query()->with('thread.forum')->find($id);
+        $post = $id === null ? null : ForumPost::forPermalink($id);
 
         if ($post === null || Gate::forUser(null)->denies('view', $post)) {
             return self::FALLBACK;

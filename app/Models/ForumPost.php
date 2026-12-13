@@ -48,6 +48,7 @@ class ForumPost extends Model
             'edited_at' => 'datetime',
             'locally_modified_at' => 'datetime',
             'is_legacy' => 'boolean',
+            'merged_into_post_id' => 'integer',
         ];
     }
 
@@ -142,6 +143,24 @@ class ForumPost extends Model
         }
 
         return (bool) $this->delete();
+    }
+
+    /**
+     * The post a permalink shows: the post itself, or for a post merged into another one the
+     * post it went into (over several merges, too). Deleted, hidden and invisible posts are
+     * the caller's business (policy view).
+     */
+    public static function forPermalink(int $id): ?self
+    {
+        $post = static::withTrashed()->with('thread.forum')->find($id);
+        $seen = [];
+
+        while ($post !== null && $post->trashed() && $post->merged_into_post_id !== null && ! isset($seen[$post->id])) {
+            $seen[$post->id] = true;
+            $post = static::withTrashed()->with('thread.forum')->find($post->merged_into_post_id);
+        }
+
+        return $post;
     }
 
     /** Relative permalink; the route resolves it to the thread page and anchor. */

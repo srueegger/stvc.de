@@ -15,7 +15,7 @@ use Illuminate\Validation\ValidationException;
  * A moderator merges at least two posts of one thread by the same author (same account, or
  * same name for posts without account). The oldest keeps id and time and gets the contents
  * in chronological order, separated by <hr>; the others are soft-deleted without
- * ForumPostDeleted (no points are deducted).
+ * ForumPostDeleted (no points are deducted) and remember the keeper (merged_into_post_id).
  */
 class MergePosts
 {
@@ -87,8 +87,9 @@ class MergePosts
                 'locally_modified_at' => now(),
             ])->save();
 
-            $merged->each(function (ForumPost $post): void {
-                $post->forceFill(['locally_modified_at' => now()])->save();
+            $merged->each(function (ForumPost $post) use ($keeper): void {
+                // Permalinks (also links in legacy posts) lead to the keeper from now on.
+                $post->forceFill(['locally_modified_at' => now(), 'merged_into_post_id' => $keeper->id])->save();
                 $post->delete();
             });
 
