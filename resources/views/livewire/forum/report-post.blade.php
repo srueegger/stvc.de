@@ -4,7 +4,7 @@
         <p class="m-0 font-semibold text-text2" role="status" data-test="report-sent">{{ \App\Livewire\Forum\ReportPost::SENT_MESSAGE }}</p>
     @else
         <details class="forum-report-details" @error('reason') open @enderror>
-            <summary class="button-ghost" data-test="report-toggle">Melden</summary>
+            <summary class="button-ghost" data-test="report-toggle"><x-heroicon-o-flag aria-hidden="true" class="size-5" />Melden</summary>
             <form wire:submit="report" class="forum-report-form" novalidate>
                 <div class="grid gap-1">
                     <label for="report-reason-{{ $post->id }}" class="font-semibold text-text2">Warum meldest du diesen Beitrag?</label>
