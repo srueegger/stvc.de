@@ -76,7 +76,7 @@ class ForumPost extends Model
 
         $query->where(fn (Builder $q) => $q
             ->where($hidden, false)
-            ->orWhereHas('thread.forum.moderators', fn (Builder $m) => $m->whereKey($viewer->id)));
+            ->orWhereHas('thread.forum.confirmedModerators', fn (Builder $m) => $m->whereKey($viewer->id)));
     }
 
     public function searchableAs(): string

@@ -87,7 +87,7 @@ it('shows a moderator the own moderators forum', function () {
     $secret = forumReadTestForum(['name' => 'Bereitschaftsraum', 'access' => ForumAccess::Moderators]);
     forumReadTestThread($secret, 1, ['title' => 'Geheimes Thema']);
     $moderator = User::factory()->create();
-    $secret->moderators()->attach($moderator);
+    $secret->moderators()->attach($moderator, ['confirmed_at' => now()]);
 
     $this->actingAs($moderator)->get('/forum')->assertOk()->assertSeeText('Bereitschaftsraum')->assertSeeText('Geheimes Thema');
     $this->actingAs($moderator)->get('/forum/'.$secret->slug)->assertOk()->assertSeeText('Geheimes Thema');
@@ -127,7 +127,7 @@ it('shows a hidden post only to a moderator of the forum, marked as hidden', fun
     $thread = forumReadTestThread($forum, 1);
     ForumPost::factory()->for($thread, 'thread')->hidden()->createQuietly(['body' => '<p>Verborgene Nachricht</p>']);
     $moderator = User::factory()->create();
-    $forum->moderators()->attach($moderator);
+    $forum->moderators()->attach($moderator, ['confirmed_at' => now()]);
 
     $this->get($thread->url())->assertOk()->assertDontSeeText('Verborgene Nachricht')->assertDontSeeText('Ausgeblendet');
     $this->actingAs(User::factory()->create())->get($thread->url())->assertDontSeeText('Verborgene Nachricht');
@@ -219,7 +219,7 @@ it('counts only visible posts for the permalink position', function () {
     $first->forceFill(['is_hidden' => true])->saveQuietly();
     $extra = ForumPost::factory()->for($thread, 'thread')->createQuietly(['created_at' => now()]);
     $moderator = User::factory()->create();
-    $forum->moderators()->attach($moderator);
+    $forum->moderators()->attach($moderator, ['confirmed_at' => now()]);
 
     $this->get($extra->url())->assertRedirect($thread->url().'#beitrag-'.$extra->id);
     $this->actingAs($moderator)->get($extra->url())->assertRedirect($thread->url(2).'#beitrag-'.$extra->id);
@@ -233,7 +233,7 @@ it('answers 404 for permalinks of hidden, deleted, invisible or unknown posts', 
     $deleted->delete();
     $secret = forumReadTestThread(forumReadTestForum(['access' => ForumAccess::Admins]), 1);
     $moderator = User::factory()->create();
-    $forum->moderators()->attach($moderator);
+    $forum->moderators()->attach($moderator, ['confirmed_at' => now()]);
 
     $this->get($hidden->url())->assertNotFound();
     $this->get($deleted->url())->assertNotFound();

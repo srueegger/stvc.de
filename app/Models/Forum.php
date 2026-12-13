@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 class Forum extends Model
 {
@@ -49,7 +50,7 @@ class Forum extends Model
     /**
      * Forums the viewer may see: `all` for everyone (guests included); `moderators` for
      * admins, global moderators and the moderators of that forum; `admins` for admins only.
-     * Roles and assignments count only for verified members.
+     * Roles and assignments count only for verified members, assignments only once confirmed.
      *
      * @param  Builder<self>  $query
      */
@@ -77,7 +78,7 @@ class Forum extends Model
             ->where($access, ForumAccess::All->value)
             ->orWhere(fn (Builder $q) => $q
                 ->where($access, ForumAccess::Moderators->value)
-                ->whereHas('moderators', fn (Builder $m) => $m->whereKey($viewer->id))));
+                ->whereHas('confirmedModerators', fn (Builder $m) => $m->whereKey($viewer->id))));
     }
 
     public function isVisibleTo(?User $viewer): bool
@@ -91,7 +92,7 @@ class Forum extends Model
 
     /**
      * Forums the member moderates and sees: all visible ones for admins and global moderators,
-     * otherwise the assigned ones (verified members only); same rule as isModeratedBy().
+     * otherwise the confirmed assignments (verified members only); same rule as isModeratedBy().
      *
      * @param  Builder<self>  $query
      */
@@ -106,11 +107,11 @@ class Forum extends Model
         $query->visibleTo($user);
 
         if (! $user->isForumAdmin() && ! $user->isGlobalForumModerator()) {
-            $query->whereHas('moderators', fn (Builder $m) => $m->whereKey($user->id));
+            $query->whereHas('confirmedModerators', fn (Builder $m) => $m->whereKey($user->id));
         }
     }
 
-    /** Admins, global moderators and the moderators assigned to this forum (verified members only). */
+    /** Admins, global moderators and the confirmed moderators of this forum (verified members only). */
     public function isModeratedBy(?User $user): bool
     {
         if ($user === null || ! $user->isVerifiedMember()) {
@@ -119,7 +120,7 @@ class Forum extends Model
 
         return $user->isForumAdmin()
             || $user->isGlobalForumModerator()
-            || $this->moderators()->whereKey($user->id)->exists();
+            || $this->confirmedModerators()->whereKey($user->id)->exists();
     }
 
     /** @return BelongsTo<ForumCategory, $this> */
@@ -134,10 +135,55 @@ class Forum extends Model
         return $this->hasMany(ForumThread::class);
     }
 
-    /** @return BelongsToMany<User, $this> */
+    /**
+     * All moderator assignments, pending ones included: those from the legacy import stay
+     * pending (confirmed_at null, no rights) until an admin confirms them.
+     *
+     * @return BelongsToMany<User, $this>
+     */
     public function moderators(): BelongsToMany
     {
-        return $this->belongsToMany(User::class, 'forum_moderator');
+        return $this->belongsToMany(User::class, 'forum_moderator')->withPivot('confirmed_at');
+    }
+
+    /**
+     * Assignments that grant rights: confirmed by an admin.
+     *
+     * @return BelongsToMany<User, $this>
+     */
+    public function confirmedModerators(): BelongsToMany
+    {
+        return $this->moderators()->wherePivotNotNull('confirmed_at');
+    }
+
+    /**
+     * Assignments from the legacy import an admin has not confirmed yet.
+     *
+     * @return BelongsToMany<User, $this>
+     */
+    public function pendingModerators(): BelongsToMany
+    {
+        return $this->moderators()->wherePivotNull('confirmed_at');
+    }
+
+    /**
+     * The admin's choice of moderators (backend): these are confirmed (a pending assignment
+     * among them too), other confirmed ones removed. Pending assignments not chosen stay pending.
+     *
+     * @param  array<int|string>  $userIds
+     */
+    public function setConfirmedModerators(array $userIds): void
+    {
+        $ids = array_values(array_unique(array_map(intval(...), $userIds)));
+        $now = now();
+
+        DB::transaction(function () use ($ids, $now): void {
+            $this->confirmedModerators()->newPivotQuery()->whereNotIn('user_id', $ids)->delete();
+            $this->pendingModerators()->newPivotQuery()->whereIn('user_id', $ids)->update(['confirmed_at' => $now]);
+
+            $assigned = $this->moderators()->newPivotQuery()->pluck('user_id')->map(fn ($id): int => (int) $id)->all();
+            $this->moderators()->attach(array_values(array_diff($ids, $assigned)), ['confirmed_at' => $now]);
+        });
     }
 
     /** @return BelongsTo<ForumPost, $this> */

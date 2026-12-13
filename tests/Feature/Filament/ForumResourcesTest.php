@@ -15,6 +15,7 @@ use App\Models\ForumCategory;
 use App\Models\ForumThread;
 use App\Models\User;
 use Filament\Actions\Testing\TestAction;
+use Illuminate\Support\Facades\DB;
 use Spatie\Activitylog\Models\Activity;
 
 use function Pest\Laravel\actingAs;
@@ -221,4 +222,33 @@ it('sets locally_modified_at when categories are reordered by drag and drop', fu
     expect($b->fresh()->position)->toBeLessThan($a->fresh()->position)
         ->and($a->fresh()->locally_modified_at)->not->toBeNull()
         ->and($b->fresh()->locally_modified_at)->not->toBeNull();
+});
+
+it('lets moderators added by an admin moderate at once and keeps legacy assignments pending', function () {
+    actingAs(forumTestAdmin());
+    $forum = Forum::factory()->create();
+    [$added, $legacy, $confirmedLater] = User::factory()->count(3)->claimed()->create();
+    $forum->moderators()->attach([$legacy->id, $confirmedLater->id]);
+
+    livewire(EditForum::class, ['record' => $forum->getKey()])
+        ->assertSee('Vorgemerkt aus dem Altsystem')
+        ->assertFormSet(['moderators' => []])
+        ->fillForm(['name' => 'Anders benannt', 'moderators' => [$added->id, $confirmedLater->id]])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    $confirmed = DB::table('forum_moderator')->where('forum_id', $forum->id)->pluck('confirmed_at', 'user_id');
+    expect($forum->refresh()->isModeratedBy($added))->toBeTrue()
+        ->and($forum->isModeratedBy($confirmedLater))->toBeTrue()
+        ->and($forum->isModeratedBy($legacy))->toBeFalse()
+        ->and($confirmed[$legacy->id])->toBeNull()
+        ->and($confirmed[$added->id])->not->toBeNull();
+
+    // Removing a confirmed moderator leaves the pending assignment alone.
+    livewire(EditForum::class, ['record' => $forum->getKey()])
+        ->fillForm(['moderators' => [$added->id]])
+        ->call('save');
+
+    expect(DB::table('forum_moderator')->where('forum_id', $forum->id)->pluck('user_id')->sort()->values()->all())
+        ->toBe(collect([$added->id, $legacy->id])->sort()->values()->all());
 });

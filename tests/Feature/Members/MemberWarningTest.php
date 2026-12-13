@@ -31,7 +31,7 @@ beforeEach(function () {
 function memberWarningTestPost(?User $author): array
 {
     $forum = Forum::factory()->for(ForumCategory::factory(), 'category')->create();
-    $forum->moderators()->attach($moderator = User::factory()->create());
+    $forum->moderators()->attach($moderator = User::factory()->create(), ['confirmed_at' => now()]);
 
     $thread = ForumThread::factory()->for($forum)->createQuietly(['author_id' => $author?->id]);
     $post = ForumPost::factory()->for($thread, 'thread')->createQuietly($author === null
@@ -86,7 +86,7 @@ it('rejects a level outside 1 to 5 and a missing reason', function () {
 it('does not let moderators warn themselves or authors without account', function () {
     $moderator = User::factory()->create();
     ['post' => $own] = memberWarningTestPost($moderator);
-    $own->thread->forum->moderators()->attach($moderator);
+    $own->thread->forum->moderators()->attach($moderator, ['confirmed_at' => now()]);
 
     expect(fn () => app(WarnMember::class)->handle($moderator, $own, 1, 'Selbst verwarnt'))->toThrow(ValidationException::class);
     Livewire::actingAs($moderator)->test(ThreadModeration::class, ['thread' => $own->thread, 'post' => $own])

@@ -73,7 +73,7 @@ function forumModerationTestThread(Forum $forum, array $authors, ?DateTimeInterf
 function forumModerationTestModerator(Forum $forum): User
 {
     $moderator = User::factory()->create();
-    $forum->moderators()->attach($moderator);
+    $forum->moderators()->attach($moderator, ['confirmed_at' => now()]);
 
     return $moderator;
 }
@@ -316,8 +316,8 @@ it('merges a thread into another one by url: redirect, permalinks, subscriptions
     $forum = forumModerationTestForum();
     $otherForum = forumModerationTestForum();
     $moderator = User::factory()->create();
-    $forum->moderators()->attach($moderator);
-    $otherForum->moderators()->attach($moderator);
+    $forum->moderators()->attach($moderator, ['confirmed_at' => now()]);
+    $otherForum->moderators()->attach($moderator, ['confirmed_at' => now()]);
     $perPage = (int) config('stvc.forum.posts_per_page');
 
     $authors = User::factory()->count($perPage)->create()->all();
@@ -398,7 +398,7 @@ it('moves a thread only into forums the moderator moderates, with correct counte
     $to = forumModerationTestForum();
     $foreign = forumModerationTestForum();
     $moderator = forumModerationTestModerator($from);
-    $to->moderators()->attach($moderator);
+    $to->moderators()->attach($moderator, ['confirmed_at' => now()]);
     $thread = forumModerationTestThread($from, [User::factory()->create(), User::factory()->create()]);
     forumModerationTestThread($from, [User::factory()->create()]);
 

@@ -41,7 +41,7 @@ function forumReportTestPost(Forum $forum, ?User $author = null, string $body = 
 function forumReportTestModerator(Forum $forum): User
 {
     $moderator = User::factory()->create();
-    $forum->moderators()->attach($moderator);
+    $forum->moderators()->attach($moderator, ['confirmed_at' => now()]);
 
     return $moderator;
 }

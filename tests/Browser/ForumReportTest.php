@@ -17,7 +17,7 @@ function forumReportBrowserTestFixture(): array
 {
     $forum = Forum::factory()->for(ForumCategory::factory()->state(['name' => 'Brücke']), 'category')
         ->create(['name' => 'Allgemeines', 'slug' => 'allgemeines']);
-    $forum->moderators()->attach($moderator = User::factory()->create(['name' => 'Tuvok']));
+    $forum->moderators()->attach($moderator = User::factory()->create(['name' => 'Tuvok']), ['confirmed_at' => now()]);
 
     $author = User::factory()->create(['name' => 'Neelix']);
     $thread = ForumThread::factory()->for($forum)->createQuietly(['title' => 'Die beste Folge', 'author_id' => $author->id]);

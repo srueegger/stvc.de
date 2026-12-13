@@ -10,6 +10,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
@@ -71,12 +72,21 @@ class ForumForm
                     ->native(false),
                 Toggle::make('polls_allowed')
                     ->label('Umfragen erlaubt'),
+                // Only confirmed assignments: saving confirms whoever is chosen here and keeps
+                // the pending legacy assignments (listed below) pending.
                 Select::make('moderators')
                     ->label('Moderatoren')
-                    ->relationship('moderators', 'name', fn (Builder $query): Builder => $query->whereNull('anonymized_at'))
+                    ->relationship('confirmedModerators', 'name', fn (Builder $query): Builder => $query->whereNull('anonymized_at'))
+                    ->saveRelationshipsUsing(fn (Forum $record, ?array $state) => $record->setConfirmedModerators($state ?? []))
                     ->multiple()
                     ->searchable()
-                    ->helperText('Suche nach Nickname; anonymisierte Konten sind ausgenommen.')
+                    ->helperText('Suche nach Nickname; anonymisierte Konten sind ausgenommen. Wer hier steht, moderiert sofort.')
+                    ->columnSpanFull(),
+                TextEntry::make('pending_moderators')
+                    ->label('Vorgemerkt aus dem Altsystem (noch ohne Rechte)')
+                    ->state(fn (?Forum $record): string => $record?->pendingModerators()->orderBy('name')->pluck('name')->implode(', ') ?? '')
+                    ->helperText('Bestätigen in der Mitgliederverwaltung („Vorgemerkte Rollen bestätigen“), sobald das Konto zurückgeholt ist, oder hier oben als Moderator wählen.')
+                    ->visible(fn (?Forum $record): bool => $record?->pendingModerators()->exists() ?? false)
                     ->columnSpanFull(),
             ]);
     }

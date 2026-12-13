@@ -114,7 +114,7 @@ it('does not mail the author, members without mails, unverified accounts or memb
     $this->actingAs($reader)->get($thread->url())->assertOk();
     $forum->update(['access' => ForumAccess::Moderators]);
     $moderator = User::factory()->create();
-    $forum->moderators()->attach($moderator);
+    $forum->moderators()->attach($moderator, ['confirmed_at' => now()]);
     forumSubscriptionTestReply($thread, author: $moderator);
 
     Notification::assertSentToTimes($reader, ForumReplyNotification::class, 1);

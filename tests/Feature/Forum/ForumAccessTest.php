@@ -5,6 +5,7 @@ use App\Models\Forum;
 use App\Models\ForumPost;
 use App\Models\ForumThread;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Role;
 
 /**
@@ -55,7 +56,7 @@ it('shows guests and unconfirmed accounts only open forums', function () {
 it('shows a forum moderator only the own moderators forum', function () {
     $forums = forumTestForums();
     $moderator = User::factory()->create();
-    $forums['a']->moderators()->attach($moderator);
+    $forums['a']->moderators()->attach($moderator, ['confirmed_at' => now()]);
 
     expect(forumTestVisibleKeys($forums, $moderator))->toBe(['open', 'a'])
         ->and($forums['a']->isModeratedBy($moderator))->toBeTrue()
@@ -83,7 +84,7 @@ it('grants roles and moderator assignments nothing without a confirmed address',
     $admin = User::factory()->unverified()->withRole('admin')->create();
     $moderator = User::factory()->unverified()->create();
     $moderator->assignRole(Role::findOrCreate('moderator', 'web'));
-    $forums['a']->moderators()->attach($moderator);
+    $forums['a']->moderators()->attach($moderator, ['confirmed_at' => now()]);
 
     expect(forumTestVisibleKeys($forums, $admin))->toBe(['open'])
         ->and(forumTestVisibleKeys($forums, $moderator))->toBe(['open'])
@@ -93,7 +94,7 @@ it('grants roles and moderator assignments nothing without a confirmed address',
 it('hides hidden posts from everyone but the moderators of the forum', function () {
     $forums = forumTestForums();
     $moderator = User::factory()->create();
-    $forums['open']->moderators()->attach($moderator);
+    $forums['open']->moderators()->attach($moderator, ['confirmed_at' => now()]);
     $thread = ForumThread::factory()->for($forums['open'])->create();
     $visible = ForumPost::factory()->for($thread, 'thread')->create();
     $hidden = ForumPost::factory()->for($thread, 'thread')->hidden()->create();
@@ -121,4 +122,26 @@ it('hides posts and threads of deleted threads', function () {
     expect(ForumPost::query()->visibleTo($member)->count())->toBe(0)
         ->and($member->can('view', $thread))->toBeFalse()
         ->and($member->can('view', $post->refresh()))->toBeFalse();
+});
+
+it('grants a moderator assignment from the legacy import nothing until an admin confirmed it', function () {
+    $forums = forumTestForums();
+    $moderator = User::factory()->claimed()->create();
+    $forums['a']->moderators()->attach($moderator);
+    $forums['open']->moderators()->attach($moderator);
+    $hidden = ForumPost::factory()->for(ForumThread::factory()->for($forums['open']), 'thread')->hidden()->create();
+
+    expect($moderator->isVerifiedMember())->toBeTrue()
+        ->and(forumTestVisibleKeys($forums, $moderator))->toBe(['open'])
+        ->and($forums['open']->isModeratedBy($moderator))->toBeFalse()
+        ->and($moderator->can('moderate', $forums['open']))->toBeFalse()
+        ->and(Forum::query()->moderatedBy($moderator)->count())->toBe(0)
+        ->and(ForumPost::query()->visibleTo($moderator)->whereKey($hidden->id)->exists())->toBeFalse();
+
+    DB::table('forum_moderator')->where('user_id', $moderator->id)->update(['confirmed_at' => now()]);
+
+    expect(forumTestVisibleKeys($forums, $moderator))->toBe(['open', 'a'])
+        ->and($forums['open']->isModeratedBy($moderator))->toBeTrue()
+        ->and(Forum::query()->moderatedBy($moderator)->pluck('id')->sort()->values()->all())->toBe([$forums['open']->id, $forums['a']->id])
+        ->and(ForumPost::query()->visibleTo($moderator)->whereKey($hidden->id)->exists())->toBeTrue();
 });

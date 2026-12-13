@@ -82,7 +82,7 @@ it('finds posts of a moderators forum only for its moderators', function () {
     $forum = forumSearchTestForum(ForumAccess::Moderators);
     $post = forumSearchTestThread($forum, 'Internes', ['<p>Geheime Tribbles</p>'])->posts()->first();
     $moderator = User::factory()->create();
-    $forum->moderators()->attach($moderator);
+    $forum->moderators()->attach($moderator, ['confirmed_at' => now()]);
 
     expect(forumSearchTestIds('Tribbles'))->toBe([])
         ->and(forumSearchTestIds('Tribbles', User::factory()->create()))->toBe([])
@@ -95,7 +95,7 @@ it('finds posts of a moderators forum only for its moderators', function () {
 it('does not find a hidden post, and finds it again once shown', function () {
     $forum = forumSearchTestForum();
     $moderator = User::factory()->create();
-    $forum->moderators()->attach($moderator);
+    $forum->moderators()->attach($moderator, ['confirmed_at' => now()]);
     $thread = forumSearchTestThread($forum, 'Thema', ['<p>Eröffnung</p>', '<p>Tribbles überall</p>']);
     $reply = $thread->posts()->orderByDesc('id')->first();
 
@@ -169,7 +169,7 @@ it('builds the forum filter from the visible forums, never from the request', fu
     $mods = forumSearchTestForum(ForumAccess::Moderators);
     forumSearchTestForum(ForumAccess::Admins);
     $moderator = User::factory()->create();
-    $mods->moderators()->attach($moderator);
+    $mods->moderators()->attach($moderator, ['confirmed_at' => now()]);
     forumSearchTestThread($open, 'Offen', ['<p>Tribbles</p>']);
 
     $this->get('/forum/suche?q=Tribbles&forum_id[]='.$mods->id)->assertOk()->assertSee('Offen');
@@ -205,7 +205,7 @@ it('updates the index when a moderator hides and shows a post', function () {
     $engine = InMemorySearchEngine::install();
     $forum = forumSearchTestForum();
     $moderator = User::factory()->create();
-    $forum->moderators()->attach($moderator);
+    $forum->moderators()->attach($moderator, ['confirmed_at' => now()]);
     $reply = forumSearchTestThread($forum, 'Thema', ['<p>Eröffnung</p>', '<p>Tribbles</p>'])->posts()->orderByDesc('id')->first();
 
     app(HidePost::class)->handle($moderator, $reply);
@@ -221,8 +221,8 @@ it('moves the posts in the index when a thread moves into a restricted forum', f
     $open = forumSearchTestForum();
     $restricted = forumSearchTestForum(ForumAccess::Moderators);
     $moderator = User::factory()->create();
-    $open->moderators()->attach($moderator);
-    $restricted->moderators()->attach($moderator);
+    $open->moderators()->attach($moderator, ['confirmed_at' => now()]);
+    $restricted->moderators()->attach($moderator, ['confirmed_at' => now()]);
     $thread = forumSearchTestThread($open, 'Wandert', ['<p>Tribbles eins</p>', '<p>Tribbles zwei</p>']);
 
     expect(forumSearchTestIds('Tribbles'))->toHaveCount(2);
@@ -238,7 +238,7 @@ it('points hits to the target after merging threads', function () {
     $engine = InMemorySearchEngine::install();
     $forum = forumSearchTestForum();
     $moderator = User::factory()->create();
-    $forum->moderators()->attach($moderator);
+    $forum->moderators()->attach($moderator, ['confirmed_at' => now()]);
     $source = forumSearchTestThread($forum, 'Quelle', ['<p>Tribbles aus der Quelle</p>']);
     $target = forumSearchTestThread($forum, 'Ziel', ['<p>Eröffnung im Ziel</p>']);
     $moved = $source->posts()->first();
@@ -258,7 +258,7 @@ it('updates the index when a thread is renamed or deleted', function () {
     $engine = InMemorySearchEngine::install();
     $forum = forumSearchTestForum();
     $moderator = User::factory()->create();
-    $forum->moderators()->attach($moderator);
+    $forum->moderators()->attach($moderator, ['confirmed_at' => now()]);
     $thread = forumSearchTestThread($forum, 'Alt', ['<p>Eins</p>', '<p>Zwei</p>']);
 
     app(RenameThread::class)->handle($moderator, $thread, 'Tribbles-Thema', null);
@@ -351,8 +351,8 @@ it('logs moderation and fires events before syncing the index, so an engine erro
     $from = forumSearchTestForum();
     $to = forumSearchTestForum();
     $moderator = User::factory()->create();
-    $from->moderators()->attach($moderator);
-    $to->moderators()->attach($moderator);
+    $from->moderators()->attach($moderator, ['confirmed_at' => now()]);
+    $to->moderators()->attach($moderator, ['confirmed_at' => now()]);
     $thread = forumSearchTestThread($from, 'Thema', ['<p>Eins</p>', '<p>Zwei</p>']);
     $target = forumSearchTestThread($from, 'Ziel', ['<p>Drei</p>']);
 

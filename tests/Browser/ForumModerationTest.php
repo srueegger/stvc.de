@@ -19,8 +19,8 @@ function forumModerationBrowserTestFixture(): array
         ->create(['name' => 'Allgemeines', 'slug' => 'allgemeines']);
     Forum::factory()->for(ForumCategory::factory()->state(['name' => 'Maschinenraum']), 'category')
         ->create(['name' => 'Technik', 'slug' => 'technik'])
-        ->moderators()->attach($moderator = User::factory()->create(['name' => 'Tuvok']));
-    $forum->moderators()->attach($moderator);
+        ->moderators()->attach($moderator = User::factory()->create(['name' => 'Tuvok']), ['confirmed_at' => now()]);
+    $forum->moderators()->attach($moderator, ['confirmed_at' => now()]);
 
     $opener = User::factory()->create(['name' => 'Captain Test']);
     $member = User::factory()->create(['name' => 'Neelix']);

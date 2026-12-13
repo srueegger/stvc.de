@@ -4,8 +4,10 @@ use App\Filament\Resources\Members\MemberResource;
 use App\Filament\Resources\Members\Pages\EditMember;
 use App\Filament\Resources\Members\Pages\ListMembers;
 use App\Members\AdminGuard;
+use App\Models\Forum;
 use App\Models\User;
 use App\Notifications\ReclaimAccountNotification;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Spatie\Activitylog\Models\Activity;
 
@@ -213,4 +215,35 @@ it('keeps existing roles when only unknown role values are sent', function () {
         ->assertHasFormErrors(['role_names']);
 
     expect($member->fresh()->hasRole('redakteur'))->toBeTrue();
+});
+
+it('confirms pending forum moderator assignments of a reclaimed account with the pending roles', function () {
+    actingAs(memberAdmin());
+    $member = User::factory()->claimed()->create(['pending_roles' => null]);
+    $pending = Forum::factory()->create(['name' => 'Maschinenraum']);
+    $other = Forum::factory()->create();
+    $pending->moderators()->attach($member);
+    $other->moderators()->attach(User::factory()->claimed()->create());
+
+    expect($pending->isModeratedBy($member))->toBeFalse();
+
+    livewire(EditMember::class, ['record' => $member->getKey()])
+        ->assertActionVisible('confirmRoles')
+        ->mountAction('confirmRoles')
+        ->assertMountedActionModalSee('Maschinenraum')
+        ->callMountedAction();
+
+    expect($pending->isModeratedBy($member->fresh()))->toBeTrue()
+        ->and(DB::table('forum_moderator')->where('forum_id', $other->id)->value('confirmed_at'))->toBeNull()
+        ->and(Activity::query()->where('description', 'pending-roles-confirmed')->first()?->properties->get('forums'))->toBe([$pending->id]);
+});
+
+it('does not confirm forum moderator assignments of an account that is not reclaimed', function () {
+    actingAs(memberAdmin());
+    $legacy = User::factory()->legacyUnclaimed()->create();
+    Forum::factory()->create()->moderators()->attach($legacy);
+
+    livewire(EditMember::class, ['record' => $legacy->getKey()])->assertActionHidden('confirmRoles');
+
+    expect(DB::table('forum_moderator')->where('user_id', $legacy->id)->value('confirmed_at'))->toBeNull();
 });

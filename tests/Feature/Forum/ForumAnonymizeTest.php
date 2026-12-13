@@ -184,14 +184,14 @@ it('cleans up the forum data of a deleted account and keeps its posts as former 
     $open = ForumReport::factory()->create(['post_id' => $otherPost->id, 'reporter_id' => $member->id]);
     $handledPost = ForumPost::factory()->for($otherThread, 'thread')->createQuietly();
     $handled = ForumReport::factory()->create(['post_id' => $handledPost->id, 'reporter_id' => $member->id, 'status' => ReportStatus::Resolved]);
-    $forum->moderators()->attach($member);
+    $forum->moderators()->attach($member, ['confirmed_at' => now()]);
 
     // Data of other members stays.
     $someone = User::factory()->create();
     ForumSubscription::factory()->for($someone)->create(['thread_id' => $thread->id]);
     ForumThreadRead::factory()->for($someone)->create(['thread_id' => $thread->id]);
     $foreignReport = ForumReport::factory()->create(['post_id' => $otherPost->id, 'reporter_id' => $someone->id]);
-    $forum->moderators()->attach($someone);
+    $forum->moderators()->attach($someone, ['confirmed_at' => now()]);
 
     app(AnonymizeMember::class)->handle($member);
 
@@ -216,7 +216,7 @@ it('rolls the cleanup back with the anonymization when a later listener fails', 
     [$forum, $thread] = forumAnonymizeTestThread($member);
     ForumSubscription::factory()->for($member)->create(['thread_id' => $thread->id]);
     ForumThreadRead::factory()->for($member)->create(['thread_id' => $thread->id]);
-    $forum->moderators()->attach($member);
+    $forum->moderators()->attach($member, ['confirmed_at' => now()]);
 
     Event::listen(MemberAnonymized::class, fn () => throw new RuntimeException('Listener fehlgeschlagen'));
 

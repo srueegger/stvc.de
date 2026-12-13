@@ -204,6 +204,21 @@ it('assigns forum moderators by nickname', function () {
     expect(Forum::query()->find(10)->moderators()->pluck('users.id')->all())->toBe([$kirk->id]);
 });
 
+it('keeps legacy moderator assignments pending until confirmed, and the confirmation on a re-import', function () {
+    $kirk = forumImportMember('kirk');
+    forumImportBasics();
+
+    forumImportRun();
+
+    $confirmed = fn (): array => DB::table('forum_moderator')->where('forum_id', 10)->pluck('confirmed_at', 'user_id')->all();
+    expect($confirmed())->toBe([$kirk->id => null]);
+
+    DB::table('forum_moderator')->where('forum_id', 10)->update(['confirmed_at' => '2026-12-01 10:00:00']);
+    forumImportRun();
+
+    expect($confirmed())->toBe([$kirk->id => '2026-12-01 10:00:00']);
+});
+
 it('keeps everything the backend edits on a locally modified forum, only counters change', function () {
     forumImportMember('kirk');
     forumImportBasics();

@@ -26,7 +26,7 @@ class CreateForum extends CreateRecord
 
         ForumStructure::log('created', $forum, [
             'fields' => array_keys($forum->getAttributes()),
-            'moderators' => $forum->moderators()->pluck('users.id')->all(),
+            'moderators' => $forum->confirmedModerators()->pluck('users.id')->all(),
         ]);
     }
 }

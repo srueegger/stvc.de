@@ -52,7 +52,7 @@ function forumWriteTestThread(Forum $forum, array $authors, array $attributes = 
 function forumWriteTestModerator(Forum $forum): User
 {
     $moderator = User::factory()->create();
-    $forum->moderators()->attach($moderator);
+    $forum->moderators()->attach($moderator, ['confirmed_at' => now()]);
 
     return $moderator;
 }

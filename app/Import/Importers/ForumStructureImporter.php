@@ -21,7 +21,8 @@ use Throwable;
  * Access from `spezial` (moderation → moderators; administration, schiffsrat → admins),
  * otherwise `exklusiv` = 1 → moderators, else all. A forum with locally_modified_at (set by
  * the backend) keeps everything the backend edits; only the counters (ForumCounters) change.
- * An existing slug is never changed.
+ * An existing slug is never changed. Moderator assignments arrive pending (confirmed_at null,
+ * no rights) until an admin confirms them; a re-import keeps the confirmation.
  */
 class ForumStructureImporter extends Importer
 {
@@ -143,6 +144,7 @@ class ForumStructureImporter extends Importer
                 }
 
                 if (! $keepLocal) {
+                    // New rows stay pending; sync() leaves confirmed_at of existing rows alone.
                     $sync = $forum->moderators()->sync($this->moderatorIds((string) $row->moderatoren, $unresolved));
                     $changed = $changed || $sync['attached'] !== [] || $sync['detached'] !== [];
                 }

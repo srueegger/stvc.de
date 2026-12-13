@@ -53,6 +53,6 @@ class EditForum extends EditRecord
         /** @var Forum $forum */
         $forum = $this->record;
 
-        return $forum->moderators()->pluck('users.id')->map(fn ($id): int => (int) $id)->sort()->values()->all();
+        return $forum->confirmedModerators()->pluck('users.id')->map(fn ($id): int => (int) $id)->sort()->values()->all();
     }
 }
