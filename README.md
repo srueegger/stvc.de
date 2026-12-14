@@ -213,6 +213,23 @@ ddev artisan stvc:import forum_structure forum_threads forum_posts forum_subscri
 
 Die Typen laufen immer in dieser Reihenfolge. Ohne `--no-reindex` baut der Befehl am Ende den Suchindex der Beiträge neu auf (`scout:import`). Ein zweiter Lauf ändert nichts (Stand Abnahme: 9 Kategorien, 45 Foren, 2'886 Themen, 383'053 Beiträge, 1'406 Abos, 48 Verwarnungen; Laufzeit lokal rund 20 Sekunden, Zahlen in `docs/superpowers/notes/2026-12-13-phase2b-uebergaben.md`). Was im neuen System geändert wurde (`locally_modified_at` gesetzt oder soft-gelöscht), überschreibt der Import nie. Die Beitragstexte wandelt `App\Forum\Legacy\LegacyPostConverter` aus dem Altformat in gefiltertes HTML um; ändert sich die Ausgabe, wird `LegacyPostConverter::VERSION` erhöht und der nächste Import wandelt alle unveränderten Altbeiträge neu um. Abos übernimmt der Import je Mitglied nur einmal (`users.forum_legacy_subscriptions_imported_at`), damit im neuen System gekündigte Abos nicht wiederkommen.
 
+### Import Punkte, Freunde, Bewertungen und Umfragen (2c)
+
+Voraussetzung: Mitglieder (`members awards`, nach der Migration der Punkte-Spalten erneut, damit die Aktivitätsquote mit Nachkommastellen ankommt) und das Forum sind importiert, die Umfragen-Datenbank ist geladen (siehe oben).
+
+```sh
+ddev artisan migrate --force
+ddev artisan stvc:import members --no-reindex            # nur nötig, wenn 2a vor der Migration importiert wurde: aktualisiert die Aktivitätsquote
+ddev artisan stvc:import friendships ratings point_statistics polls --no-reindex --report=storage/logs/import-2c.json
+ddev artisan stvc:points-recalculate --dry-run           # Startstand gegen die Altwerte prüfen (CSV unter storage/app/points-report.csv, nicht ins Repo)
+ddev artisan stvc:points-recalculate                     # Startstand schreiben
+ddev artisan stvc:points-daily                           # Tagesjob einmal von Hand
+```
+
+Freundschaften, Bewertungen und Punktestatistiken legt der Import nur an, er überschreibt nie, was im neuen System geändert oder gelöscht wurde. Ein zweiter Lauf ändert nichts. Der Neuberechnungsbefehl schreibt für nicht zurückgeholte Altkonten die Altwerte (Charakterpunkte, Rang) und rechnet erst zurückgeholte Konten neu. Zahlen der Abnahme und Abweichungen: `docs/superpowers/notes/2026-12-14-phase2c-uebergaben.md`.
+
+**Scheduler:** `stvc:points-daily` (Vorperioden abschmelzen, Woche/Monat/Jahr wechseln, Verwarnungen nach 91 Tagen verfallen lassen, Ränge neu berechnen) ist in `routes/console.php` täglich um 00:05 Uhr (Zeitzone der App) eingetragen und läuft über denselben Cron-Eintrag `php artisan schedule:run` wie `stvc:publish-scheduled`.
+
 ### Suche indexieren
 
 Beiträge sind über Scout in Meilisearch indexiert (Index `forum_posts`, nur Text, Titel, Forum, Thema und Datum; die Suche prüft jeden Treffer erneut gegen Rechte und Sichtbarkeit):
