@@ -272,7 +272,8 @@ it('keeps the number of queries of a thread page constant and small', function (
 
     $member = User::factory()->create();
     $this->actingAs($member);
-    expect(forumReadTestQueries($thread->url(100)))->toBeLessThanOrEqual(15);
+    // One more for members: the open friend requests in the navigation (like the subscriptions).
+    expect(forumReadTestQueries($thread->url(100)))->toBeLessThanOrEqual(16);
 });
 
 it('keeps the number of queries of the forum page and the overview constant', function () {

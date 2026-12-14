@@ -214,10 +214,16 @@ class User extends Authenticatable implements FilamentUser, HasMedia, LegacyMapp
         return $this->hasMany(MemberWarning::class)->latest('issued_at')->latest('id');
     }
 
-    /** Number of confirmed friendships (filled in with the friends feature). */
+    /** Number of confirmed friendships (level 1 or higher), whichever side this member is on. */
     public function confirmedFriendsCount(): int
     {
-        return 0;
+        return Friendship::query()->involving($this)->where('level', '>=', 1)->count();
+    }
+
+    /** Friendship requests waiting for this member's answer (first requests and deepenings). */
+    public function pendingFriendRequestsCount(): int
+    {
+        return Friendship::query()->involving($this)->whereNotNull('pending_by_id')->where('pending_by_id', '!=', $this->id)->count();
     }
 
     /** Average rating by other members, null without ratings (filled in with the ratings feature). */

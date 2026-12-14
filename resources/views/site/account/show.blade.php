@@ -15,6 +15,10 @@
                 <h2 class="m-0 text-xl"><a href="{{ route('account.settings', [], false) }}">Einstellungen</a></h2>
                 <p class="m-0 text-muted">E-Mail-Adresse, Passwort und Konto löschen.</p>
             </li>
+            <li class="flex flex-col gap-2 rounded border border-line bg-surface p-5">
+                <h2 class="m-0 text-xl"><a href="{{ route('account.friends', [], false) }}">Freunde und Anfragen</a></h2>
+                <p class="m-0 text-muted">Wer dich um eine Freundschaft bittet und worum du selbst gebeten hast.</p>
+            </li>
         </ul>
 
         <dl class="m-0 grid gap-x-8 gap-y-3 sm:grid-cols-2">

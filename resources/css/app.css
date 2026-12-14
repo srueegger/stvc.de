@@ -1826,6 +1826,138 @@
         line-height: 1.2;
         overflow-wrap: anywhere;
     }
+
+    /* Freunde: Stufenband mit Namen, Vorschau im Profil, Liste, Anfragen */
+    .friends-level {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-weight: 600;
+        line-height: 1.3;
+    }
+
+    .friends-level-band {
+        flex: none;
+        width: 1.25rem;
+        height: 0.5rem;
+        border: 1px solid var(--text3);
+        border-radius: 999px;
+        background: var(--friends-band, #ffffff);
+    }
+
+    .friends-level-1 {
+        --friends-band: #ffffff;
+    }
+
+    .friends-level-2 {
+        --friends-band: #f2c200;
+    }
+
+    .friends-level-3 {
+        --friends-band: #2e9b48;
+    }
+
+    .friends-level-4 {
+        --friends-band: #2f78d8;
+    }
+
+    .friends-level-5 {
+        --friends-band: #d1303a;
+    }
+
+    .friends-body {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+        padding: 1.25rem;
+    }
+
+    .friends-preview {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+        gap: 1rem;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .friends-preview-item,
+    .friends-row {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        min-width: 0;
+    }
+
+    .friends-list,
+    .friends-requests {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .friends-row {
+        justify-content: space-between;
+        padding: 0.75rem 1.25rem;
+    }
+
+    .friends-row > :nth-child(2) {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .friends-row + .friends-row,
+    .friends-request + .friends-request {
+        border-top: 1px solid var(--line);
+    }
+
+    .friends-request {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: center;
+        gap: 0.75rem 1rem;
+        padding: 1rem 1.25rem;
+    }
+
+    .friends-request > .friends-buttons {
+        grid-column: 1 / -1;
+    }
+
+    @variant nav {
+        .friends-request {
+            grid-template-columns: auto minmax(0, 1fr) auto;
+        }
+
+        .friends-request > .friends-buttons {
+            grid-column: auto;
+        }
+    }
+
+    .friends-actions {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.75rem;
+        width: 100%;
+        padding-top: 1rem;
+        border-top: 1px solid var(--line);
+    }
+
+    .friends-buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+
+    .friends-confirm {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        padding: 1rem;
+        border: 1px solid var(--accent);
+        border-radius: 6px;
+        background: var(--accent-soft);
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {

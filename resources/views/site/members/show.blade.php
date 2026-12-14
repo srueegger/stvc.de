@@ -81,6 +81,12 @@
             </section>
         @endif
 
+        @if ($friendsOf !== null)
+            @push('member-profile.sections')
+                <livewire:community.friendship-button :member="$friendsOf" />
+            @endpush
+        @endif
+
         @stack('member-profile.sections')
     </article>
 </x-layouts.community>

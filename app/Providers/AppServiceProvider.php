@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Community\Friends\Listeners\RemoveFriendshipsOfMember;
 use App\Forum\Events\ForumPostCreated;
 use App\Forum\Events\ForumPostDeleted;
 use App\Forum\Listeners\HandleMemberAnonymized;
@@ -54,6 +55,8 @@ class AppServiceProvider extends ServiceProvider
         // Forum: Abos, Lesemarkierungen, offene Meldungen und Moderatorzuordnungen eines
         // geloeschten Kontos entfernen (in der Transaktion von AnonymizeMember, Task 12).
         Event::listen(MemberAnonymized::class, HandleMemberAnonymized::class);
+        // Freundschaften: gehen mit dem Konto, der Stand der Freunde wird neu berechnet.
+        Event::listen(MemberAnonymized::class, RemoveFriendshipsOfMember::class);
 
         // Seiten-Cache: jede Aenderung an oeffentlichen Inhalten (und deren Medien) erhoeht die Inhaltsversion.
         foreach ([...ContentCacheObserver::MODELS, Media::class] as $model) {

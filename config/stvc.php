@@ -125,13 +125,15 @@ return [
         // nur fuer Mitglieder, die mindestens ein Forum moderieren, mit der Zahl offener Meldungen
         // (je Anfrage gelesen, nie gecacht). "subscriptions" => true: fuer bestaetigte Mitglieder die
         // Zahl abonnierter Themen mit ungelesenen Beitraegen (ebenso je Anfrage, eine Abfrage).
+        // "friend_requests" => true: fuer bestaetigte Mitglieder die Zahl der Freundschaftsanfragen, die auf
+        // ihre Antwort warten (ebenso je Anfrage gelesen).
         // Die Nachrichten kommen mit 2d als weiterer Eintrag hinzu.
         'nav' => [
             ['label' => 'Forum', 'route' => 'forum.index', 'auth' => false, 'subscriptions' => true],
             ['label' => 'Mitglieder', 'url' => '/mitglieder', 'auth' => false],
             ['label' => 'Rangliste', 'route' => 'members.leaderboard', 'auth' => false],
             ['label' => 'Mein Profil', 'url' => '{profile}', 'auth' => true],
-            ['label' => 'Konto', 'route' => 'account.show', 'auth' => true],
+            ['label' => 'Konto', 'route' => 'account.show', 'auth' => true, 'friend_requests' => true],
             ['label' => 'Moderation', 'route' => 'forum.moderation.reports', 'auth' => true, 'moderation' => true],
         ],
     ],

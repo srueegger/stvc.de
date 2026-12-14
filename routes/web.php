@@ -23,6 +23,7 @@ use App\Http\Controllers\Site\Forum\ThreadController;
 use App\Http\Controllers\Site\HomeController;
 use App\Http\Controllers\Site\LeaderboardController;
 use App\Http\Controllers\Site\MagazineController;
+use App\Http\Controllers\Site\MemberFriendsController;
 use App\Http\Controllers\Site\MemberIndexController;
 use App\Http\Controllers\Site\MemberProfileController;
 use App\Http\Controllers\Site\PageController;
@@ -34,6 +35,7 @@ use App\Http\Controllers\Site\SeriesIndexController;
 use App\Http\Controllers\Site\SitemapController;
 use App\Http\Controllers\Site\TeamController;
 use App\Livewire\Account\AccountSettings;
+use App\Livewire\Account\FriendRequests;
 use App\Livewire\Account\ProfileSettings;
 use App\Livewire\Auth\Login;
 use App\Livewire\Auth\Register;
@@ -125,6 +127,7 @@ Route::middleware('member')->prefix('konto')->group(function () {
     Route::get('/', [AccountController::class, 'show'])->name('account.show');
     Route::get('/profil', ProfileSettings::class)->name('account.profile');
     Route::get('/punkte', PointsController::class)->name('account.points');
+    Route::get('/freunde', FriendRequests::class)->name('account.friends');
     Route::get('/einstellungen', AccountSettings::class)->name('account.settings');
     Route::get('/email-bestaetigen', [AccountController::class, 'confirmEmail'])
         ->middleware('throttle:6,1')
@@ -137,6 +140,9 @@ Route::middleware('member')->prefix('konto')->group(function () {
 Route::get('/mitglieder', MemberIndexController::class)->name('members.index');
 // Die Rangliste steht vor dem Profil: ein Mitglied namens "rangliste" bleibt nur ueber den Nicknamen mit anderer Schreibweise erreichbar.
 Route::get('/mitglieder/rangliste', LeaderboardController::class)->name('members.leaderboard');
+Route::get('/mitglieder/{nickname}/freunde', MemberFriendsController::class)
+    ->where('nickname', '.+')
+    ->name('members.friends');
 Route::get('/mitglieder/{nickname}', MemberProfileController::class)
     ->where('nickname', '.+')
     ->name('members.show');

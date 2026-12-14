@@ -30,6 +30,8 @@ class MemberProfileController
 
         return view('site.members.show', [
             'profile' => $profile,
+            // The friends section belongs to open profiles only; the view passes the member to its component.
+            'friendsOf' => $profile['unclaimed'] ? null : $owner,
             'meta' => new PageMeta(
                 title: $profile['name'],
                 description: "Profil von {$profile['name']} in der STVC-Community.",
