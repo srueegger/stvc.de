@@ -3,11 +3,13 @@
     "exclude": [
         "DATEN",
         ".superpowers",
-        "tests/Fixtures"
+        "tests/Fixtures",
+        "tests/Fixtures/Legacy"
     ],
     "notPath": [
         "DATEN",
         ".superpowers",
-        "tests/Fixtures"
+        "tests/Fixtures",
+        "tests/Fixtures/Legacy"
     ]
 }

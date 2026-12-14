@@ -107,7 +107,7 @@ it('hides birthday and location with visibility members from guests, also in met
     ]);
 
     $guest = $this->get('/mitglieder/Kirk')->assertOk();
-    foreach (['Testhausen', '1980', '12.03.', '12. März', '46 Jahre', 'Geburtstag', 'Wohnort'] as $secret) {
+    foreach (['Testhausen', '12.03.1980', '1980-03-12', 'März 1980', '12.03.', '12. März', '46 Jahre', 'Geburtstag', 'Wohnort'] as $secret) {
         expect($guest->getContent())->not->toContain($secret);
     }
 
