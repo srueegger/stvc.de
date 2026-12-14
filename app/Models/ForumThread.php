@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -161,6 +162,12 @@ class ForumThread extends Model
     public function posts(): HasMany
     {
         return $this->hasMany(ForumPost::class, 'thread_id');
+    }
+
+    /** @return HasOne<Poll, $this> */
+    public function poll(): HasOne
+    {
+        return $this->hasOne(Poll::class, 'thread_id');
     }
 
     /** @return BelongsTo<ForumPost, $this> */

@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Forum;
 
+use App\Community\Polls\PollRules;
 use App\Forum\Actions\CreateThread;
 use App\Livewire\Forum\Concerns\HasForumEditor;
 use App\Models\Forum;
@@ -26,6 +27,19 @@ class NewThread extends Component implements HasActions, HasSchemas
 
     public string $description = '';
 
+    /** The poll section is open (only in forums with polls). */
+    public bool $withPoll = false;
+
+    public string $pollQuestion = '';
+
+    /** @var list<string> */
+    public array $pollOptions = ['', ''];
+
+    /** Index of the option that needs an absolute majority ('' for none; only with two options). */
+    public string $pollMajority = '';
+
+    public bool $pollVotersPublic = false;
+
     public function mount(Forum $forum): void
     {
         abort_unless($forum->isVisibleTo(Auth::user()), 404);
@@ -40,9 +54,48 @@ class NewThread extends Component implements HasActions, HasSchemas
         /** @var User $user */
         $user = Auth::user();
 
-        $thread = $this->runWrite(fn () => $create->handle($user, $this->forum, $this->title, $this->description, $this->editorHtml()));
+        $poll = $this->withPoll
+            ? ['question' => $this->pollQuestion, 'options' => $this->pollOptions, 'majority' => $this->pollMajority, 'voters_public' => $this->pollVotersPublic]
+            : null;
+
+        $thread = $this->runWrite(fn () => $create->handle($user, $this->forum, $this->title, $this->description, $this->editorHtml(), $poll));
 
         $this->redirect($thread->url());
+    }
+
+    public function togglePoll(): void
+    {
+        $this->withPoll = $this->forum->polls_allowed && ! $this->withPoll;
+    }
+
+    public function addPollOption(): void
+    {
+        if (count($this->pollOptions) < PollRules::OPTIONS_FORUM[1]) {
+            $this->pollOptions[] = '';
+            $this->pollMajority = '';
+        }
+    }
+
+    public function removePollOption(int $index): void
+    {
+        if (count($this->pollOptions) <= PollRules::OPTIONS_FORUM[0] || ! array_key_exists($index, $this->pollOptions)) {
+            return;
+        }
+
+        unset($this->pollOptions[$index]);
+        $this->pollOptions = array_values($this->pollOptions);
+        $this->resetErrorBag(['poll_options', 'poll_majority']);
+
+        if (count($this->pollOptions) !== 2) {
+            $this->pollMajority = '';
+        }
+    }
+
+    public function updatedPollOptions(): void
+    {
+        if (count($this->pollOptions) !== 2) {
+            $this->pollMajority = '';
+        }
     }
 
     public function render(): View
