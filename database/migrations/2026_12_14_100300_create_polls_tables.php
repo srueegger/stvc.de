@@ -8,6 +8,7 @@ return new class extends Migration
 {
     /**
      * Polls of forum threads (`thread_id` set, one per thread) and of members (community polls, Task 8).
+     * A hard-deleted thread takes its poll along (it must never turn into a community poll).
      * `user_id` is null only for legacy polls whose author has no account (name in `author_name`).
      * `author_hidden` serves HasForumAuthor, like on threads and posts. Counters (`votes_count`) are
      * kept in step by CastVote under a lock on the poll row. Unique (poll_id, user_id): one vote per member.
@@ -16,7 +17,7 @@ return new class extends Migration
     {
         Schema::create('polls', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('thread_id')->nullable()->unique()->constrained('forum_threads')->nullOnDelete();
+            $table->foreignId('thread_id')->nullable()->unique()->constrained('forum_threads')->cascadeOnDelete();
             $table->foreignId('user_id')->nullable()->constrained('users')->nullOnDelete();
             $table->string('author_name')->nullable();
             $table->boolean('author_hidden')->default(false);

@@ -28,15 +28,19 @@ final class CastVote
         }
 
         try {
-            $vote = DB::transaction(fn (): PollVote => $this->store($user, $poll, $option));
+            // Vote, counters and points are one unit: if the booking fails, no vote remains and the
+            // member can try again. Lock order: poll row first, then (inside award) the member row.
+            return DB::transaction(function () use ($user, $poll, $option): PollVote {
+                $vote = $this->store($user, $poll, $option);
+
+                Points::award($user, PointReason::PollVote, self::POINTS, $vote);
+
+                return $vote;
+            });
         } catch (UniqueConstraintViolationException) {
-            // Backstop of the unique key (poll_id, user_id) when the check above was bypassed.
+            // Backstop of the unique key (poll_id, user_id) when the check in store() was bypassed.
             $this->fail('poll', 'Du hast in dieser Umfrage schon abgestimmt.');
         }
-
-        Points::award($user, PointReason::PollVote, self::POINTS, $vote);
-
-        return $vote;
     }
 
     private function store(User $user, Poll $given, PollOption $option): PollVote

@@ -13,6 +13,8 @@ use App\Models\PollOption;
 use App\Models\PollVote;
 use App\Models\User;
 use App\Points\PointReason;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 
@@ -182,15 +184,48 @@ it('it rejects votes after 7 days, in closed threads, by the author, twice or fo
         ->and($voted->refresh()->votes_count)->toBe(1);
 });
 
-it('treats a unique violation as a duplicate vote without points', function () {
+it('turns a unique violation of a concurrent vote into the duplicate message without points', function () {
     $poll = forumPollsTestPoll();
     $member = User::factory()->create(['points' => 0]);
     $option = $poll->options()->first();
-    // The row exists already when the check runs elsewhere (race): the backstop turns the violation into the message.
-    PollVote::factory()->create(['poll_id' => $poll->id, 'option_id' => $option->id, 'user_id' => $member->id]);
 
-    expect(forumPollsTestError(fn () => forumPollsTestVote($member, $poll, $option)))->toHaveKey('poll')
-        ->and(PointTransaction::query()->count())->toBe(0);
+    // The guard passed; a concurrent request commits its vote right before ours is inserted.
+    Event::listen('eloquent.creating: '.PollVote::class, function () use ($poll, $option, $member): void {
+        DB::table('poll_votes')->insert(['poll_id' => $poll->id, 'option_id' => $option->id, 'user_id' => $member->id, 'created_at' => now()]);
+    });
+
+    try {
+        $errors = forumPollsTestError(fn () => forumPollsTestVote($member, $poll, $option));
+    } finally {
+        Event::forget('eloquent.creating: '.PollVote::class);
+    }
+
+    expect($errors)->toHaveKey('poll')
+        ->and($errors['poll'][0])->toBe('Du hast in dieser Umfrage schon abgestimmt.')
+        ->and(PointTransaction::query()->count())->toBe(0)
+        ->and($member->fresh()->points)->toBe(0);
+});
+
+it('keeps no vote and no counter when the point booking fails', function () {
+    $poll = forumPollsTestPoll();
+    $member = User::factory()->create(['points' => 0]);
+    $option = $poll->options()->first();
+
+    Event::listen('eloquent.creating: '.PointTransaction::class, fn () => throw new RuntimeException('Buchung fehlgeschlagen'));
+
+    try {
+        expect(fn () => forumPollsTestVote($member, $poll, $option))->toThrow(RuntimeException::class);
+    } finally {
+        Event::forget('eloquent.creating: '.PointTransaction::class);
+    }
+
+    expect(PollVote::query()->count())->toBe(0)
+        ->and($option->fresh()->votes_count)->toBe(0)
+        ->and($poll->fresh()->votes_count)->toBe(0);
+
+    // The member can vote afterwards.
+    forumPollsTestVote($member, $poll, $option);
+    expect(PollVote::query()->count())->toBe(1)->and($member->fresh()->points)->toBeGreaterThanOrEqual(5);
 });
 
 it('results are visible after voting, after closing and on request', function () {
