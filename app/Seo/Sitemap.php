@@ -13,6 +13,7 @@ use App\Models\Episode;
 use App\Models\Forum;
 use App\Models\ForumThread;
 use App\Models\Page;
+use App\Models\Poll;
 use App\Models\Season;
 use App\Models\Series;
 use App\Routing\ContentUrl;
@@ -108,6 +109,7 @@ class Sitemap
         }
 
         yield from $this->forum();
+        yield from $this->polls();
     }
 
     /**
@@ -127,6 +129,21 @@ class Sitemap
 
         foreach ($threads->lazyById(self::CHUNK) as $thread) {
             yield $this->entry($thread->url(), lastmod: $thread->last_posted_at);
+        }
+    }
+
+    /**
+     * The poll overview and the current community polls of known members; archived, deleted and forum
+     * polls (they belong to their thread) stay out.
+     *
+     * @return Generator<int, array{loc: string, lastmod: string|null}>
+     */
+    private function polls(): Generator
+    {
+        yield $this->entry(route('polls.index', [], false));
+
+        foreach (Poll::query()->listed()->lazyById(self::CHUNK) as $poll) {
+            yield $this->entry($poll->url(), $poll);
         }
     }
 

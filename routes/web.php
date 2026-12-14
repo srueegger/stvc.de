@@ -27,6 +27,7 @@ use App\Http\Controllers\Site\MemberFriendsController;
 use App\Http\Controllers\Site\MemberIndexController;
 use App\Http\Controllers\Site\MemberProfileController;
 use App\Http\Controllers\Site\PageController;
+use App\Http\Controllers\Site\PollController;
 use App\Http\Controllers\Site\SearchController;
 use App\Http\Controllers\Site\SeasonController;
 use App\Http\Controllers\Site\SeriesController;
@@ -41,6 +42,7 @@ use App\Livewire\Auth\Login;
 use App\Livewire\Auth\Register;
 use App\Livewire\Auth\RequestReset;
 use App\Livewire\Auth\ResetPassword;
+use App\Livewire\Community\PollEditor;
 use App\Livewire\Forum\EditPost;
 use App\Livewire\Forum\NewThread;
 use App\Livewire\Forum\ReportQueue;
@@ -143,9 +145,29 @@ Route::get('/mitglieder/rangliste', LeaderboardController::class)->name('members
 Route::get('/mitglieder/{nickname}/freunde', MemberFriendsController::class)
     ->where('nickname', '.+')
     ->name('members.friends');
+Route::get('/mitglieder/{nickname}/umfragen', [PollController::class, 'archive'])
+    ->where('nickname', '.+')
+    ->name('members.polls');
 Route::get('/mitglieder/{nickname}', MemberProfileController::class)
     ->where('nickname', '.+')
     ->name('members.show');
+
+// Community-Umfragen: schreibende Routen (Mitglieder) vor /umfragen/{poll}, damit "neu" nie als Nummer gilt.
+Route::middleware('member')->prefix('umfragen')->group(function () {
+    Route::get('/neu', PollEditor::class)->name('polls.create');
+    Route::get('/{poll}/bearbeiten', PollEditor::class)
+        ->where('poll', '[0-9]+')
+        ->name('polls.edit');
+    Route::delete('/{poll}', [PollController::class, 'destroy'])
+        ->where('poll', '[0-9]+')
+        ->name('polls.destroy');
+});
+
+// Community-Umfragen (lesen): die aktuellen Umfragen aller Mitglieder, eine Umfrage mit Kommentaren.
+Route::get('/umfragen', [PollController::class, 'index'])->name('polls.index');
+Route::get('/umfragen/{poll}', [PollController::class, 'show'])
+    ->where('poll', '[0-9]+')
+    ->name('polls.show');
 
 // Forum schreiben (Mitglieder). Antworten steht als Formular unter der letzten Seite des Themas.
 Route::middleware('member')->prefix('forum')->group(function () {

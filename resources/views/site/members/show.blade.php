@@ -93,6 +93,12 @@
             @endpush
         @endif
 
+        @if ($currentPoll !== null)
+            @push('member-profile.sections')
+                @include('site.members.partials.poll')
+            @endpush
+        @endif
+
         @stack('member-profile.sections')
     </article>
 </x-layouts.community>

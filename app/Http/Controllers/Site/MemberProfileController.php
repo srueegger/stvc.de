@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Site;
 
 use App\Community\Ratings\Ratings;
 use App\Members\ProfilePresenter;
+use App\Models\Poll;
 use App\Models\User;
 use App\View\PageMeta;
 use Illuminate\Contracts\View\View;
@@ -32,8 +33,12 @@ class MemberProfileController
         // Open profiles of members who can be rated show the rating section (the component loads its own data).
         $ratingsOf = ! $profile['unclaimed'] && app(Ratings::class)->canBeRated($owner) ? $owner : null;
 
+        // The current community poll belongs to open profiles as well (nothing for unreclaimed legacy accounts).
+        $currentPoll = $profile['unclaimed'] ? null : Poll::query()->listed()->where('polls.user_id', $owner->id)->first();
+
         return view('site.members.show', [
             'profile' => $profile,
+            'currentPoll' => $currentPoll,
             // The friends section belongs to open profiles only; the view passes the member to its component.
             'ratingsOf' => $ratingsOf,
             'friendsOf' => $profile['unclaimed'] ? null : $owner,

@@ -4,6 +4,8 @@ namespace App\Models;
 
 use App\Models\Concerns\HasForumAuthor;
 use Database\Factories\PollFactory;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -66,7 +68,10 @@ class Poll extends Model
                 && $thread !== null && ! $thread->trashed() && ! $thread->is_closed;
         }
 
-        if ($this->user_id === null) {
+        // Polls of unknown, anonymized or not yet reclaimed authors are never open (no voting, no comments).
+        $author = $this->user_id === null ? null : $this->author;
+
+        if ($author === null || $author->isAnonymized() || $author->isLegacyUnclaimed()) {
             return false;
         }
 
@@ -78,6 +83,35 @@ class Poll extends Model
                     ->orWhere(fn ($same) => $same->where('created_at', $this->created_at)->where('id', '>', $this->id));
             })
             ->exists();
+    }
+
+    /** Relative URL of the community poll page. */
+    public function url(): string
+    {
+        return '/umfragen/'.$this->id;
+    }
+
+    /**
+     * Community polls that are the newest of their author (not deleted) and may be listed: the author
+     * is a known member (not anonymized, not an unreclaimed legacy account) and has not hidden the authorship.
+     *
+     * @param  Builder<Poll>  $query
+     */
+    #[Scope]
+    protected function listed(Builder $query): void
+    {
+        $query->whereNull('polls.thread_id')
+            ->where('polls.author_hidden', false)
+            ->whereHas('author', fn (Builder $author) => $author
+                ->whereNull('anonymized_at')
+                ->where(fn (Builder $claimed) => $claimed->where('is_legacy', false)->orWhereNotNull('claimed_at')))
+            ->whereNotExists(fn ($newer) => $newer->from('polls as newer')
+                ->whereColumn('newer.user_id', 'polls.user_id')
+                ->whereNull('newer.thread_id')
+                ->whereNull('newer.deleted_at')
+                ->where(fn ($later) => $later
+                    ->whereColumn('newer.created_at', '>', 'polls.created_at')
+                    ->orWhere(fn ($same) => $same->whereColumn('newer.created_at', 'polls.created_at')->whereColumn('newer.id', '>', 'polls.id'))));
     }
 
     /** @return BelongsTo<ForumThread, $this> */

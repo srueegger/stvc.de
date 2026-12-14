@@ -259,7 +259,7 @@ it('ignores non-GET requests', function () {
 it('exposes the lookup constants', function () {
     expect(RedirectResolver::KNOWN_PARAMS)->toBe(['id', 'ressortnummer', 'rubriknummer'])
         ->and(RedirectResolver::LEGACY_EXTENSIONS)->toBe(['php', 'stvc', 'htm', 'html', 'shtml'])
-        ->and(RedirectResolver::SITE_PREFIXES)->toBe(['serien', 'magazin', 'archiv', 'autoren', 'team', 'suche', 'vorschau', 'admin', 'livewire', 'build', 'storage', 'mitglieder', 'konto', 'anmelden', 'abmelden', 'registrieren', 'konto-zurueckholen', 'passwort-zuruecksetzen', 'email-bestaetigen', 'forum']);
+        ->and(RedirectResolver::SITE_PREFIXES)->toBe(['serien', 'magazin', 'archiv', 'autoren', 'team', 'suche', 'vorschau', 'admin', 'livewire', 'build', 'storage', 'mitglieder', 'konto', 'anmelden', 'abmelden', 'registrieren', 'konto-zurueckholen', 'passwort-zuruecksetzen', 'email-bestaetigen', 'forum', 'umfragen']);
 });
 
 it('checks redirect targets', function () {

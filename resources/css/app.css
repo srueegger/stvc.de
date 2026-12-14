@@ -2260,6 +2260,77 @@
         height: 1.25rem;
         accent-color: var(--accent-bg);
     }
+
+    /* Umfragen: Liste der aktuellen Umfragen und Archiv eines Mitglieds */
+    .poll-list {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .poll-row {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.75rem 1.25rem;
+    }
+
+    .poll-row-plain {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .poll-row + .poll-row {
+        border-top: 1px solid var(--line);
+    }
+
+    .poll-row-main {
+        display: flex;
+        flex-direction: column;
+        gap: 0.125rem;
+        min-width: 0;
+    }
+
+    .poll-row-title {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.25rem 0.5rem;
+        margin: 0;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+
+    .poll-row-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.125rem 0.5rem;
+        margin: 0;
+        font-size: 0.875rem;
+        color: var(--muted);
+    }
+
+    .poll-row-counts {
+        display: flex;
+        gap: 0.75rem;
+        margin: 0;
+        color: var(--muted);
+        white-space: nowrap;
+    }
+
+    @media (max-width: 30rem) {
+        .poll-row {
+            grid-template-columns: auto minmax(0, 1fr);
+        }
+
+        .poll-row-plain {
+            grid-template-columns: minmax(0, 1fr);
+        }
+
+        .poll-row-counts {
+            grid-column: 1 / -1;
+        }
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {

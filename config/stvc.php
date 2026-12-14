@@ -130,6 +130,7 @@ return [
         // Die Nachrichten kommen mit 2d als weiterer Eintrag hinzu.
         'nav' => [
             ['label' => 'Forum', 'route' => 'forum.index', 'auth' => false, 'subscriptions' => true],
+            ['label' => 'Umfragen', 'route' => 'polls.index', 'auth' => false],
             ['label' => 'Mitglieder', 'url' => '/mitglieder', 'auth' => false],
             ['label' => 'Rangliste', 'route' => 'members.leaderboard', 'auth' => false],
             ['label' => 'Mein Profil', 'url' => '{profile}', 'auth' => true],
