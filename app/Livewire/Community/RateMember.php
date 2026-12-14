@@ -34,6 +34,9 @@ class RateMember extends Component
     #[Locked]
     public ?int $deleting = null;
 
+    #[Locked]
+    public bool $hasRated = false;
+
     public bool $saved = false;
 
     public function mount(User $member): void
@@ -44,6 +47,7 @@ class RateMember extends Component
         $existing = $viewer === null ? null : MemberRating::query()->where('rated_id', $member->id)->where('rater_id', $viewer->id)->first();
 
         if ($existing !== null) {
+            $this->hasRated = true;
             $this->score = (string) $existing->score;
             $this->opinion = $existing->opinion;
         }
@@ -70,6 +74,7 @@ class RateMember extends Component
         $this->resetErrorBag();
         $this->opinion = trim($this->opinion);
         $this->saved = true;
+        $this->hasRated = true;
     }
 
     public function confirmDelete(int $rating): void
@@ -94,15 +99,20 @@ class RateMember extends Component
 
         if ($rating !== null) {
             app(Ratings::class)->delete($viewer, $rating);
+
+            if ($rating->rater_id === $viewer->id) {
+                $this->hasRated = false;
+            }
         }
     }
 
     public function render(): View
     {
         $viewer = $this->viewer();
-        $member = $this->member->loadAvg('ratingsReceived', 'score')->loadCount('ratingsReceived');
-        $average = $member->ratingAverage();
+        $member = $this->member;
         $ratings = $this->ratings();
+        // The count comes from the paginator; only the average needs its own query.
+        $average = $ratings->total() === 0 ? null : (float) $member->ratingsReceived()->avg('score');
 
         // The last opinion of the last page was deleted: back to the page before.
         if ($ratings->isEmpty() && $ratings->currentPage() > 1) {
@@ -111,13 +121,13 @@ class RateMember extends Component
         }
 
         return view('livewire.community.rate-member', [
-            'count' => $member->ratingsCount(),
+            'count' => $ratings->total(),
             'rounded' => $average === null ? null : (int) max(RatingScale::MIN, min(RatingScale::MAX, round($average))),
             'ratings' => $ratings,
             'scale' => RatingScale::labels(),
             'viewer' => $viewer,
             'canRate' => $viewer !== null && $viewer->isVerifiedMember() && $viewer->id !== $member->id && app(Ratings::class)->canBeRated($member),
-            'hasRated' => $viewer !== null && MemberRating::query()->where('rated_id', $member->id)->where('rater_id', $viewer->id)->exists(),
+            'hasRated' => $this->hasRated,
             'isAdmin' => $viewer?->isForumAdmin() ?? false,
         ]);
     }

@@ -193,3 +193,76 @@ it('names the ten levels of the scale', function () {
         'Grauenhaft', 'Zwielichtig', 'Egoistisch', 'Launisch', 'Ganz OK', 'Nett', 'Freundlich', 'Liebenswert', 'Vorbildlich', 'Perfekt',
     ]);
 });
+
+it('does not add queries per opinion on the profile', function () {
+    ['anna' => $anna] = ratingsTestPair();
+    MemberRating::factory()->count(2)->create(['rated_id' => $anna->id]);
+    $this->actingAs(User::factory()->create());
+
+    $this->get($anna->profileUrl())->assertOk(); // warms up per-process caches (permissions, schema)
+
+    assertQueryCountStable($anna->profileUrl(), fn () => MemberRating::factory()->count(5)->create(['rated_id' => $anna->id]));
+});
+
+it('renders no rating section or form on a closed profile', function () {
+    $unclaimed = User::factory()->legacyUnclaimed()->create(['name' => 'Altkonto Zu']);
+    $this->actingAs(User::factory()->create());
+
+    $this->get($unclaimed->profileUrl())->assertOk()
+        ->assertDontSee('member-ratings', false)
+        ->assertDontSee('rating-form', false);
+});
+
+it('rejects tampering and deletes nothing', function () {
+    ['anna' => $anna, 'ben' => $ben] = ratingsTestPair();
+    $admin = User::factory()->withRole('admin')->create();
+    $other = User::factory()->create();
+    MemberRating::factory()->create(['rated_id' => $anna->id, 'rater_id' => $ben->id]);
+    $foreign = MemberRating::factory()->create(['rated_id' => $other->id]);
+
+    $component = Livewire::actingAs($admin)->test(RateMember::class, ['member' => $anna]);
+
+    // Locked properties cannot be set from the client.
+    expect(fn () => $component->set('deleting', $foreign->id))->toThrow(Exception::class, 'Cannot update locked property');
+    expect(fn () => $component->set('member', $other->id))->toThrow(Exception::class, 'Cannot update locked property');
+
+    // A rating of another profile is not selected for deletion, so delete does nothing.
+    Livewire::actingAs($admin)->test(RateMember::class, ['member' => $anna])
+        ->call('confirmDelete', $foreign->id)
+        ->assertSet('deleting', null)
+        ->call('delete');
+
+    expect(MemberRating::count())->toBe(2)
+        ->and(Activity::query()->where('log_name', 'ratings')->count())->toBe(0);
+});
+
+it('shows the name of a legacy rater or Unbekannt without a profile link', function () {
+    ['anna' => $anna] = ratingsTestPair();
+    MemberRating::factory()->create(['rated_id' => $anna->id, 'rater_id' => null, 'rater_name' => 'Altautor Ohne Konto', 'opinion' => 'Aus alter Zeit.']);
+    MemberRating::factory()->create(['rated_id' => $anna->id, 'rater_id' => null, 'rater_name' => null, 'opinion' => 'Ohne Namen.', 'updated_at' => now()->subDay()]);
+
+    $html = $this->get($anna->profileUrl())->assertOk()
+        ->assertSee('Altautor Ohne Konto')
+        ->assertSee('Unbekannt')
+        ->getContent();
+
+    expect($html)->not->toContain('href="/mitglieder/Altautor');
+});
+
+it('falls back to the previous page after deleting the last opinion of the last page', function () {
+    ['anna' => $anna] = ratingsTestPair();
+    $admin = User::factory()->withRole('admin')->create();
+    foreach (range(1, 11) as $i) {
+        MemberRating::factory()->create(['rated_id' => $anna->id, 'opinion' => "Meinung {$i}", 'updated_at' => now()->subDays(20 - $i)]);
+    }
+    $last = MemberRating::query()->where('opinion', 'Meinung 1')->sole();
+
+    Livewire::actingAs($admin)->test(RateMember::class, ['member' => $anna])
+        ->call('gotoPage', 2, 'meinungen')
+        ->assertSee('Meinung 1')
+        ->call('confirmDelete', $last->id)
+        ->call('delete')
+        ->assertSet('paginators.meinungen', 1)
+        ->assertSee('Meinung 11')
+        ->assertSee('10 Meinungen');
+});

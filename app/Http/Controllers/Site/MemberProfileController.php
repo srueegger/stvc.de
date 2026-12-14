@@ -29,10 +29,8 @@ class MemberProfileController
         $viewer = $request->user();
         $profile = ProfilePresenter::for($owner, $viewer);
 
-        // Open profiles of members who can be rated show the rating section (average and count loaded once).
-        $ratingsOf = ! $profile['unclaimed'] && app(Ratings::class)->canBeRated($owner)
-            ? $owner->loadAvg('ratingsReceived', 'score')->loadCount('ratingsReceived')
-            : null;
+        // Open profiles of members who can be rated show the rating section (the component loads its own data).
+        $ratingsOf = ! $profile['unclaimed'] && app(Ratings::class)->canBeRated($owner) ? $owner : null;
 
         return view('site.members.show', [
             'profile' => $profile,
