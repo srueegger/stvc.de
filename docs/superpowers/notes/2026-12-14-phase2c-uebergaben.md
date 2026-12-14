@@ -16,7 +16,8 @@ enthält nur Zahlen, Alt-IDs und Abläufe, keine Namen, Nicknames, Meinungen, Um
 - **`App\Points\MemberStanding::refresh($user)`** rechnet Charakterpunkte und Rang eines zurückgeholten Kontos neu
   (nicht zurückgeholte Altkonten bleiben eingefroren, E6). Nach jeder Buchung läuft der Hook automatisch.
 - **`App\Members\Listeners\RemoveCommunityTies`** hängt an `MemberAnonymized` bzw. an der Kontolöschung und räumt
-  Freundschaften, Bewertungen, Umfragestimmen und -kommentare, Punktebuchungen und Statistik auf. Alles, was 2d
+  Freundschaften, Bewertungen und eigene Umfragekommentare auf. Umfragestimmen bleiben als anonyme Stimmen
+  (Zähler unverändert), Punktebuchungen und Statistik bleiben für die Auswertung erhalten. Alles, was 2d
   an Mitgliedern hängt (Kommentare, Profilabschnitte), gehört in diesen Listener oder daneben.
 - **`Poll`, `PollBox`, `CastVote`, `PollRules`** (Umfragen an Themen und Community-Umfragen) sind wiederverwendbar;
   `Poll` nutzt `HasForumAuthor` (`authorLabel()`, `authorProfileUrl()`).
@@ -94,9 +95,13 @@ Grösste Abweichungen (Alt-ID: neu statt alt): 279: 98'324 statt 2'158; 379: 95'
 Verwarnungen, Familienpunkte und Bonuspunkte bildeten keine eigene Abweichungskategorie. Die Aktivitätsquote
 bleibt nach dem Mitglieder-Nachlauf ohne Abweichung (vorher 222 Konten).
 
-Rang: Wendet man die Rangschwellen auf die abweichenden Konten an (ohne Superuser), ändern sich 35 von 587 Rängen
-(22 Fähnrich → Kadett, 5 Lieutenant → Fähnrich, 2 Kadett → Fähnrich, 3 ohne Altrang → Kadett, je 1 Commander → Lieutenant Commander, Lieutenant Commander → Lieutenant und Lieutenant → Lieutenant Commander). **Das trifft
-nach E6 keinen:** Für nicht zurückgeholte Altkonten gelten Altwert und Altrang (nach dem Schreiben: 1'946 von 1'947
+Rang beim Zurückholen: Die Rangänderungen wurden über den echten Zurückholen-Pfad (`ClaimAccount` →
+`MemberStanding::refresh()` → `Ranks::for($cp, $user->rank)`) für alle 1'943 nicht zurückgeholten, nicht anonymisierten
+Altkonten ohne Superuser simuliert (ohne zu speichern). `Ranks::for` fällt nie auf Kadett zurück, wenn das Konto
+bereits einen anderen regulären Rang hält. Ergebnis: 13 Änderungen (7 Lieutenant → Fähnrich, 2 Lieutenant Commander →
+Lieutenant, 2 Kadett → Fähnrich, 1 Captain → Fähnrich, 1 Commander → Lieutenant Commander), keine auf Kadett. Die
+Aktivitätsquote wird beim Zurückholen aus den dann abgeschmolzenen Statistiken berechnet, nicht aus dem gespeicherten
+Altwert; die Zahlen sind deshalb eine Momentaufnahme und hängen vom Zurückhol-Datum ab. **Das trifft nach E6 keinen:** Für nicht zurückgeholte Altkonten gelten Altwert und Altrang (nach dem Schreiben: 1'946 von 1'947
 Rängen gleich dem Altrang, 1 Konto ohne Altrang, `character_points` bei allen 1'947 gleich dem Altwert). Der neue Wert
 gilt erst beim Zurückholen.
 
@@ -148,7 +153,7 @@ Einzelseiten alter Community-Umfragen und die Forenumfragen laufen). Die Zahlenf
 
 - Reihenfolge: `migrate --force`, `members awards` (nach der 2c-Migration), Forumtypen (2b), dann `friendships ratings point_statistics polls`, dann `stvc:points-recalculate --dry-run`, prüfen, ohne `--dry-run`, `stvc:points-daily`.
 - Cron für den Scheduler (`schedule:run` jede Minute), sonst läuft der Tagesjob nicht.
-- Nach dem Zurückholen eines Kontos rechnet `MemberStanding` Rang und Charakterpunkte neu: Aus einem Altrang kann dann ein anderer werden (35 von 587 abweichenden Konten wären betroffen, vor allem 22 × Fähnrich → Kadett); bei der Kommunikation berücksichtigen.
+- Nach dem Zurückholen eines Kontos rechnet `MemberStanding` Rang und Charakterpunkte neu: Aus einem Altrang kann dann ein anderer werden (Simulation des Zurückholen-Pfads: 13 von 1'943 Konten, davon 7 × Lieutenant → Fähnrich; keines fällt auf Kadett; Momentaufnahme, die Aktivitätsquote wird beim Zurückholen berechnet); bei der Kommunikation berücksichtigen.
 - Zur Rangliste und zu den Profilen: Konten, die nie zurückgeholt werden, bleiben mit Altwerten in der Rangliste.
 
 ## Offene Punkte
@@ -184,4 +189,4 @@ Gruppiert, Auswahl aus den Reviews; keiner blockiert 2d.
   Abfragezähler `/konto/punkte`, `PollPolicy::comment` unbenutzt, Gast-Guard in `confirmDelete`).
 - **Daten:** `users.freunde` und `bewertungen`/`bewerter` des Altsystems sind nicht verlässlich (Zähler zu hoch); die
   neuen Werte stützen sich auf die Zeilen. Der Altrang „Fähnrich“ steht bei 66 Konten unter der Schwelle von 2'000 CP
-  (Rang im Altsystem separat gespeichert); beim Zurückholen gilt die Formel.
+  (Rang im Altsystem separat gespeichert); sie behalten beim Zurückholen den Rang Fähnrich (`Ranks::for` stuft nicht auf Kadett zurück).
