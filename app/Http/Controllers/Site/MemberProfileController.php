@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Site;
 
+use App\Community\Ratings\Ratings;
 use App\Members\ProfilePresenter;
 use App\Models\User;
 use App\View\PageMeta;
@@ -28,9 +29,15 @@ class MemberProfileController
         $viewer = $request->user();
         $profile = ProfilePresenter::for($owner, $viewer);
 
+        // Open profiles of members who can be rated show the rating section (average and count loaded once).
+        $ratingsOf = ! $profile['unclaimed'] && app(Ratings::class)->canBeRated($owner)
+            ? $owner->loadAvg('ratingsReceived', 'score')->loadCount('ratingsReceived')
+            : null;
+
         return view('site.members.show', [
             'profile' => $profile,
             // The friends section belongs to open profiles only; the view passes the member to its component.
+            'ratingsOf' => $ratingsOf,
             'friendsOf' => $profile['unclaimed'] ? null : $owner,
             'meta' => new PageMeta(
                 title: $profile['name'],

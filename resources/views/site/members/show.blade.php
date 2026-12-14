@@ -87,6 +87,12 @@
             @endpush
         @endif
 
+        @if ($ratingsOf !== null)
+            @push('member-profile.sections')
+                @include('site.members.partials.ratings')
+            @endpush
+        @endif
+
         @stack('member-profile.sections')
     </article>
 </x-layouts.community>

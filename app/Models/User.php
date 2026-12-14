@@ -226,10 +226,31 @@ class User extends Authenticatable implements FilamentUser, HasMedia, LegacyMapp
         return Friendship::query()->involving($this)->whereNotNull('pending_by_id')->where('pending_by_id', '!=', $this->id)->count();
     }
 
-    /** Average rating by other members, null without ratings (filled in with the ratings feature). */
+    /** @return HasMany<MemberRating, $this> */
+    public function ratingsReceived(): HasMany
+    {
+        return $this->hasMany(MemberRating::class, 'rated_id');
+    }
+
+    /**
+     * Average of all ratings of this member, null without ratings. Uses the value of withAvg/loadAvg
+     * ("ratings_received_avg_score") when the request has loaded it, else asks once.
+     */
     public function ratingAverage(): ?float
     {
-        return null;
+        $average = array_key_exists('ratings_received_avg_score', $this->attributes)
+            ? $this->attributes['ratings_received_avg_score']
+            : $this->ratingsReceived()->avg('score');
+
+        return $average === null ? null : (float) $average;
+    }
+
+    /** Number of ratings of this member; uses withCount/loadCount ("ratings_received_count") when loaded. */
+    public function ratingsCount(): int
+    {
+        return (int) (array_key_exists('ratings_received_count', $this->attributes)
+            ? $this->attributes['ratings_received_count']
+            : $this->ratingsReceived()->count());
     }
 
     public function registerMediaCollections(): void
