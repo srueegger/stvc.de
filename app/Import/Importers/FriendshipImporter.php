@@ -14,8 +14,10 @@ use Illuminate\Support\Facades\DB;
  * first request (level 0). A row with zustimmung=0 is an open request by that row's nickname (first
  * request at stufe 0, deepening request of the current level above that). With several open rows the
  * one with the lowest legacy id wins. A request at level 5 cannot exist (Friendship rule) and is
- * dropped (counted as metric). legacy_ids: smaller legacy id of the pair's rows. Imports never book
- * points.
+ * dropped (counted as metric). legacy_ids: smaller legacy id of the pair's rows. Create-only: an
+ * imported pair is never updated (members may have deepened or ended it since), a pair removed locally
+ * stays removed (tombstone, lokal_geloescht) and a pair that already exists locally is not merged
+ * (lokal_vorhanden). Imports never book points.
  */
 class FriendshipImporter extends Importer
 {
@@ -32,7 +34,8 @@ class FriendshipImporter extends Importer
 
         /** @var array<string, list<array{id:int, from:int|null, to:int|null, level:int, approved:bool, time:int, changed:int}>> $pairs */
         $pairs = [];
-        $unresolved = [];
+        $unresolvedPairs = [];
+        $unresolvedNames = [];
 
         foreach (DB::connection(MemberImporter::CONNECTION)->table('freunde')->lazyById() as $row) {
             $from = LegacyNickname::resolve((string) $row->nickname)?->id;
@@ -57,12 +60,20 @@ class FriendshipImporter extends Importer
             ];
 
             if ($from === null || $to === null) {
-                $unresolved[$key] = true;
+                $unresolvedPairs[$key] = true;
+
+                foreach ([[$from, $row->nickname], [$to, $row->freund]] as [$resolved, $raw]) {
+                    $name = $resolved === null ? LegacyNickname::decode((string) $raw) : null;
+
+                    if ($name !== null) {
+                        $unresolvedNames[$name] = ($unresolvedNames[$name] ?? 0) + 1;
+                    }
+                }
             }
         }
 
         foreach ($pairs as $key => $rows) {
-            if (isset($unresolved[$key])) {
+            if (isset($unresolvedPairs[$key])) {
                 $report->skipped($type, 'nickname_unbekannt');
 
                 continue;
@@ -70,6 +81,8 @@ class FriendshipImporter extends Importer
 
             $this->importPair($report, $rows);
         }
+
+        $this->warnUnresolvedNicknames($report, $unresolvedNames, 'Freundschaftszeilen');
     }
 
     /**
@@ -119,14 +132,21 @@ class FriendshipImporter extends Importer
         $confirmedAt = $level > 0 && $confirmed !== [] ? ForumThreadImporter::time(max(array_column($confirmed, 'time'))) : null;
         $pendingById = $pending === null ? null : (int) $pending['from'];
 
-        $this->upsertByLegacy(Friendship::class, self::SOURCE, $legacyId, fn (Friendship $friendship) => $friendship->forceFill([
-            'user_id' => min($a, $b),
-            'friend_id' => max($a, $b),
-            'level' => $level,
-            'pending_by_id' => $pendingById,
-            'requested_at' => $requestedAt,
-            'confirmed_at' => $confirmedAt,
-            'is_legacy' => true,
-        ]));
+        $this->createOnly(
+            Friendship::class,
+            self::SOURCE,
+            $legacyId,
+            "freunde:{$legacyId}",
+            fn (Friendship $friendship) => $friendship->forceFill([
+                'user_id' => min($a, $b),
+                'friend_id' => max($a, $b),
+                'level' => $level,
+                'pending_by_id' => $pendingById,
+                'requested_at' => $requestedAt,
+                'confirmed_at' => $confirmedAt,
+                'is_legacy' => true,
+            ]),
+            fn () => Friendship::query()->where('user_id', min($a, $b))->where('friend_id', max($a, $b))->exists(),
+        );
     }
 }

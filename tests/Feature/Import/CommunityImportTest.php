@@ -250,3 +250,116 @@ it('leaves friendships, ratings and statistics unchanged on a second run', funct
         ->and(communitySkipReasons($report, 'point_statistics'))->toBe(['unchanged' => 1])
         ->and([Friendship::query()->orderBy('id')->get()->toArray(), MemberRating::query()->orderBy('id')->get()->toArray(), PointStatistic::query()->orderBy('id')->get()->toArray()])->toBe($before);
 });
+
+it('keeps a locally deepened friendship on a rerun', function () {
+    $users = communityImportMembers(['Anna', 'Bert']);
+    communityFriendRow('Anna', 'Bert', 2, 0);
+    communityFriendRow('Bert', 'Anna', 2, 1);
+
+    communityImportRun(['friendships']);
+    $pair = Friendship::query()->firstOrFail();
+    $pair->forceFill(['level' => 3, 'pending_by_id' => null])->save();
+
+    $report = communityImportRun(['friendships']);
+
+    expect(Friendship::query()->firstOrFail()->level)->toBe(3)
+        ->and(Friendship::query()->firstOrFail()->pending_by_id)->toBeNull()
+        ->and($report['counts']['friendships']['updated'])->toBe(0)
+        ->and(communitySkipReasons($report, 'friendships'))->toBe(['unchanged' => 1]);
+});
+
+it('does not recreate a friendship that was ended locally', function () {
+    communityImportMembers(['Anna', 'Bert']);
+    communityFriendRow('Anna', 'Bert', 2, 1);
+    communityFriendRow('Bert', 'Anna', 2, 1);
+
+    communityImportRun(['friendships']);
+    Friendship::query()->firstOrFail()->delete();
+
+    $report = communityImportRun(['friendships']);
+
+    expect(Friendship::query()->count())->toBe(0)
+        ->and($report['counts']['friendships']['created'])->toBe(0)
+        ->and(communitySkipReasons($report, 'friendships'))->toBe(['lokal_geloescht' => 1]);
+});
+
+it('skips a friendship that already exists locally without mapping', function () {
+    $users = communityImportMembers(['Anna', 'Bert']);
+    $local = Friendship::query()->create([
+        'user_id' => min($users['Anna']->id, $users['Bert']->id),
+        'friend_id' => max($users['Anna']->id, $users['Bert']->id),
+        'level' => 1,
+    ]);
+    communityFriendRow('Anna', 'Bert', 4, 1);
+    communityFriendRow('Bert', 'Anna', 4, 1);
+
+    $report = communityImportRun(['friendships']);
+
+    expect(Friendship::query()->count())->toBe(1)
+        ->and($local->fresh()->level)->toBe(1)
+        ->and($report['counts']['friendships']['errors'])->toBe(0)
+        ->and($report['counts']['friendships']['warnings'])->toBe(1)
+        ->and(communitySkipReasons($report, 'friendships'))->toBe(['lokal_vorhanden' => 1]);
+});
+
+it('keeps an edited rating and does not recreate a deleted one', function () {
+    $users = communityImportMembers(['Anna', 'Bert', 'Carla']);
+    test()->legacyCommunityRow('bewertungen', ['nickname' => 'raw:Anna', 'autor' => 'raw:Bert', 'meinung' => 'Alt', 'punkte' => 5, 'zeit' => COMMUNITY_IMPORT_TIME]);
+    test()->legacyCommunityRow('bewertungen', ['nickname' => 'raw:Anna', 'autor' => 'raw:Carla', 'meinung' => 'Auch alt', 'punkte' => 6, 'zeit' => COMMUNITY_IMPORT_TIME]);
+
+    communityImportRun(['ratings']);
+    MemberRating::query()->where('rater_id', $users['Bert']->id)->update(['score' => 9, 'opinion' => 'Geaendert']);
+    MemberRating::query()->where('rater_id', $users['Carla']->id)->firstOrFail()->delete();
+    // Carla bewertet neu, der Import darf daran nichts aendern.
+    MemberRating::query()->create(['rated_id' => $users['Anna']->id, 'rater_id' => $users['Carla']->id, 'score' => 2, 'opinion' => 'Neu']);
+
+    $report = communityImportRun(['ratings']);
+
+    expect(MemberRating::query()->where('rater_id', $users['Bert']->id)->first()->score)->toBe(9)
+        ->and(MemberRating::query()->where('rater_id', $users['Bert']->id)->first()->opinion)->toBe('Geaendert')
+        ->and(MemberRating::query()->where('rater_id', $users['Carla']->id)->value('opinion'))->toBe('Neu')
+        ->and(MemberRating::query()->count())->toBe(2)
+        ->and($report['counts']['ratings']['errors'])->toBe(0)
+        ->and(communitySkipReasons($report, 'ratings'))->toBe(['unchanged' => 1, 'lokal_geloescht' => 1]);
+});
+
+it('skips a rating that already exists locally for the pair', function () {
+    $users = communityImportMembers(['Anna', 'Bert']);
+    MemberRating::query()->create(['rated_id' => $users['Anna']->id, 'rater_id' => $users['Bert']->id, 'score' => 4, 'opinion' => 'Lokal']);
+    test()->legacyCommunityRow('bewertungen', ['nickname' => 'raw:Anna', 'autor' => 'raw:Bert', 'meinung' => 'Alt', 'punkte' => 8, 'zeit' => COMMUNITY_IMPORT_TIME]);
+
+    $report = communityImportRun(['ratings']);
+
+    expect(MemberRating::query()->count())->toBe(1)
+        ->and(MemberRating::query()->first()->opinion)->toBe('Lokal')
+        ->and($report['counts']['ratings']['errors'])->toBe(0)
+        ->and(communitySkipReasons($report, 'ratings'))->toBe(['lokal_vorhanden' => 1]);
+});
+
+it('keeps a statistic with points earned since and skips members with a local one', function () {
+    $users = communityImportMembers(['Anna', 'Bert']);
+    test()->legacyCommunityRow('punktestatistiken', ['nickname' => 'raw:Anna', 'kalenderwoche' => 15, 'monat' => 4, 'jahr' => 2026, 'k_punkte' => 3]);
+    PointStatistic::query()->create(['user_id' => $users['Bert']->id, 'week_points' => 7]);
+    test()->legacyCommunityRow('punktestatistiken', ['nickname' => 'raw:Bert', 'kalenderwoche' => 15, 'monat' => 4, 'jahr' => 2026, 'k_punkte' => 99]);
+
+    $first = communityImportRun(['point_statistics']);
+    PointStatistic::query()->where('user_id', $users['Anna']->id)->update(['week_points' => 20]);
+    $report = communityImportRun(['point_statistics']);
+
+    expect($first['counts']['point_statistics']['errors'])->toBe(0)
+        ->and(PointStatistic::query()->where('user_id', $users['Anna']->id)->value('week_points'))->toBe(20)
+        ->and(PointStatistic::query()->where('user_id', $users['Bert']->id)->value('week_points'))->toBe(7)
+        ->and(communitySkipReasons($report, 'point_statistics'))->toBe(['unchanged' => 1, 'lokal_vorhanden' => 1]);
+});
+
+it('warns once per unresolved nickname of friendships and raters', function () {
+    communityImportMembers(['Anna']);
+    communityFriendRow('Anna', 'Niemand', 1, 1);
+    communityFriendRow('Niemand', 'Anna', 1, 1);
+    test()->legacyCommunityRow('bewertungen', ['nickname' => 'raw:Anna', 'autor' => 'raw:Fremd', 'meinung' => 'x', 'punkte' => 5, 'zeit' => COMMUNITY_IMPORT_TIME]);
+
+    $report = communityImportRun(['friendships', 'ratings']);
+    $refs = collect($report['warnings'])->pluck('legacy_ref')->all();
+
+    expect($refs)->toContain('nickname:Niemand')->toContain('nickname:Fremd');
+});

@@ -14,6 +14,8 @@ use Illuminate\Support\Facades\DB;
  * the periods are those of the export; the daily job moves them on afterwards. The ISO week-year
  * differs from jahr only at the turn of the year: week 1 in December belongs to jahr+1, week 52/53
  * in January to jahr-1. A zero in kalenderwoche, monat or jahr leaves that period empty (null).
+ * Create-only: an imported row is never reset (points earned since stay), one that exists locally
+ * (a member earned points before the import) is skipped as lokal_vorhanden.
  * Imports never book points.
  */
 class PointStatisticImporter extends Importer
@@ -52,7 +54,8 @@ class PointStatisticImporter extends Importer
                 $weekYear--;
             }
 
-            $this->upsertPeriods($user->id, [
+            $values = [
+                'user_id' => $user->id,
                 'week' => $year > 0 && $weekNumber > 0 ? sprintf('%04d-W%02d', $weekYear, $weekNumber) : null,
                 'week_points' => (int) $row->k_punkte,
                 'prev_week_points' => (int) $row->punkte_vorwoche,
@@ -62,20 +65,18 @@ class PointStatisticImporter extends Importer
                 'year' => $year > 0 ? $year : null,
                 'year_points' => (int) $row->j_punkte,
                 'prev_year_points' => (int) $row->punkte_vorjahr,
-            ], (int) $row->id);
+            ];
+
+            $this->createOnly(
+                PointStatistic::class,
+                self::SOURCE,
+                $row->id,
+                "punktestatistiken:{$row->id}",
+                fn (PointStatistic $statistic) => $statistic->forceFill($values),
+                fn () => PointStatistic::query()->where('user_id', $user->id)->exists(),
+            );
         }
 
         $this->warnUnresolvedNicknames($report, $unresolved, 'Statistiken');
-    }
-
-    /**
-     * @param  array<string, mixed>  $values
-     */
-    private function upsertPeriods(int $userId, array $values, int $legacyId): void
-    {
-        $this->upsertByLegacy(PointStatistic::class, self::SOURCE, $legacyId, fn (PointStatistic $statistic) => $statistic->forceFill([
-            'user_id' => $userId,
-            ...$values,
-        ]));
     }
 }

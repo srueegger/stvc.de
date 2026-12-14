@@ -19,6 +19,10 @@ trait HasLegacyId
      */
     public static function bootHasLegacyId(): void
     {
+        if (static::keepsLegacyIdsOnDelete()) {
+            return;
+        }
+
         $softDeletes = in_array(SoftDeletes::class, class_uses_recursive(static::class), true);
 
         if ($softDeletes) {
@@ -27,6 +31,15 @@ trait HasLegacyId
         } else {
             static::deleted(fn ($model) => $model->legacyIds()->delete());
         }
+    }
+
+    /**
+     * Models whose import is create-only override this: the mapping stays after a delete as a
+     * tombstone, so a re-import does not recreate what was removed in the new system.
+     */
+    public static function keepsLegacyIdsOnDelete(): bool
+    {
+        return false;
     }
 
     /** @return MorphMany<LegacyId, $this> */

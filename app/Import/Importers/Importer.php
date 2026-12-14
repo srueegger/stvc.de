@@ -8,6 +8,7 @@ use App\Import\Legacy\LegacyText;
 use App\Import\SkipRecord;
 use App\Import\UpsertResult;
 use App\Import\UpsertStatus;
+use App\Models\LegacyId;
 use App\Support\LegacyMapped;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Model;
@@ -78,6 +79,45 @@ abstract class Importer
         foreach ($counts as $nickname => $count) {
             $report->warn($this->key(), "nickname:{$nickname}", "Nickname ohne Konto ({$count} {$unit})");
         }
+    }
+
+    /**
+     * Create-only import: what exists is never touched. Mapped and present counts as unchanged, mapped
+     * but gone (removed in the new system, tombstone) as lokal_geloescht. An unmapped record that
+     * $conflict() finds locally is skipped as lokal_vorhanden with a warning (legacy ref only).
+     * Otherwise $fill creates it via upsertByLegacy().
+     *
+     * @template TModel of Model&LegacyMapped
+     *
+     * @param  class-string<TModel>  $modelClass
+     * @param  callable(TModel): mixed  $fill
+     * @param  callable(): bool  $conflict
+     */
+    protected function createOnly(string $modelClass, string $source, string|int $legacyId, string $legacyRef, callable $fill, callable $conflict): void
+    {
+        $report = $this->report ?? throw new \LogicException('Importer must be started via execute().');
+        $type = $this->key();
+
+        $mapped = LegacyId::query()
+            ->where('source', $source)
+            ->where('legacy_id', (string) $legacyId)
+            ->where('model_type', (new $modelClass)->getMorphClass())
+            ->exists();
+
+        if ($mapped) {
+            $report->skipped($type, $modelClass::findByLegacy($source, $legacyId) === null ? 'lokal_geloescht' : 'unchanged');
+
+            return;
+        }
+
+        if ($conflict()) {
+            $report->skipped($type, 'lokal_vorhanden');
+            $report->warn($type, $legacyRef, 'lokal schon vorhanden, nicht importiert');
+
+            return;
+        }
+
+        $this->upsertByLegacy($modelClass, $source, $legacyId, $fill);
     }
 
     protected function legacy(): Connection

@@ -268,3 +268,27 @@ it('keeps local votes in the counters of a rerun', function () {
     expect($imported->fresh()->votes_count)->toBe(2)
         ->and($imported->options()->first()->votes_count)->toBe(2);
 });
+
+it('imports votes and comments with an empty nickname as anonymous, stable on rerun', function () {
+    pollImportMembers(['Anna']);
+    $poll = pollImportPoll(['zeit' => 0]);
+    $option = pollImportOption($poll, 'A');
+    pollImportVote($poll, $option, '', 0);
+    pollImportVote($poll, $option, '', 0);
+    pollImportComment($poll, '', 'Anonym', 0);
+
+    $first = pollImportRun();
+    $second = pollImportRun();
+
+    $imported = Poll::findByLegacy(PollImporter::SOURCE, $poll);
+
+    expect(PollVote::query()->count())->toBe(2)
+        ->and($imported->votes_count)->toBe(2)
+        ->and(PollVote::query()->whereNull('voter_name')->whereNull('user_id')->count())->toBe(2)
+        ->and(PollComment::query()->count())->toBe(1)
+        ->and(PollComment::query()->first()->author_name)->toBeNull()
+        ->and(pollSkipReasons($first))->toBe([])
+        ->and($second['counts']['polls']['updated'])->toBe(0)
+        ->and(pollSkipReasons($second))->toBe(['unchanged' => 1])
+        ->and(collect($first['warnings'])->pluck('legacy_ref')->all())->not->toContain('nickname:Unbekannt');
+});

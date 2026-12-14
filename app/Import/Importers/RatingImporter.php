@@ -12,7 +12,9 @@ use Illuminate\Support\Facades\DB;
  * stvc.bewertungen → MemberRating. The rated member must have an account; a rater without account
  * stays as rater_name. One rating per (rated, rater): the newest row wins (time, then id), the older
  * ones are skipped as "doppelt". Scores outside 1–10 are clamped with a warning. legacy_ids: the id of
- * the winning row.
+ * the winning row. Create-only: an imported rating is never updated (members may have edited it), one
+ * deleted locally stays deleted (tombstone, lokal_geloescht) and a pair already rated locally is not
+ * merged (lokal_vorhanden).
  */
 class RatingImporter extends Importer
 {
@@ -69,21 +71,33 @@ class RatingImporter extends Importer
                 $score = max(1, min(10, $score));
             }
 
-            $time = ForumThreadImporter::time($row->zeit) ?? now()->format('Y-m-d H:i:s');
+            if ($raterName !== null) {
+                $unresolved[$raterName] = ($unresolved[$raterName] ?? 0) + 1;
+            }
 
-            $this->upsertByLegacy(MemberRating::class, self::SOURCE, $row->id, fn (MemberRating $rating) => $rating->forceFill([
-                'rated_id' => $rated->id,
-                'rater_id' => $rater?->id,
-                'rater_name' => $raterName,
-                'score' => $score,
-                'opinion' => LegacyForumText::decode($row->meinung),
-                'is_legacy' => true,
-                'created_at' => $time,
-                'updated_at' => $time,
-            ]));
+            // Deterministic fallback for a missing time, so reruns stay unchanged.
+            $time = ForumThreadImporter::time($row->zeit) ?? '2000-01-01 00:00:00';
+
+            $this->createOnly(
+                MemberRating::class,
+                self::SOURCE,
+                $row->id,
+                "bewertungen:{$row->id}",
+                fn (MemberRating $rating) => $rating->forceFill([
+                    'rated_id' => $rated->id,
+                    'rater_id' => $rater?->id,
+                    'rater_name' => $raterName,
+                    'score' => $score,
+                    'opinion' => LegacyForumText::decode($row->meinung),
+                    'is_legacy' => true,
+                    'created_at' => $time,
+                    'updated_at' => $time,
+                ]),
+                fn () => $rater !== null && MemberRating::query()->where('rated_id', $rated->id)->where('rater_id', $rater->id)->exists(),
+            );
         }
 
-        $this->warnUnresolvedNicknames($report, $unresolved, 'Bewertungen');
+        $this->warnUnresolvedNicknames($report, $unresolved, 'Bewertungen (als bewertetes Mitglied oder Autor)');
     }
 
     private function pairKey(?string $rated, ?string $rater): string

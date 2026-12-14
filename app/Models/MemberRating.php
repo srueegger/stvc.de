@@ -15,6 +15,12 @@ class MemberRating extends Model implements LegacyMapped
     /** @use HasFactory<MemberRatingFactory> */
     use HasFactory, HasLegacyId;
 
+    /** Imported once, never updated; the mapping outlives a delete (tombstone). */
+    public static function keepsLegacyIdsOnDelete(): bool
+    {
+        return true;
+    }
+
     protected $fillable = ['rated_id', 'rater_id', 'rater_name', 'score', 'opinion', 'is_legacy'];
 
     protected function casts(): array

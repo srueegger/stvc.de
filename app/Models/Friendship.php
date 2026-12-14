@@ -20,6 +20,12 @@ class Friendship extends Model implements LegacyMapped
     /** @use HasFactory<FriendshipFactory> */
     use HasFactory, HasLegacyId;
 
+    /** Imported once, never updated; the mapping outlives a delete (tombstone). */
+    public static function keepsLegacyIdsOnDelete(): bool
+    {
+        return true;
+    }
+
     protected $fillable = ['user_id', 'friend_id', 'level', 'pending_by_id', 'requested_at', 'confirmed_at', 'is_legacy'];
 
     protected function casts(): array

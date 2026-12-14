@@ -33,6 +33,9 @@ class PollImporter extends Importer
 
     public const CONNECTION = 'legacy_polls';
 
+    /** Deterministic stand-in for a missing legacy time, so reruns stay unchanged. */
+    private const FALLBACK_TIME = '2000-01-01 00:00:00';
+
     public function key(): string
     {
         return 'polls';
@@ -62,7 +65,7 @@ class PollImporter extends Importer
     private function importPoll(ImportReport $report, object $row, array &$unresolved): void
     {
         $legacy = DB::connection(self::CONNECTION);
-        $created = ForumThreadImporter::time($row->zeit) ?? now()->format('Y-m-d H:i:s');
+        $created = ForumThreadImporter::time($row->zeit) ?? self::FALLBACK_TIME;
         $author = LegacyNickname::resolve((string) $row->nickname);
         $authorName = $author === null ? (LegacyForumText::decode($row->nickname) ?: null) : null;
 
@@ -175,9 +178,13 @@ class PollImporter extends Importer
         $existingMembers = [];
         $existingNames = [];
 
+        $existingAnonymous = 0;
+
         foreach ($poll->votes()->get() as $vote) {
             if ($vote->user_id !== null) {
                 $existingMembers[$vote->user_id] = true;
+            } elseif ($vote->voter_name === null) {
+                $existingAnonymous++;
             } else {
                 $existingNames[mb_strtolower((string) $vote->voter_name)] = true;
             }
@@ -195,25 +202,36 @@ class PollImporter extends Importer
             }
 
             $voter = LegacyNickname::resolve((string) $vote->nickname);
-            $voterName = $voter === null ? (LegacyForumText::decode($vote->nickname) ?: 'Unbekannt') : null;
+            $voterName = $voter === null ? LegacyForumText::decode($vote->nickname) : null;
+            $voterName = $voterName === '' ? null : $voterName;
+            $anonymous = $voter === null && $voterName === null;
 
             if ($voterName !== null) {
                 $unresolved[$voterName] = ($unresolved[$voterName] ?? 0) + 1;
             }
 
-            // One vote per member (or voter name) and poll, the first one in the legacy data counts.
-            $key = $voter !== null ? 'm:'.$voter->id : 'n:'.mb_strtolower((string) $voterName);
+            if ($anonymous) {
+                // Empty legacy nickname: no duplicate check; reruns create only what is missing.
+                if ($existingAnonymous > 0) {
+                    $existingAnonymous--;
 
-            if (isset($seen[$key])) {
-                $report->skipped($this->key(), 'stimme_doppelt');
+                    continue;
+                }
+            } else {
+                // One vote per member (or voter name) and poll, the first one in the legacy data counts.
+                $key = $voter !== null ? 'm:'.$voter->id : 'n:'.mb_strtolower((string) $voterName);
 
-                continue;
-            }
+                if (isset($seen[$key])) {
+                    $report->skipped($this->key(), 'stimme_doppelt');
 
-            $seen[$key] = true;
+                    continue;
+                }
 
-            if ($voter !== null ? isset($existingMembers[$voter->id]) : isset($existingNames[mb_strtolower((string) $voterName)])) {
-                continue;
+                $seen[$key] = true;
+
+                if ($voter !== null ? isset($existingMembers[$voter->id]) : isset($existingNames[mb_strtolower((string) $voterName)])) {
+                    continue;
+                }
             }
 
             PollVote::query()->create([
@@ -221,7 +239,7 @@ class PollImporter extends Importer
                 'option_id' => $modelByPosition[$position]->id,
                 'user_id' => $voter?->id,
                 'voter_name' => $voterName,
-                'created_at' => ForumThreadImporter::time($vote->zeit) ?? $poll->created_at,
+                'created_at' => ForumThreadImporter::time($vote->zeit) ?? self::FALLBACK_TIME,
             ]);
             $changed = true;
         }
@@ -242,8 +260,8 @@ class PollImporter extends Importer
 
         foreach ($comments as $comment) {
             $author = LegacyNickname::resolve((string) $comment->nickname);
-            $authorName = $author === null ? (LegacyForumText::decode($comment->nickname) ?: 'Unbekannt') : null;
-            $time = ForumThreadImporter::time($comment->zeit) ?? $poll->created_at->format('Y-m-d H:i:s');
+            $authorName = $author === null ? (LegacyForumText::decode($comment->nickname) ?: null) : null;
+            $time = ForumThreadImporter::time($comment->zeit) ?? self::FALLBACK_TIME;
             $body = LegacyForumText::decode($comment->kommentar);
 
             if ($authorName !== null) {

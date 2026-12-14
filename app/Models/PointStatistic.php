@@ -16,6 +16,12 @@ class PointStatistic extends Model implements LegacyMapped
     /** @use HasFactory<PointStatisticFactory> */
     use HasFactory, HasLegacyId;
 
+    /** Imported once, never updated; the mapping outlives a delete (tombstone). */
+    public static function keepsLegacyIdsOnDelete(): bool
+    {
+        return true;
+    }
+
     protected $fillable = [
         'user_id', 'week', 'week_points', 'month', 'month_points', 'year', 'year_points',
         'prev_week_points', 'prev_month_points', 'prev_year_points',
