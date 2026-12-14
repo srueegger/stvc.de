@@ -168,7 +168,7 @@ jobs:
       - run: composer test:browser
       - name: Screenshots hochladen
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: browser-screenshots
           path: tests/Browser/Screenshots
