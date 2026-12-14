@@ -279,6 +279,40 @@ it('lists the requests on the own account page', function () {
     expect(friendsTestService()->between($anna, $cleo))->toBeNull();
 });
 
+it('answers a stale request on the requests page with a message instead of a 404', function () {
+    $anna = User::factory()->create();
+    $ben = User::factory()->create();
+    $friendship = friendsTestService()->request($ben, $anna);
+    $page = Livewire::actingAs($anna)->test(FriendRequests::class)->assertSee('Annehmen');
+
+    // The requester takes the request back while the page is open.
+    friendsTestService()->cancel($ben, $friendship);
+
+    foreach (['accept', 'decline'] as $action) {
+        $page->call($action, $friendship->id)
+            ->assertOk()
+            ->assertSee('Diese Freundschaft gibt es nicht mehr.');
+    }
+
+    // A deepening taken back: the row stays, there is just no open request any more.
+    $confirmed = friendsTestFriends($anna, $ben, 2);
+    $deepening = friendsTestService()->request($ben, $anna);
+    $page = Livewire::actingAs($anna)->test(FriendRequests::class);
+    friendsTestService()->cancel($ben, $deepening);
+
+    $page->call('accept', $confirmed->id)->assertOk()->assertSee('Es gibt keine offene Anfrage.');
+    expect($confirmed->fresh()->level)->toBe(2);
+});
+
+it('does not break on a level 5 row with a pending request', function () {
+    $anna = User::factory()->create();
+    $ben = User::factory()->create();
+    Friendship::factory()->between($anna, $ben)->level(5)->pendingBy($ben)->create();
+
+    Livewire::actingAs($anna)->test(FriendRequests::class)->assertOk()->assertSee('Annehmen');
+    Livewire::actingAs($anna)->test(FriendshipButton::class, ['member' => $ben])->assertOk()->assertSee('vertiefen');
+});
+
 it('the friends page lists confirmed friends by level and hides closed profiles', function () {
     $owner = User::factory()->create(['name' => 'Kapitaen']);
     $low = User::factory()->create(['name' => 'Zora']);
@@ -351,6 +385,7 @@ it('removes the friendships of a deleted account and refreshes the others', func
     $cleo = User::factory()->create();
     friendsTestFriends($anna, $ben, 2);
     friendsTestService()->request($cleo, $anna);
+    $ben->update(['character_points' => 500]);
 
     app(AnonymizeMember::class)->handle($anna);
 

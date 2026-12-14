@@ -46,7 +46,7 @@
                         @if ($friendship->level === 0)
                             {{ $member->name }} möchte mit dir befreundet sein.
                         @else
-                            {{ $member->name }} möchte die Freundschaft vertiefen: {{ \App\Community\Friends\FriendLevel::from($friendship->level + 1)->label() }}.
+                            {{ $member->name }} möchte die Freundschaft vertiefen{{ ($next = \App\Community\Friends\FriendLevel::tryFrom($friendship->level + 1)) ? ': '.$next->label() : '' }}.
                         @endif
                     </p>
                     <div class="friends-buttons">

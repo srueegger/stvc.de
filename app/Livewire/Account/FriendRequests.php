@@ -8,6 +8,7 @@ use App\Models\User;
 use App\View\PageMeta;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 
 /** /konto/freunde: friendship requests waiting for the member and the ones they made, with the answers. */
@@ -72,9 +73,13 @@ class FriendRequests extends Component
         return $user;
     }
 
-    /** The row by id; whether it is the member's own is decided by the service (403 for strangers). */
+    /**
+     * The row by id; whether it is the member's own is decided by the service (403 for strangers).
+     * A row that is gone (the other side acted meanwhile) is a validation message, not a 404.
+     */
     private function find(int $id): Friendship
     {
-        return Friendship::query()->findOrFail($id);
+        return Friendship::query()->find($id)
+            ?? throw ValidationException::withMessages(['friendship' => 'Diese Freundschaft gibt es nicht mehr.']);
     }
 }

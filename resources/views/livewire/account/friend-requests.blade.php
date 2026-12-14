@@ -14,6 +14,10 @@
     {{-- Bleibt als Live-Region stehen; leer nimmt sie keinen Abstand ein. --}}
     <div aria-live="polite" class="empty:-mt-8">@if ($status)<p class="m-0 rounded border border-accent bg-accent-soft p-4 font-semibold text-text" role="status" data-test="friend-status">{{ $status }}</p>@endif</div>
 
+    @error('friendship')
+        <p class="m-0 rounded border border-accent p-4 font-semibold text-accent" role="alert" data-test="friend-error">{{ $message }}</p>
+    @enderror
+
     @php
         $sections = [
             'received' => ['title' => 'Anfragen an dich', 'icon' => 'inbox-arrow-down', 'empty' => 'Im Moment wartet keine Anfrage auf deine Antwort.', 'rows' => $received],
@@ -41,7 +45,7 @@
                         @php
                             $other = $row->other($user);
                             $deepening = $row->level > 0;
-                            $target = \App\Community\Friends\FriendLevel::from($row->level + 1);
+                            $target = \App\Community\Friends\FriendLevel::tryFrom($row->level + 1);
                         @endphp
                         <li class="friends-request" wire:key="request-{{ $key }}-{{ $row->id }}" data-test="friend-request">
                             <x-forum.avatar :user="$other" :label="$other->displayName()" :size="40" />
@@ -58,8 +62,8 @@
                                     @endif
                                 </span>
                                 <span class="text-sm">
-                                    <x-friends.level :level="$target->value" />
-                                    @if ($deepening)<span class="text-muted">(bisher {{ \App\Community\Friends\FriendLevel::from($row->level)->label() }})</span>@endif
+                                    @if ($target !== null)<x-friends.level :level="$target->value" />@endif
+                                    @if ($deepening)<span class="text-muted">(bisher {{ \App\Community\Friends\FriendLevel::tryFrom($row->level)?->label() }})</span>@endif
                                 </span>
                             </div>
                             <div class="friends-buttons">
