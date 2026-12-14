@@ -214,6 +214,16 @@ class User extends Authenticatable implements FilamentUser, HasMedia, LegacyMapp
         return $this->hasMany(MemberWarning::class)->latest('issued_at')->latest('id');
     }
 
+    /**
+     * Point bookings of this member, newest first.
+     *
+     * @return HasMany<PointTransaction, $this>
+     */
+    public function pointTransactions(): HasMany
+    {
+        return $this->hasMany(PointTransaction::class)->latest('created_at')->latest('id');
+    }
+
     /** Number of confirmed friendships (level 1 or higher), whichever side this member is on. */
     public function confirmedFriendsCount(): int
     {

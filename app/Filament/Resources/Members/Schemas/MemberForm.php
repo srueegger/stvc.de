@@ -7,6 +7,7 @@ use App\Models\User;
 use Closure;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Schema;
 use Illuminate\Validation\Rule;
 
@@ -37,6 +38,10 @@ class MemberForm
                     ->disabled(fn (?User $record): bool => ! $record?->isLegacyUnclaimed())
                     ->helperText('Nur bei Altkonten änderbar, die noch nicht zurückgeholt sind. Die Adresse bleibt unbestätigt, bis das Konto zurückgeholt ist.')
                     ->dehydrateStateUsing(fn (?string $state): ?string => filled($state) ? mb_strtolower(trim($state)) : null),
+                TextEntry::make('points')->label('Punkte')->numeric(),
+                TextEntry::make('character_points')->label('Charakterpunkte')->numeric(),
+                TextEntry::make('bonus_points')->label('Bonuspunkte')->numeric(),
+                TextEntry::make('rank')->label('Rang'),
                 Select::make('role_names')
                     ->label('Rollen')
                     ->multiple()

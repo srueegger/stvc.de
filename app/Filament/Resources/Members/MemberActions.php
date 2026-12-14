@@ -8,7 +8,12 @@ use App\Members\AnonymizeMember;
 use App\Models\Forum;
 use App\Models\User;
 use App\Notifications\ReclaimAccountNotification;
+use App\Points\MemberStanding;
+use App\Points\PointReason;
+use App\Points\Points;
+use Closure;
 use Filament\Actions\Action;
+use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -25,7 +30,124 @@ final class MemberActions
      */
     public static function all(): array
     {
-        return [self::sendReclaimLink(), self::confirmRoles(), self::anonymize()];
+        return [self::adjustPoints(), self::grantBonus(), self::sendReclaimLink(), self::confirmRoles(), self::anonymize()];
+    }
+
+    /** Largest absolute amount of one manual correction. */
+    public const MAX_POINTS_ADJUSTMENT = 100000;
+
+    /** Books a manual correction of the points (also in the week, month and year statistics). */
+    public static function adjustPoints(): Action
+    {
+        return Action::make('adjustPoints')
+            ->label('Punkte korrigieren')
+            ->icon('heroicon-o-calculator')
+            ->modalHeading('Punkte korrigieren')
+            ->modalDescription('Der Betrag wird gebucht, positiv erhöht und negativ senkt den Punktestand.')
+            ->schema([
+                TextInput::make('amount')
+                    ->label('Betrag')
+                    ->required()
+                    ->integer()
+                    ->minValue(-self::MAX_POINTS_ADJUSTMENT)
+                    ->maxValue(self::MAX_POINTS_ADJUSTMENT)
+                    ->notIn([0, '0', '-0'])
+                    ->validationMessages(['not_in' => 'Der Betrag darf nicht 0 sein.']),
+                TextInput::make('reason')
+                    ->label('Grund')
+                    ->required()
+                    ->maxLength(255),
+            ])
+            ->visible(fn (User $record): bool => self::canManagePoints($record))
+            ->action(function (User $record, array $data): void {
+                if (! self::canManagePoints($record)) {
+                    return;
+                }
+
+                $amount = (int) $data['amount'];
+                $reason = trim((string) $data['reason']);
+
+                DB::transaction(function () use ($record, $amount, $reason): void {
+                    Points::adjust($record, $amount, PointReason::Adjustment, auth()->user(), $reason, statistics: true);
+
+                    activity('members')->performedOn($record)->causedBy(auth()->user())
+                        ->withProperties(['amount' => $amount, 'reason' => $reason])
+                        ->log('points-adjusted');
+                });
+
+                Notification::make()->title('Punkte wurden gebucht.')->success()->send();
+            });
+    }
+
+    /**
+     * Changes the bonus points (500 points each in the character points). Not a point booking:
+     * `Points::adjust` refuses an amount of 0, so the change is protocolled in the activity log.
+     */
+    public static function grantBonus(): Action
+    {
+        return Action::make('grantBonus')
+            ->label('Bonuspunkte vergeben')
+            ->icon('heroicon-o-gift')
+            ->modalHeading('Bonuspunkte vergeben')
+            ->modalDescription(fn (User $record): string => 'Aktuell '.(int) $record->bonus_points.' Bonuspunkte. Negative Anzahlen nehmen welche zurück, der Stand bleibt mindestens 0.')
+            ->schema(fn (User $record): array => [
+                TextInput::make('amount')
+                    ->label('Anzahl')
+                    ->required()
+                    ->integer()
+                    ->minValue(-self::MAX_POINTS_ADJUSTMENT)
+                    ->maxValue(self::MAX_POINTS_ADJUSTMENT)
+                    ->notIn([0, '0', '-0'])
+                    ->validationMessages(['not_in' => 'Die Anzahl darf nicht 0 sein.'])
+                    ->rule(fn (): Closure => function (string $attribute, mixed $value, Closure $fail) use ($record): void {
+                        if ((int) User::query()->whereKey($record->id)->value('bonus_points') + (int) $value < 0) {
+                            $fail('Die Bonuspunkte dürfen nicht unter 0 fallen.');
+                        }
+                    }),
+                TextInput::make('reason')
+                    ->label('Grund')
+                    ->required()
+                    ->maxLength(255),
+            ])
+            ->visible(fn (User $record): bool => self::canManagePoints($record))
+            ->action(function (User $record, array $data): void {
+                if (! self::canManagePoints($record)) {
+                    return;
+                }
+
+                $amount = (int) $data['amount'];
+                $reason = trim((string) $data['reason']);
+
+                $changed = DB::transaction(function () use ($record, $amount, $reason): bool {
+                    $locked = User::query()->whereKey($record->id)->lockForUpdate()->firstOrFail();
+                    $from = (int) $locked->bonus_points;
+                    $to = $from + $amount;
+
+                    if ($to < 0) {
+                        return false;
+                    }
+
+                    $locked->forceFill(['bonus_points' => $to])->saveQuietly();
+                    $record->setAttribute('bonus_points', $to);
+                    $record->syncOriginalAttribute('bonus_points');
+
+                    activity('members')->performedOn($record)->causedBy(auth()->user())
+                        ->withProperties(['from' => $from, 'to' => $to, 'amount' => $amount, 'reason' => $reason])
+                        ->log('bonus-points-changed');
+
+                    return true;
+                });
+
+                if (! $changed) {
+                    Notification::make()->title('Die Bonuspunkte dürfen nicht unter 0 fallen.')->danger()->send();
+
+                    return;
+                }
+
+                MemberStanding::refresh($record);
+
+                Notification::make()->title('Bonuspunkte wurden geändert.')->success()->send();
+            });
     }
 
     public static function sendReclaimLink(): Action
@@ -114,6 +236,12 @@ final class MemberActions
 
                 Notification::make()->title('Konto wurde anonymisiert.')->success()->send();
             });
+    }
+
+    /** Only confirmed admins, and only for accounts that are still there. */
+    private static function canManagePoints(User $record): bool
+    {
+        return auth()->user()?->isForumAdmin() === true && ! $record->isAnonymized();
     }
 
     private static function canConfirmRoles(User $record): bool
