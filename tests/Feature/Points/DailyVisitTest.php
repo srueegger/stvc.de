@@ -58,3 +58,15 @@ it('it does not count toward the daily limit', function () {
     expect(PointTransaction::query()->where('counts_toward_limit', true)->count())->toBe(0)
         ->and(PointStatistic::query()->where('user_id', $member->id)->exists())->toBeFalse();
 });
+
+it('a failing booking does not break the request', function () {
+    Carbon::setTestNow(Carbon::parse('2026-12-14 10:00:00', 'Europe/Berlin'));
+    $member = User::factory()->create(['points' => 0]);
+
+    PointTransaction::creating(fn () => throw new RuntimeException('Buchung kaputt'));
+
+    $this->actingAs($member)->get('/')->assertOk();
+
+    expect(PointTransaction::query()->count())->toBe(0)
+        ->and($member->fresh()->last_visit_bonus_on)->toBeNull();
+});
