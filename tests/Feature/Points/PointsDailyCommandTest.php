@@ -77,3 +77,20 @@ it('it is scheduled daily at 00:05', function () {
         ->and($event->withoutOverlapping)->toBeTrue()
         ->and($event->timezone)->toBe(config('app.timezone'));
 });
+
+it('it melts only once per day when run twice', function () {
+    Carbon::setTestNow(Carbon::parse('2026-12-14 00:05:00', 'Europe/Berlin'));
+    $stat = PointStatistic::factory()->create([
+        'prev_week_points' => 5000, 'prev_month_points' => 5000, 'prev_year_points' => 5000,
+    ]);
+
+    $this->artisan('stvc:points-daily')->assertSuccessful();
+    $this->artisan('stvc:points-daily')->assertSuccessful();
+
+    expect($stat->fresh()->prev_week_points)->toBe(4000);
+
+    Carbon::setTestNow(Carbon::parse('2026-12-15 00:05:00', 'Europe/Berlin'));
+    $this->artisan('stvc:points-daily')->assertSuccessful();
+
+    expect($stat->fresh()->prev_week_points)->toBe(3000);
+});
