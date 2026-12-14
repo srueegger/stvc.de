@@ -599,3 +599,43 @@ CREATE TABLE IF NOT EXISTS `legacy_stvcforum_status` (
   KEY `statustyp` (`statustyp`),
   KEY `statuswert` (`statuswert`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Freunde, Bewertungen und Punktestatistiken der alten Community (stvc), Spalten wie im Original.
+CREATE TABLE IF NOT EXISTS `legacy_stvc_freunde` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `nickname` varchar(20) DEFAULT NULL,
+  `freund` varchar(20) DEFAULT NULL,
+  `stufe` int(11) DEFAULT NULL,
+  `zeit` int(11) DEFAULT NULL,
+  `zustimmung` int(11) DEFAULT NULL,
+  `letzteaenderungen` int(11) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `nickname` (`nickname`),
+  KEY `freund` (`freund`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `legacy_stvc_bewertungen` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `nickname` varchar(20) DEFAULT NULL,
+  `autor` varchar(20) DEFAULT NULL,
+  `meinung` text DEFAULT NULL,
+  `punkte` int(11) DEFAULT NULL,
+  `zeit` int(11) DEFAULT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `legacy_stvc_punktestatistiken` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `nickname` varchar(20) NOT NULL DEFAULT '0',
+  `kalenderwoche` smallint(6) NOT NULL DEFAULT 0,
+  `k_punkte` int(11) NOT NULL DEFAULT 0,
+  `punkte_vorwoche` int(11) NOT NULL DEFAULT 0,
+  `monat` smallint(6) NOT NULL DEFAULT 0,
+  `m_punkte` int(11) NOT NULL DEFAULT 0,
+  `punkte_vormonat` int(11) NOT NULL DEFAULT 0,
+  `jahr` int(11) NOT NULL DEFAULT 0,
+  `j_punkte` int(11) NOT NULL DEFAULT 0,
+  `punkte_vorjahr` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `nickname` (`nickname`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

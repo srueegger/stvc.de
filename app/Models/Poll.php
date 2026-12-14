@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasForumAuthor;
+use App\Support\HasLegacyId;
+use App\Support\LegacyMapped;
 use Database\Factories\PollFactory;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
@@ -16,10 +18,10 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * Poll of a forum thread (`thread_id` set) or of a member (community poll). The author columns follow
  * HasForumAuthor (author relation on `user_id`, plus author_hidden and author_name).
  */
-class Poll extends Model
+class Poll extends Model implements LegacyMapped
 {
     /** @use HasFactory<PollFactory> */
-    use HasFactory, HasForumAuthor, SoftDeletes;
+    use HasFactory, HasForumAuthor, HasLegacyId, SoftDeletes;
 
     protected $fillable = [
         'thread_id', 'user_id', 'author_name', 'author_hidden', 'title', 'voters_public',

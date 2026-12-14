@@ -2,16 +2,18 @@
 
 namespace App\Models;
 
+use App\Support\HasLegacyId;
+use App\Support\LegacyMapped;
 use Database\Factories\MemberRatingFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** Rating (1 to 10) with a mandatory opinion of one member for another; one per pair, changeable. */
-class MemberRating extends Model
+class MemberRating extends Model implements LegacyMapped
 {
     /** @use HasFactory<MemberRatingFactory> */
-    use HasFactory;
+    use HasFactory, HasLegacyId;
 
     protected $fillable = ['rated_id', 'rater_id', 'rater_name', 'score', 'opinion', 'is_legacy'];
 

@@ -195,6 +195,13 @@ ddev import-db --database=legacy_stvcforum --file=DATEN/legacy/mysql/stvcforum.s
 # .env: LEGACY_FORUM_DB_DATABASE=legacy_stvcforum (Standard), LEGACY_FORUM_DB_PREFIX leer
 ```
 
+Die alten Umfragen (Importer `polls`) liegen in `legacy_stvcumfragen` (Verbindung `legacy_polls`); Freunde, Bewertungen und Punktestatistiken stammen aus der Community-Datenbank:
+
+```sh
+ddev import-db --database=legacy_stvcumfragen --file=DATEN/legacy/mysql/stvcumfragen.sql
+# .env: LEGACY_POLLS_DB_DATABASE=legacy_stvcumfragen (Standard), LEGACY_POLLS_DB_PREFIX leer
+```
+
 ### Import
 
 Auf einer bestehenden Datenbank (kein `migrate:fresh`):

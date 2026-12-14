@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Support\HasLegacyId;
+use App\Support\LegacyMapped;
 use Carbon\CarbonInterface;
 use Database\Factories\PointStatisticFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -9,10 +11,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** Week, month and year points of a member (one row per member) plus the previous periods. */
-class PointStatistic extends Model
+class PointStatistic extends Model implements LegacyMapped
 {
     /** @use HasFactory<PointStatisticFactory> */
-    use HasFactory;
+    use HasFactory, HasLegacyId;
 
     protected $fillable = [
         'user_id', 'week', 'week_points', 'month', 'month_points', 'year', 'year_points',

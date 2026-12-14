@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Community\Friends\FriendLevel;
+use App\Support\HasLegacyId;
+use App\Support\LegacyMapped;
 use Database\Factories\FriendshipFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -13,10 +15,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * One friendship per pair of members (user_id < friend_id). Level 0 is an open first request,
  * level 1 to 5 a confirmed friendship; pending_by_id is who asked for the current step.
  */
-class Friendship extends Model
+class Friendship extends Model implements LegacyMapped
 {
     /** @use HasFactory<FriendshipFactory> */
-    use HasFactory;
+    use HasFactory, HasLegacyId;
 
     protected $fillable = ['user_id', 'friend_id', 'level', 'pending_by_id', 'requested_at', 'confirmed_at', 'is_legacy'];
 
