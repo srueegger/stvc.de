@@ -31,6 +31,11 @@ class Register extends Component
 {
     public const SUCCESS_MESSAGE = 'Wir haben dir eine E-Mail geschickt. Bitte bestätige deine Adresse über den Link darin. Hast du schon ein Konto bei uns, findest du in der Mail den Weg dorthin.';
 
+    public const NAME_RESERVED = 'Dieser Nickname ist nicht verfügbar. Bitte wähle einen anderen.';
+
+    /** Nicknames that would shadow a fixed address below /mitglieder. */
+    public const RESERVED_NAMES = ['rangliste'];
+
     public const NAME_TAKEN = 'Dieser Nickname ist vergeben. Ist es dein altes Konto?';
 
     public const MIN_SECONDS = 3;
@@ -137,7 +142,7 @@ class Register extends Component
     protected function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'min:3', 'max:30', 'regex:/^[\pL\pN ._-]+$/u', 'regex:/\pL/u', 'not_regex:'.InvisibleCharacters::PATTERN, 'not_regex:'.AnonymizeMember::NAME_PATTERN, Rule::unique('users', 'name')],
+            'name' => ['required', 'string', 'min:3', 'max:30', 'regex:/^[\pL\pN ._-]+$/u', 'regex:/\pL/u', 'not_regex:'.InvisibleCharacters::PATTERN, 'not_regex:'.AnonymizeMember::NAME_PATTERN, fn (string $attribute, mixed $value, \Closure $fail) => in_array(mb_strtolower(trim((string) $value)), self::RESERVED_NAMES, true) ? $fail(self::NAME_RESERVED) : null, Rule::unique('users', 'name')],
             'email' => ['required', 'string', 'email', 'max:255'],
             'password' => ['required', 'string', 'min:10', 'max:255', 'confirmed'],
         ];

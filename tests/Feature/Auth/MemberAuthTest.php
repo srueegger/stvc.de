@@ -626,3 +626,11 @@ it('reserves the member slugs', function (string $slug) {
     expect(Page::RESERVED_SLUGS)->toContain($slug)
         ->and(RedirectResolver::SITE_PREFIXES)->toContain($slug);
 })->with(['mitglieder', 'konto', 'anmelden', 'abmelden', 'registrieren', 'konto-zurueckholen', 'passwort-zuruecksetzen', 'email-bestaetigen']);
+
+it('reserves the nickname rangliste in any spelling', function (string $name) {
+    memberAuthRegister(['name' => $name])
+        ->assertHasErrors(['name'])
+        ->assertSee(Register::NAME_RESERVED);
+
+    expect(User::query()->where('email', 'neu@example.test')->exists())->toBeFalse();
+})->with(['rangliste', 'Rangliste', 'RANGLISTE', ' rangliste ']);

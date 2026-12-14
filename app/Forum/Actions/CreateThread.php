@@ -2,11 +2,13 @@
 
 namespace App\Forum\Actions;
 
+use App\Community\Polls\PollRules;
 use App\Forum\Events\ForumPostCreated;
 use App\Forum\ForumCounters;
 use App\Models\Forum;
 use App\Models\ForumSubscription;
 use App\Models\ForumThread;
+use App\Models\Poll;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -16,7 +18,8 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * A verified member starts a thread: title (plain text), optional description and the first
- * post. The author subscribes to the thread. Five new threads per hour; moderators of the forum are exempt.
+ * post, optionally with a poll (forums with polls_allowed; created in the same transaction).
+ * The author subscribes to the thread. Five new threads per hour; moderators of the forum are exempt.
  */
 class CreateThread
 {
@@ -25,13 +28,24 @@ class CreateThread
     public const RATE_LIMIT_MESSAGE = 'Bitte warte kurz: Du kannst höchstens fünf Themen pro Stunde eröffnen (wieder in :minutes Min.).';
 
     /**
+     * @param  array{question: string, options: array<int|string, mixed>, majority?: mixed, voters_public?: bool}|null  $poll
+     *
      * @throws ValidationException
      */
-    public function handle(User $author, Forum $forum, string $title, ?string $description, ?string $body): ForumThread
+    public function handle(User $author, Forum $forum, string $title, ?string $description, ?string $body, ?array $poll = null): ForumThread
     {
         Gate::forUser($author)->authorize('createThread', $forum);
 
         [$title, $description] = self::titleAndDescription($title, $description);
+
+        if ($poll !== null) {
+            if (! $forum->polls_allowed) {
+                throw ValidationException::withMessages(['poll' => 'In diesem Forum sind keine Umfragen erlaubt.']);
+            }
+
+            $poll = PollRules::clean($poll['question'], $poll['options'], $poll['majority'] ?? null, PollRules::OPTIONS_FORUM)
+                + ['voters_public' => (bool) ($poll['voters_public'] ?? false)];
+        }
 
         $body = PostBody::clean($body);
 
@@ -44,7 +58,7 @@ class CreateThread
             ]);
         }
 
-        [$thread, $post] = DB::transaction(function () use ($author, $forum, $title, $description, $body): array {
+        [$thread, $post] = DB::transaction(function () use ($author, $forum, $title, $description, $body, $poll): array {
             $thread = ForumThread::query()->create([
                 'forum_id' => $forum->id,
                 'title' => $title,
@@ -53,6 +67,10 @@ class CreateThread
             ]);
 
             $post = $thread->posts()->create(['author_id' => $author->id, 'body' => $body]);
+
+            if ($poll !== null) {
+                self::createPoll($author, $thread, $poll);
+            }
 
             self::subscribe($author, $thread);
             ForumCounters::thread($thread);
@@ -68,6 +86,22 @@ class CreateThread
         event(new ForumPostCreated($post));
 
         return $thread;
+    }
+
+    /** @param  array{question: string, options: list<string>, majority: int|null, voters_public: bool}  $data */
+    private static function createPoll(User $author, ForumThread $thread, array $data): void
+    {
+        $poll = Poll::query()->create([
+            'thread_id' => $thread->id,
+            'user_id' => $author->id,
+            'title' => $data['question'],
+            'voters_public' => $data['voters_public'],
+            'closes_at' => now()->addDays(PollRules::FORUM_DURATION_DAYS),
+        ]);
+
+        foreach ($data['options'] as $position => $label) {
+            $poll->options()->create(['label' => $label, 'position' => $position, 'needs_majority' => $data['majority'] === $position]);
+        }
     }
 
     /** The author follows the thread; an existing subscription stays as it is. */

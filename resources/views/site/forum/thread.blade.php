@@ -53,6 +53,10 @@
             @endif
         </header>
 
+        @if ($poll !== null)
+            <livewire:community.poll-box :poll="$poll" :key="'poll-'.$poll->id" />
+        @endif
+
         @if ($posts->isEmpty())
             <x-empty-state>Dieses Thema enthält keine Beiträge.</x-empty-state>
         @else

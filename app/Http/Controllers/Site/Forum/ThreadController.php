@@ -8,6 +8,7 @@ use App\Models\ForumPost;
 use App\Models\ForumReport;
 use App\Models\ForumSubscription;
 use App\Models\ForumThread;
+use App\Models\Poll;
 use App\Models\User;
 use App\View\Excerpt;
 use App\View\PageMeta;
@@ -28,7 +29,7 @@ class ThreadController
         /** @var User|null $viewer */
         $viewer = $request->user();
 
-        $thread = ForumThread::withTrashed()->with('forum')->find((int) $thread);
+        $thread = ForumThread::withTrashed()->with('forum')->withExists('poll')->find((int) $thread);
 
         abort_if($thread === null || $thread->trashed() || ! $thread->forum->isVisibleTo($viewer), 404);
 
@@ -94,6 +95,8 @@ class ThreadController
 
         return view('site.forum.thread', [
             'thread' => $thread,
+            // Only threads with a poll cost the extra query (existence comes with the thread).
+            'poll' => $thread->getAttribute('poll_exists') ? Poll::query()->where('thread_id', $thread->id)->first()?->setRelation('thread', $thread) : null,
             'postCounts' => $this->postCounts($posts->getCollection()),
             'forum' => $forum,
             'posts' => $posts,

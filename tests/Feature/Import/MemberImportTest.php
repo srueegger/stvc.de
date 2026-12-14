@@ -108,7 +108,7 @@ it('imports a member with all fields and leaves sensitive fields out', function 
         ->and($user->points)->toBe(4321)
         ->and($user->bonus_points)->toBe(12)
         ->and($user->family_points)->toBe(34)
-        ->and($user->activity_rate)->toBe(56)
+        ->and($user->activity_rate)->toBe(56.4)
         ->and($user->legacy_character_points)->toBe(78)
         ->and($user->legacy_rank)->toBe('Commander')
         ->and($user->pending_roles)->toBe(['moderator'])

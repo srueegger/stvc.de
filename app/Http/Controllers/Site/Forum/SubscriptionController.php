@@ -26,6 +26,7 @@ class SubscriptionController
     {
         $threads = $reads->subscribedThreads($this->user($request))
             ->with(['author', 'lastPost.author.media'])
+            ->withExists('poll')
             ->paginate((int) config('stvc.forum.threads_per_page'))
             ->onEachSide(1);
 

@@ -34,6 +34,10 @@
 
         {{ $this->form }}
 
+        @if ($forum->polls_allowed)
+            @include('livewire.forum.partials.new-thread-poll')
+        @endif
+
         <div class="forum-compose-foot">
             <a href="{{ route('forum.show', $forum, false) }}" class="button-ghost">Abbrechen</a>
             <button type="submit" class="button-primary gap-2" wire:loading.attr="disabled" data-test="new-thread-submit">

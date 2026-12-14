@@ -3,6 +3,7 @@
 namespace App\Members;
 
 use App\Models\User;
+use App\Points\MemberStanding;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Role;
 
@@ -23,5 +24,7 @@ final class ClaimAccount
 
             $user->assignRole(Role::findOrCreate('mitglied', 'web'));
         });
+
+        MemberStanding::refresh($user);
     }
 }

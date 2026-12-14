@@ -42,6 +42,7 @@
                     <dd class="m-0 font-semibold">{{ $profile['location'] }}</dd>
                 </div>
             @endif
+            @includeWhen($profile['points'] !== null, 'site.members.partials.standing')
             @stack('member-profile.facts')
         </dl>
 
@@ -78,6 +79,24 @@
                     @endforeach
                 </ul>
             </section>
+        @endif
+
+        @if ($friendsOf !== null)
+            @push('member-profile.sections')
+                <livewire:community.friendship-button :member="$friendsOf" />
+            @endpush
+        @endif
+
+        @if ($ratingsOf !== null)
+            @push('member-profile.sections')
+                @include('site.members.partials.ratings')
+            @endpush
+        @endif
+
+        @if ($currentPoll !== null)
+            @push('member-profile.sections')
+                @include('site.members.partials.poll')
+            @endpush
         @endif
 
         @stack('member-profile.sections')

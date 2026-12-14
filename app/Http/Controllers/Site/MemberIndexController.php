@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Site;
 
 use App\Models\User;
+use App\Points\Ranks;
 use App\View\PageMeta;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -41,7 +42,7 @@ class MemberIndexController
             ->with('media')
             ->tap(fn (Builder $q) => match ($sort) {
                 'neueste' => $q->orderByRaw('COALESCE(legacy_registered_at, created_at) DESC'),
-                'rang' => $q->orderByDesc('legacy_character_points'),
+                'rang' => $q->orderByRaw('(`rank` <=> ?) ASC', [Ranks::SUPERUSER])->orderByDesc('character_points'),
                 default => $q,
             })
             ->orderBy('name')

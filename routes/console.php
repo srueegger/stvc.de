@@ -9,3 +9,4 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('stvc:publish-scheduled')->everyMinute()->withoutOverlapping();
+Schedule::command('stvc:points-daily')->dailyAt('00:05')->timezone(config('app.timezone'))->withoutOverlapping();

@@ -1,4 +1,4 @@
-{{-- Eine Zeile der Themenliste: $thread (author, lastPost.author.media geladen), $unread. --}}
+{{-- Eine Zeile der Themenliste: $thread (author, lastPost.author.media geladen, poll_exists per withExists), $unread. --}}
 @php
     $last = $thread->lastPost;
     $profileUrl = $thread->authorProfileUrl();
@@ -26,6 +26,9 @@
             @endif
             @if ($thread->is_closed)
                 <span class="forum-badge" data-test="thread-closed"><x-heroicon-s-lock-closed aria-hidden="true" class="size-3.5" />Geschlossen</span>
+            @endif
+            @if ($thread->poll_exists ?? false)
+                <span class="forum-badge" data-test="thread-poll"><x-heroicon-s-chart-bar aria-hidden="true" class="size-3.5" />Umfrage</span>
             @endif
             @if ($unread)
                 <span class="forum-badge forum-badge-new" data-test="thread-unread">neu</span>

@@ -4,7 +4,7 @@ use App\Members\Visibility;
 use App\Models\User;
 
 beforeEach(function () {
-    $member = User::factory()->create(['name' => 'Captain Test', 'legacy_rank' => 'Commander', 'last_seen_at' => now()]);
+    $member = User::factory()->create(['name' => 'Captain Test', 'rank' => 'Commander', 'last_seen_at' => now()]);
     $member->profile()->create([
         'hobbies' => 'Holodeck-Romane',
         'favorite_series' => 'Raumschiff Testprise',

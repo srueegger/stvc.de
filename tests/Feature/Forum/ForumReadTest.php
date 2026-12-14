@@ -272,7 +272,8 @@ it('keeps the number of queries of a thread page constant and small', function (
 
     $member = User::factory()->create();
     $this->actingAs($member);
-    expect(forumReadTestQueries($thread->url(100)))->toBeLessThanOrEqual(15);
+    // One more for members: the open friend requests in the navigation (like the subscriptions).
+    expect(forumReadTestQueries($thread->url(100)))->toBeLessThanOrEqual(16);
 });
 
 it('keeps the number of queries of the forum page and the overview constant', function () {
@@ -300,7 +301,7 @@ it('keeps the number of queries of the forum page and the overview constant', fu
 it('renders all four author cases without leaking hidden nicknames', function () {
     $forum = forumReadTestForum();
     $thread = forumReadTestThread($forum, 0, ['title' => 'Autorenthema']);
-    $member = User::factory()->create(['name' => 'Sichtbarer Kapitän', 'legacy_rank' => 'Commander']);
+    $member = User::factory()->create(['name' => 'Sichtbarer Kapitän', 'rank' => 'Commander']);
     $member->addMedia(UploadedFile::fake()->image('avatar.jpg', 120, 120))->toMediaCollection('avatar');
     $anonymized = User::factory()->anonymized()->create(['name' => 'Gelöschter Nick']);
     $hider = User::factory()->create(['name' => 'Verborgener Nick']);

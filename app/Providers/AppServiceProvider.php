@@ -3,10 +3,14 @@
 namespace App\Providers;
 
 use App\Forum\Events\ForumPostCreated;
+use App\Forum\Events\ForumPostDeleted;
 use App\Forum\Listeners\HandleMemberAnonymized;
 use App\Forum\Listeners\NotifySubscribers;
 use App\Members\Events\MemberAnonymized;
+use App\Members\Listeners\RemoveCommunityTies;
 use App\Observers\ContentCacheObserver;
+use App\Points\Listeners\AwardForumPostPoints;
+use App\Points\Listeners\ReverseForumPostPoints;
 use App\Routing\ContentResolver;
 use Illuminate\Auth\EloquentUserProvider;
 use Illuminate\Contracts\Foundation\Application;
@@ -45,9 +49,15 @@ class AppServiceProvider extends ServiceProvider
 
         // Forum: Abonnenten per Mail benachrichtigen (gebuendelt, Task 10).
         Event::listen(ForumPostCreated::class, NotifySubscribers::class);
+        // Punkte: Forenbeitraege buchen und beim Loeschen zurueckbuchen (nach dem Commit).
+        Event::listen(ForumPostCreated::class, AwardForumPostPoints::class);
+        Event::listen(ForumPostDeleted::class, ReverseForumPostPoints::class);
         // Forum: Abos, Lesemarkierungen, offene Meldungen und Moderatorzuordnungen eines
         // geloeschten Kontos entfernen (in der Transaktion von AnonymizeMember, Task 12).
         Event::listen(MemberAnonymized::class, HandleMemberAnonymized::class);
+        // Freundschaften, Bewertungen, Umfragestimmen und -kommentare gehen mit dem Konto, der Stand
+        // der Betroffenen wird neu berechnet.
+        Event::listen(MemberAnonymized::class, RemoveCommunityTies::class);
 
         // Seiten-Cache: jede Aenderung an oeffentlichen Inhalten (und deren Medien) erhoeht die Inhaltsversion.
         foreach ([...ContentCacheObserver::MODELS, Media::class] as $model) {

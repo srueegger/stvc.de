@@ -1713,6 +1713,624 @@
         vertical-align: middle;
         border-radius: 0;
     }
+
+    /* Punkte: Zeitraum-Tabs, Rangliste, Kennzahlen und Buchungen */
+    .points-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .points-tab {
+        display: inline-flex;
+        align-items: center;
+        min-height: 2.75rem;
+        padding: 0 1rem;
+        border: 1px solid var(--line2);
+        border-radius: 999px;
+        color: var(--text2);
+        font-weight: 600;
+        text-decoration: none;
+    }
+
+    .points-tab:hover,
+    .points-tab:focus-visible {
+        border-color: var(--accent);
+        color: var(--link-hover);
+    }
+
+    .points-tab[aria-current='page'] {
+        border-color: var(--accent-bg);
+        background: var(--accent-bg);
+        color: var(--on-accent);
+    }
+
+    .points-board {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .points-row,
+    .points-booking {
+        display: grid;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.75rem 1.25rem;
+    }
+
+    .points-row {
+        grid-template-columns: 2.5rem 2.5rem minmax(0, 1fr) auto;
+    }
+
+    .points-booking {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .points-row + .points-row,
+    .points-booking + .points-booking {
+        border-top: 1px solid var(--line);
+    }
+
+    .points-place {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 2.25rem;
+        height: 2.25rem;
+        border-radius: 999px;
+        color: var(--muted);
+        font-family: var(--font-display);
+        font-size: 1.25rem;
+        font-weight: 700;
+    }
+
+    .points-place-top {
+        background: var(--accent-bg);
+        color: var(--on-accent);
+    }
+
+    .points-value {
+        font-family: var(--font-display);
+        font-size: 1.375rem;
+        font-weight: 700;
+        line-height: 1;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .points-value-negative {
+        color: var(--text2);
+    }
+
+    .points-figures {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+        gap: 1rem 1.5rem;
+        margin: 0;
+    }
+
+    .points-figures dt {
+        font-size: 0.875rem;
+        color: var(--muted);
+    }
+
+    .points-figures dd {
+        margin: 0;
+        font-family: var(--font-display);
+        font-size: 1.75rem;
+        font-weight: 700;
+        line-height: 1.2;
+        overflow-wrap: anywhere;
+    }
+
+    /* Freunde: Stufenband mit Namen, Vorschau im Profil, Liste, Anfragen */
+    .friends-level {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-weight: 600;
+        line-height: 1.3;
+    }
+
+    .friends-level-band {
+        flex: none;
+        width: 1.25rem;
+        height: 0.5rem;
+        border: 1px solid var(--text3);
+        border-radius: 999px;
+        background: var(--friends-band, #ffffff);
+    }
+
+    .friends-level-1 {
+        --friends-band: #ffffff;
+    }
+
+    .friends-level-2 {
+        --friends-band: #f2c200;
+    }
+
+    .friends-level-3 {
+        --friends-band: #2e9b48;
+    }
+
+    .friends-level-4 {
+        --friends-band: #2f78d8;
+    }
+
+    .friends-level-5 {
+        --friends-band: #d1303a;
+    }
+
+    .friends-body {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+        padding: 1.25rem;
+    }
+
+    .friends-preview {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+        gap: 1rem;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .friends-preview-item,
+    .friends-row {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        min-width: 0;
+    }
+
+    .friends-list,
+    .friends-requests {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .friends-row {
+        justify-content: space-between;
+        padding: 0.75rem 1.25rem;
+    }
+
+    .friends-row > :nth-child(2) {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .friends-row + .friends-row,
+    .friends-request + .friends-request {
+        border-top: 1px solid var(--line);
+    }
+
+    .friends-request {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: center;
+        gap: 0.75rem 1rem;
+        padding: 1rem 1.25rem;
+    }
+
+    .friends-request > .friends-buttons {
+        grid-column: 1 / -1;
+    }
+
+    @variant nav {
+        .friends-request {
+            grid-template-columns: auto minmax(0, 1fr) auto;
+        }
+
+        .friends-request > .friends-buttons {
+            grid-column: auto;
+        }
+    }
+
+    .friends-actions {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.75rem;
+        width: 100%;
+        padding-top: 1rem;
+        border-top: 1px solid var(--line);
+    }
+
+    .friends-buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+
+    .friends-confirm {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        padding: 1rem;
+        border: 1px solid var(--accent);
+        border-radius: 6px;
+        background: var(--accent-soft);
+    }
+
+    /* Bewertung im Profil */
+    .rating-body {
+        display: flex;
+        flex-direction: column;
+        gap: 1.25rem;
+        padding: 1rem 1.25rem 1.25rem;
+    }
+
+    .rating-summary {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        margin: 0;
+    }
+
+    .rating-summary-text {
+        display: flex;
+        flex-direction: column;
+        font-size: 1.125rem;
+    }
+
+    .rating-score {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        justify-content: center;
+        min-width: 1.75rem;
+        padding: 0 0.4rem;
+        border: 1px solid var(--accent);
+        border-radius: 999px;
+        background: var(--accent-soft);
+        color: var(--accent);
+        font-size: 0.9375rem;
+        font-weight: 700;
+        line-height: 1.5;
+    }
+
+    .rating-score-large {
+        min-width: 3.5rem;
+        height: 3.5rem;
+        font-family: var(--font-display);
+        font-size: 2rem;
+    }
+
+    .rating-form {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+        padding: 1rem;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: var(--raised);
+    }
+
+    .rating-list {
+        display: flex;
+        flex-direction: column;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .rating-item {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: 0.75rem;
+        padding: 1rem 0;
+    }
+
+    .rating-item + .rating-item {
+        border-top: 1px solid var(--line);
+    }
+
+    .rating-item-main {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        min-width: 0;
+    }
+
+    .rating-item-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.25rem 0.75rem;
+        margin: 0;
+    }
+
+    .rating-opinion {
+        margin: 0;
+        overflow-wrap: anywhere;
+        white-space: pre-line;
+    }
+
+    /* Umfragen: Balken tragen immer Text (Prozent und Stimmen), nie nur Farbe */
+    .poll-body {
+        display: flex;
+        flex-direction: column;
+        gap: 1.25rem;
+        padding: 1rem 1.25rem 1.25rem;
+    }
+
+    .poll-status {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.25rem 0.5rem;
+        margin: 0;
+        color: var(--muted);
+    }
+
+    .poll-status svg {
+        flex: none;
+    }
+
+    .poll-form {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+    }
+
+    .poll-options {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        min-width: 0;
+        margin: 0;
+        padding: 0;
+        border: 0;
+    }
+
+    .poll-option {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 0.75rem;
+        padding: 0.625rem 0.875rem;
+        border: 1px solid var(--line3);
+        border-radius: 6px;
+        background: var(--raised);
+        cursor: pointer;
+    }
+
+    .poll-option:has(input:checked) {
+        border-color: var(--accent);
+        background: var(--accent-soft);
+    }
+
+    .poll-option:has(input:focus-visible) {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+    }
+
+    .poll-option input {
+        flex: none;
+        width: 1.25rem;
+        height: 1.25rem;
+        accent-color: var(--accent-bg);
+    }
+
+    .poll-option-label {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .poll-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .poll-results,
+    .poll-plain,
+    .poll-voter-list {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .poll-plain {
+        gap: 0.5rem;
+    }
+
+    .poll-voter-list {
+        flex-flow: row wrap;
+        gap: 0.25rem 1rem;
+        padding-top: 0.5rem;
+    }
+
+    .poll-result {
+        display: flex;
+        flex-direction: column;
+        gap: 0.375rem;
+    }
+
+    .poll-result-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.25rem 0.5rem;
+        margin: 0;
+    }
+
+    .poll-bar-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        align-items: center;
+        gap: 0.25rem 0.75rem;
+
+        @variant nav {
+            grid-template-columns: minmax(0, 1fr) 10rem;
+        }
+    }
+
+    .poll-bar {
+        height: 0.875rem;
+        overflow: hidden;
+        border: 1px solid var(--line3);
+        border-radius: 999px;
+        background: var(--raised);
+    }
+
+    .poll-bar-fill {
+        display: block;
+        height: 100%;
+        background: var(--accent-bg);
+    }
+
+    .poll-figures {
+        margin: 0;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .poll-voters {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        padding-top: 0.75rem;
+        border-top: 1px solid var(--line);
+    }
+
+    .poll-compose-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.375rem;
+        padding: 0.25rem 0;
+        font: inherit;
+        font-weight: 600;
+        color: var(--link);
+        background: none;
+        border: 0;
+        cursor: pointer;
+    }
+
+    .poll-compose {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+        padding: 1rem;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: var(--raised);
+    }
+
+    .poll-compose-body {
+        display: flex;
+        flex-direction: column;
+        gap: 1.25rem;
+    }
+
+    .poll-compose-options {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        min-width: 0;
+        margin: 0;
+        padding: 0;
+        border: 0;
+    }
+
+    .poll-compose-row {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .poll-check {
+        display: flex;
+        align-items: center;
+        gap: 0.625rem;
+    }
+
+    .poll-check input {
+        width: 1.25rem;
+        height: 1.25rem;
+        accent-color: var(--accent-bg);
+    }
+
+    /* Umfragen: Liste der aktuellen Umfragen und Archiv eines Mitglieds */
+    .poll-list {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .poll-row {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.75rem 1.25rem;
+    }
+
+    .poll-row-plain {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .poll-row + .poll-row {
+        border-top: 1px solid var(--line);
+    }
+
+    .poll-row-main {
+        display: flex;
+        flex-direction: column;
+        gap: 0.125rem;
+        min-width: 0;
+    }
+
+    .poll-row-title {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.25rem 0.5rem;
+        margin: 0;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+
+    .poll-row-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.125rem 0.5rem;
+        margin: 0;
+        font-size: 0.875rem;
+        color: var(--muted);
+    }
+
+    .poll-row-counts {
+        display: flex;
+        gap: 0.75rem;
+        margin: 0;
+        color: var(--muted);
+        white-space: nowrap;
+    }
+
+    @media (max-width: 30rem) {
+        .poll-row {
+            grid-template-columns: auto minmax(0, 1fr);
+        }
+
+        .poll-row-plain {
+            grid-template-columns: minmax(0, 1fr);
+        }
+
+        .poll-row-counts {
+            grid-column: 1 / -1;
+        }
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {

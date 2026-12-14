@@ -12,13 +12,13 @@ it('is accessible as guest', function () {
 });
 
 it('is accessible when signed in, with the menu closed', function () {
-    $this->actingAs(User::factory()->create(['name' => 'Captain Test', 'legacy_rank' => 'Commander']));
+    $this->actingAs(User::factory()->create(['name' => 'Captain Test', 'rank' => 'Commander']));
 
     assertAccessible('/');
 });
 
 it('opens the user menu accessibly in both themes', function (string $mode) {
-    $this->actingAs(User::factory()->create(['name' => 'Captain Test', 'legacy_rank' => 'Commander']));
+    $this->actingAs(User::factory()->create(['name' => 'Captain Test', 'rank' => 'Commander']));
 
     $page = visit('/');
     $page = $mode === 'dark' ? $page->inDarkMode() : $page->inLightMode();
@@ -42,7 +42,7 @@ it('shows the guest links in both themes accessibly', function (string $mode) {
 })->with(['light', 'dark']);
 
 it('puts the user menu into the mobile menu at 375 px', function () {
-    $this->actingAs(User::factory()->create(['name' => 'Captain Test', 'legacy_rank' => 'Commander']));
+    $this->actingAs(User::factory()->create(['name' => 'Captain Test', 'rank' => 'Commander']));
 
     visit('/')->on()->mobile()
         ->assertMissing('[data-test="user-menu"]')

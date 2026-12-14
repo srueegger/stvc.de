@@ -8,7 +8,8 @@
     // "{profile}" steht für die Profil-Adresse des Angemeldeten, "route" für eine benannte Route,
     // "moderation" => true nur für Moderatoren, mit der Zahl offener Meldungen ("count");
     // "subscriptions" => true mit der Zahl abonnierter Themen mit ungelesenen Beiträgen.
-    // Beide Zahlen je Anfrage gelesen, nie im Seiten-Cache.
+    // "friend_requests" => true mit der Zahl der Freundschaftsanfragen, die auf eine Antwort warten.
+    // Alle Zahlen je Anfrage gelesen, nie im Seiten-Cache.
     $user = auth()->user();
     $items = collect(config('stvc.community.nav', []))
         ->filter(fn (array $item): bool => ! ($item['auth'] ?? false) || $user !== null)
@@ -16,6 +17,9 @@
         ->map(fn (array $item): array => ($item['moderation'] ?? false) ? [...$item, 'count' => \App\Forum\OpenReports::count($user), 'countLabel' => 'offene Meldungen'] : $item)
         ->map(fn (array $item): array => ($item['subscriptions'] ?? false) && $user?->isVerifiedMember()
             ? [...$item, 'count' => app(\App\Forum\ThreadReads::class)->unreadSubscriptionCount($user), 'countLabel' => 'abonnierte Themen mit neuen Beiträgen']
+            : $item)
+        ->map(fn (array $item): array => ($item['friend_requests'] ?? false) && $user?->isVerifiedMember()
+            ? [...$item, 'count' => $user->pendingFriendRequestsCount(), 'countLabel' => 'offene Freundschaftsanfragen']
             : $item)
         ->map(function (array $item) use ($user): ?array {
             if (isset($item['route'])) {

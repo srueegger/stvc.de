@@ -14,8 +14,7 @@
     if ($user !== null) {
         $avatarUrl = \App\Members\ProfilePresenter::avatar($user, 'thumb');
         $name = $user->displayName();
-        // Bis zum Rangsystem (Plan 2c) zählt der importierte Rang, sonst "Kadett".
-        $rank = filled($user->legacy_rank) ? $user->legacy_rank : 'Kadett';
+        $rank = \App\Members\ProfilePresenter::rank($user);
         $profileUrl = $user->profileUrl();
     }
 @endphp
@@ -44,6 +43,7 @@
                 @if ($profileUrl)
                     <li><a href="{{ $profileUrl }}" class="user-menu-link" data-test="user-menu-profile">Mein Profil</a></li>
                 @endif
+                <li><a href="{{ route('account.points', [], false) }}" class="user-menu-link" data-test="user-menu-points">Meine Punkte</a></li>
                 <li><a href="{{ route('account.show', [], false) }}" class="user-menu-link" data-test="user-menu-account">Konto</a></li>
                 <li>
                     <form method="POST" action="{{ route('logout', [], false) }}">
@@ -60,6 +60,7 @@
                 @if ($profileUrl)
                     <li><a href="{{ $profileUrl }}" class="site-nav-link">Mein Profil</a></li>
                 @endif
+                <li><a href="{{ route('account.points', [], false) }}" class="site-nav-link">Meine Punkte</a></li>
                 <li><a href="{{ route('account.show', [], false) }}" class="site-nav-link">Konto</a></li>
             </ul>
             <form method="POST" action="{{ route('logout', [], false) }}">

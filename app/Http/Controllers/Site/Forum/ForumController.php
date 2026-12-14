@@ -24,6 +24,7 @@ class ForumController
         $threads = $forum->threads()
             ->listed()
             ->with(['author', 'lastPost.author.media'])
+            ->withExists('poll')
             ->orderByDesc('is_pinned')
             ->orderByDesc('last_posted_at')
             ->orderByDesc('id')

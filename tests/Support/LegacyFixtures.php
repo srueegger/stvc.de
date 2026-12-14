@@ -9,7 +9,7 @@ use RuntimeException;
  * Hilfsfunktionen, um Alttabellen der alten STVC-Datenbank in Tests nachzubilden.
  *
  * In Tests zeigen die Verbindungen "legacy", "legacy_community" (Praefix legacy_stvc_) und
- * "legacy_forum" (Praefix legacy_stvcforum_) auf die Test-Datenbank. Die Alttabellen
+ * "legacy_forum" (Praefix legacy_stvcforum_) und "legacy_polls" (Praefix legacy_stvcumfragen_) auf die Test-Datenbank. Die Alttabellen
  * werden einmal pro Testprozess angelegt (eigene Verbindung, damit das DDL die
  * Transaktion von RefreshDatabase nicht beruehrt) und vor jedem Test geleert.
  */
@@ -26,11 +26,14 @@ trait LegacyFixtures
     /** Praefix der Forum-Alttabellen in schema.sql (phpunit.xml: LEGACY_FORUM_DB_PREFIX). */
     private const LEGACY_FORUM_PREFIX = 'legacy_stvcforum_';
 
+    /** Praefix der Umfragen-Alttabellen in schema.sql (phpunit.xml: LEGACY_POLLS_DB_PREFIX). */
+    private const LEGACY_POLLS_PREFIX = 'legacy_stvcumfragen_';
+
     public function loadLegacySchema(): void
     {
         $testDatabase = config('database.connections.'.config('database.default').'.database');
 
-        foreach (['legacy', 'legacy_community', 'legacy_forum'] as $name) {
+        foreach (['legacy', 'legacy_community', 'legacy_forum', 'legacy_polls'] as $name) {
             $legacyDatabase = config("database.connections.{$name}.database");
 
             if ($legacyDatabase !== $testDatabase) {
@@ -57,13 +60,27 @@ trait LegacyFixtures
             );
         }
 
+        $pollsPrefix = config('database.connections.legacy_polls.prefix');
+
+        if ($pollsPrefix !== self::LEGACY_POLLS_PREFIX) {
+            throw new RuntimeException(
+                "Die Verbindung 'legacy_polls' hat das Praefix '{$pollsPrefix}', erwartet wird '".self::LEGACY_POLLS_PREFIX."' (wie in tests/Fixtures/Legacy/schema.sql). Abbruch, damit keine eigenen Tabellen beschrieben werden."
+            );
+        }
+
         $connection = DB::connection('legacy');
 
         if (! self::$legacySchemaLoaded) {
-            $sql = file_get_contents(base_path('tests/Fixtures/Legacy/schema.sql'));
+            $sql = '';
 
-            if ($sql === false) {
-                throw new RuntimeException('tests/Fixtures/Legacy/schema.sql nicht lesbar.');
+            foreach (['schema.sql', 'stvcumfragen.sql'] as $file) {
+                $part = file_get_contents(base_path('tests/Fixtures/Legacy/'.$file));
+
+                if ($part === false) {
+                    throw new RuntimeException("tests/Fixtures/Legacy/{$file} nicht lesbar.");
+                }
+
+                $sql .= $part."\n";
             }
 
             foreach (array_filter(array_map('trim', explode(";\n", $sql))) as $statement) {
@@ -123,6 +140,21 @@ trait LegacyFixtures
         }
 
         return (int) DB::connection('legacy_forum')->table($table)->insertGetId($this->legacyEncode($values));
+    }
+
+    /**
+     * Wie legacyRow(), aber fuer eine Tabelle der alten Umfragen-Datenbank
+     * (Verbindung legacy_polls, Tabellenname ohne Praefix, z. B. "umfragen").
+     *
+     * @param  array<string, mixed>  $values
+     */
+    public function legacyPollRow(string $table, array $values): int
+    {
+        if (config('database.connections.legacy_polls.prefix') !== self::LEGACY_POLLS_PREFIX) {
+            throw new RuntimeException("Die Verbindung 'legacy_polls' hat nicht das Test-Praefix, Abbruch.");
+        }
+
+        return (int) DB::connection('legacy_polls')->table($table)->insertGetId($this->legacyEncode($values));
     }
 
     /**

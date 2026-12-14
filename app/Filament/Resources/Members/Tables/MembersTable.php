@@ -40,9 +40,13 @@ class MembersTable
                     ->dateTime('d.m.Y H:i')
                     ->sortable()
                     ->placeholder('–'),
-                TextColumn::make('legacy_rank')
+                TextColumn::make('rank')
                     ->label('Rang')
                     ->placeholder('–')
+                    ->sortable(),
+                TextColumn::make('character_points')
+                    ->label('Charakterpunkte')
+                    ->numeric()
                     ->sortable(),
                 TextColumn::make('roles.name')
                     ->label('Rollen')

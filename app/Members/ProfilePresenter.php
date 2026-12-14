@@ -4,6 +4,7 @@ namespace App\Members;
 
 use App\Models\Profile;
 use App\Models\User;
+use App\Points\Ranks;
 use Carbon\CarbonInterface;
 
 /**
@@ -28,6 +29,8 @@ final class ProfilePresenter
      *     initial: string,
      *     avatar: string|null,
      *     rank: string,
+     *     points: int|null,
+     *     character_points: int|null,
      *     member_since: string,
      *     last_seen: string|null,
      *     unclaimed: bool,
@@ -49,6 +52,8 @@ final class ProfilePresenter
             'initial' => self::initial($owner->name),
             'avatar' => null,
             'rank' => self::rank($owner),
+            'points' => null,
+            'character_points' => null,
             'member_since' => self::memberSince($owner)->translatedFormat('j. F Y'),
             'last_seen' => null,
             'unclaimed' => $unclaimed,
@@ -65,6 +70,8 @@ final class ProfilePresenter
             return $data;
         }
 
+        $data['points'] = (int) $owner->points;
+        $data['character_points'] = (int) $owner->character_points;
         $data['avatar'] = self::avatar($owner, 'profile');
         $data['last_seen'] = $owner->last_seen_at?->translatedFormat('F Y');
         $data['awards'] = self::awards($owner);
@@ -91,10 +98,14 @@ final class ProfilePresenter
         return $data;
     }
 
-    /** Rank shown until the rank system of plan 2c: imported rank, else "Kadett" (P2). */
+    /** Current rank; unclaimed legacy accounts keep the imported one (E6), else "Kadett". */
     public static function rank(User $user): string
     {
-        return filled($user->legacy_rank) ? $user->legacy_rank : 'Kadett';
+        if ($user->isLegacyUnclaimed()) {
+            return filled($user->legacy_rank) ? $user->legacy_rank : (filled($user->rank) ? $user->rank : Ranks::for(0, null));
+        }
+
+        return filled($user->rank) ? $user->rank : Ranks::for(0, null);
     }
 
     public static function initial(string $name): string

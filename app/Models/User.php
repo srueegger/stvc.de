@@ -214,6 +214,55 @@ class User extends Authenticatable implements FilamentUser, HasMedia, LegacyMapp
         return $this->hasMany(MemberWarning::class)->latest('issued_at')->latest('id');
     }
 
+    /**
+     * Point bookings of this member, newest first.
+     *
+     * @return HasMany<PointTransaction, $this>
+     */
+    public function pointTransactions(): HasMany
+    {
+        return $this->hasMany(PointTransaction::class)->latest('created_at')->latest('id');
+    }
+
+    /** Number of confirmed friendships (level 1 or higher), whichever side this member is on. */
+    public function confirmedFriendsCount(): int
+    {
+        return Friendship::query()->involving($this)->where('level', '>=', 1)->count();
+    }
+
+    /** Friendship requests waiting for this member's answer (first requests and deepenings). */
+    public function pendingFriendRequestsCount(): int
+    {
+        return Friendship::query()->involving($this)->whereNotNull('pending_by_id')->where('pending_by_id', '!=', $this->id)->count();
+    }
+
+    /** @return HasMany<MemberRating, $this> */
+    public function ratingsReceived(): HasMany
+    {
+        return $this->hasMany(MemberRating::class, 'rated_id');
+    }
+
+    /**
+     * Average of all ratings of this member, null without ratings. Uses the value of withAvg/loadAvg
+     * ("ratings_received_avg_score") when the request has loaded it, else asks once.
+     */
+    public function ratingAverage(): ?float
+    {
+        $average = array_key_exists('ratings_received_avg_score', $this->attributes)
+            ? $this->attributes['ratings_received_avg_score']
+            : $this->ratingsReceived()->avg('score');
+
+        return $average === null ? null : (float) $average;
+    }
+
+    /** Number of ratings of this member; uses withCount/loadCount ("ratings_received_count") when loaded. */
+    public function ratingsCount(): int
+    {
+        return (int) (array_key_exists('ratings_received_count', $this->attributes)
+            ? $this->attributes['ratings_received_count']
+            : $this->ratingsReceived()->count());
+    }
+
     public function registerMediaCollections(): void
     {
         // Ruling P13: original private, only the conversions on the public media disk.
@@ -264,6 +313,10 @@ class User extends Authenticatable implements FilamentUser, HasMedia, LegacyMapp
             'anonymized_at' => 'datetime',
             'pending_roles' => 'array',
             'is_legacy' => 'boolean',
+            'points' => 'integer',
+            'activity_rate' => 'float',
+            'character_points' => 'integer',
+            'last_visit_bonus_on' => 'date',
             'forum_notifications' => 'boolean',
             'forum_marked_read_at' => 'datetime',
             'forum_legacy_subscriptions_imported_at' => 'datetime',

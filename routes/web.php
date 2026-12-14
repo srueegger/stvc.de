@@ -4,6 +4,7 @@ use App\Http\Controllers\Account\AccountController;
 use App\Http\Controllers\Auth\LogoutController;
 use App\Http\Controllers\Auth\VerifyEmailController;
 use App\Http\Controllers\Preview\ArticlePreviewController;
+use App\Http\Controllers\Site\Account\PointsController;
 use App\Http\Controllers\Site\ArchiveIndexController;
 use App\Http\Controllers\Site\ArchivePageController;
 use App\Http\Controllers\Site\ArchiveSectionController;
@@ -20,10 +21,13 @@ use App\Http\Controllers\Site\Forum\PostPermalinkController;
 use App\Http\Controllers\Site\Forum\SubscriptionController;
 use App\Http\Controllers\Site\Forum\ThreadController;
 use App\Http\Controllers\Site\HomeController;
+use App\Http\Controllers\Site\LeaderboardController;
 use App\Http\Controllers\Site\MagazineController;
+use App\Http\Controllers\Site\MemberFriendsController;
 use App\Http\Controllers\Site\MemberIndexController;
 use App\Http\Controllers\Site\MemberProfileController;
 use App\Http\Controllers\Site\PageController;
+use App\Http\Controllers\Site\PollController;
 use App\Http\Controllers\Site\SearchController;
 use App\Http\Controllers\Site\SeasonController;
 use App\Http\Controllers\Site\SeriesController;
@@ -32,11 +36,13 @@ use App\Http\Controllers\Site\SeriesIndexController;
 use App\Http\Controllers\Site\SitemapController;
 use App\Http\Controllers\Site\TeamController;
 use App\Livewire\Account\AccountSettings;
+use App\Livewire\Account\FriendRequests;
 use App\Livewire\Account\ProfileSettings;
 use App\Livewire\Auth\Login;
 use App\Livewire\Auth\Register;
 use App\Livewire\Auth\RequestReset;
 use App\Livewire\Auth\ResetPassword;
+use App\Livewire\Community\PollEditor;
 use App\Livewire\Forum\EditPost;
 use App\Livewire\Forum\NewThread;
 use App\Livewire\Forum\ReportQueue;
@@ -122,6 +128,8 @@ Route::post('/email-bestaetigen/senden', [VerifyEmailController::class, 'send'])
 Route::middleware('member')->prefix('konto')->group(function () {
     Route::get('/', [AccountController::class, 'show'])->name('account.show');
     Route::get('/profil', ProfileSettings::class)->name('account.profile');
+    Route::get('/punkte', PointsController::class)->name('account.points');
+    Route::get('/freunde', FriendRequests::class)->name('account.friends');
     Route::get('/einstellungen', AccountSettings::class)->name('account.settings');
     Route::get('/email-bestaetigen', [AccountController::class, 'confirmEmail'])
         ->middleware('throttle:6,1')
@@ -132,9 +140,34 @@ Route::middleware('member')->prefix('konto')->group(function () {
 // jedes Zeichen enthalten (auch "/" aus Altdaten); spaetere Unterseiten eines Profils muessen
 // deshalb vor members.show registriert werden.
 Route::get('/mitglieder', MemberIndexController::class)->name('members.index');
+// Die Rangliste steht vor dem Profil: ein Mitglied namens "rangliste" bleibt nur ueber den Nicknamen mit anderer Schreibweise erreichbar.
+Route::get('/mitglieder/rangliste', LeaderboardController::class)->name('members.leaderboard');
+Route::get('/mitglieder/{nickname}/freunde', MemberFriendsController::class)
+    ->where('nickname', '.+')
+    ->name('members.friends');
+Route::get('/mitglieder/{nickname}/umfragen', [PollController::class, 'archive'])
+    ->where('nickname', '.+')
+    ->name('members.polls');
 Route::get('/mitglieder/{nickname}', MemberProfileController::class)
     ->where('nickname', '.+')
     ->name('members.show');
+
+// Community-Umfragen: schreibende Routen (Mitglieder) vor /umfragen/{poll}, damit "neu" nie als Nummer gilt.
+Route::middleware('member')->prefix('umfragen')->group(function () {
+    Route::get('/neu', PollEditor::class)->name('polls.create');
+    Route::get('/{poll}/bearbeiten', PollEditor::class)
+        ->where('poll', '[0-9]+')
+        ->name('polls.edit');
+    Route::delete('/{poll}', [PollController::class, 'destroy'])
+        ->where('poll', '[0-9]+')
+        ->name('polls.destroy');
+});
+
+// Community-Umfragen (lesen): die aktuellen Umfragen aller Mitglieder, eine Umfrage mit Kommentaren.
+Route::get('/umfragen', [PollController::class, 'index'])->name('polls.index');
+Route::get('/umfragen/{poll}', [PollController::class, 'show'])
+    ->where('poll', '[0-9]+')
+    ->name('polls.show');
 
 // Forum schreiben (Mitglieder). Antworten steht als Formular unter der letzten Seite des Themas.
 Route::middleware('member')->prefix('forum')->group(function () {

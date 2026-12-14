@@ -4,6 +4,45 @@ return [
     // Passwort der Demo-Teammitglieder (nur lokal, siehe DemoSeeder).
     'demo_password' => env('DEMO_PASSWORD', 'password'),
 
+    // Punkte und Raenge (Phase 2c). Einzige Quelle fuer alle Werte.
+    'points' => [
+        // Punkte je Aktion; forum_post ist der Standard, sonst Forum::effectivePointsPerPost().
+        'forum_post' => 50,
+        'article_comment' => 30,
+        'poll_vote' => 5,
+        'daily_visit' => 5,
+        // ISO-Wochentage 1-6 (Mo-Sa), Stunden 12-16 einschliesslich (12:00:00-16:59:59), Faktor vor dem Limit.
+        'happy_hour' => [
+            'days' => [1, 2, 3, 4, 5, 6],
+            'hours' => [12, 13, 14, 15, 16],
+            'factor' => 2,
+        ],
+        // Summe der Aktionspunkte je Kalendertag (Europe/Berlin); genau 3000 ist erlaubt.
+        'daily_limit' => 3000,
+        'ranks' => [
+            0 => 'Kadett',
+            2000 => 'Fähnrich',
+            4000 => 'Lieutenant',
+            6000 => 'Lieutenant Commander',
+            8000 => 'Commander',
+            10000 => 'Captain',
+        ],
+        'special_rank' => 'Superuser',
+        'formula' => [
+            'divisor' => 5.7238,
+            'warning_penalty' => 5000,
+            'warning_valid_days' => 91,
+            'decay_per_day' => 1000,
+            'max_activity_per_day' => 1000,
+        ],
+        'page_sizes' => [
+            'leaderboard' => 50,
+            'opinions' => 10,
+            'polls' => 20,
+            'comments' => 20,
+        ],
+    ],
+
     'legacy' => [
         // Absoluter Pfad zum entpackten Alt-Webroot (homedir/public_html), fuer den Import (stvc:import).
         'public_html' => env('STVC_LEGACY_PUBLIC_HTML'),
@@ -86,12 +125,16 @@ return [
         // nur fuer Mitglieder, die mindestens ein Forum moderieren, mit der Zahl offener Meldungen
         // (je Anfrage gelesen, nie gecacht). "subscriptions" => true: fuer bestaetigte Mitglieder die
         // Zahl abonnierter Themen mit ungelesenen Beitraegen (ebenso je Anfrage, eine Abfrage).
+        // "friend_requests" => true: fuer bestaetigte Mitglieder die Zahl der Freundschaftsanfragen, die auf
+        // ihre Antwort warten (ebenso je Anfrage gelesen).
         // Die Nachrichten kommen mit 2d als weiterer Eintrag hinzu.
         'nav' => [
             ['label' => 'Forum', 'route' => 'forum.index', 'auth' => false, 'subscriptions' => true],
+            ['label' => 'Umfragen', 'route' => 'polls.index', 'auth' => false],
             ['label' => 'Mitglieder', 'url' => '/mitglieder', 'auth' => false],
+            ['label' => 'Rangliste', 'route' => 'members.leaderboard', 'auth' => false],
             ['label' => 'Mein Profil', 'url' => '{profile}', 'auth' => true],
-            ['label' => 'Konto', 'route' => 'account.show', 'auth' => true],
+            ['label' => 'Konto', 'route' => 'account.show', 'auth' => true, 'friend_requests' => true],
             ['label' => 'Moderation', 'route' => 'forum.moderation.reports', 'auth' => true, 'moderation' => true],
         ],
     ],

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\AwardDailyVisit;
 use App\Http\Middleware\TouchLastSeen;
 use App\Routing\RedirectResolver;
 use Illuminate\Foundation\Application;
@@ -30,6 +31,9 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Zuletzt gesehen: hoechstens alle 5 Minuten, ohne Model-Events und ohne Seiten-Cache.
         $middleware->appendToGroup('web', TouchLastSeen::class);
+
+        // Taeglicher Besuch: 5 Punkte fuer die erste Seite des Tages (bestaetigte Mitglieder).
+        $middleware->appendToGroup('web', AwardDailyVisit::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

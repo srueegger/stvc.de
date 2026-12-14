@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Members;
 
 use App\Filament\Resources\Members\Pages\EditMember;
 use App\Filament\Resources\Members\Pages\ListMembers;
+use App\Filament\Resources\Members\RelationManagers\PointTransactionsRelationManager;
 use App\Filament\Resources\Members\RelationManagers\WarningsRelationManager;
 use App\Filament\Resources\Members\Schemas\MemberForm;
 use App\Filament\Resources\Members\Tables\MembersTable;
@@ -50,6 +51,7 @@ class MemberResource extends Resource
     public static function getRelations(): array
     {
         return [
+            PointTransactionsRelationManager::class,
             WarningsRelationManager::class,
         ];
     }
